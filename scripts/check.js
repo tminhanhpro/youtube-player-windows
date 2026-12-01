@@ -253,9 +253,9 @@ async function testMcFade() {
   r = await j('POST', '/api/react', { id: 'heart' }); assert.equal(r.b.ok, true);
   r = await j('POST', '/api/react', { id: 'nope' }); assert.equal(r.s, 400);
   r = await j('POST', '/api/message', { text: 'xin chào' }); assert.equal(r.b.ok, true);
-  r = await j('GET', '/api/cats'); assert.equal(r.b.cats.length, 5);
-  r = await j('POST', '/api/cats/add', { name: 'Rap', q: 'rap viet' }); assert.equal(r.b.cats.length, 6);
-  r = await j('POST', '/api/cats/delete', { index: 0, oldName: 'Acoustic & Hòa Tấu' }); assert.equal(r.b.cats.length, 5);
+  r = await j('GET', '/api/cats'); assert.equal(r.b.cats.length, 20);   // 5 thể loại gốc + 8 gợi ý (GĐ12.6) + 7 nút gợi ý nhanh (GĐ12.10)
+  r = await j('POST', '/api/cats/add', { name: 'Rap', q: 'rap viet' }); assert.equal(r.b.cats.length, 21);
+  r = await j('POST', '/api/cats/delete', { index: 0, oldName: 'Acoustic & Hòa Tấu' }); assert.equal(r.b.cats.length, 20);
   r = await j('POST', '/api/favs/add', { videoId: 'dQw4w9WgXcQ', title: 'F' }); assert.equal(r.b.favs.length, 1);
   r = await j('POST', '/api/karaoke', { on: true }); assert.equal(r.b.state.karaoke, true);
   r = await j('POST', '/api/settings', { maxHeight: 480 }); assert.equal(r.b.state.settings.maxHeight, 480);

@@ -3,7 +3,10 @@
 const $ = id => document.getElementById(id);
 const bridge = window.ytp; // KHÔNG đặt tên trùng "ytp": contextBridge đã khai báo window.ytp, khai báo lại bằng const sẽ gây SyntaxError
 const player = window.createPlayer($('vbox'), (kind, key, a, b) => bridge.send('player-event', { kind, key, a, b }));
-bridge.on('player', c => player.command(c));
+// Bàn LED (GĐ13): hộp clip nằm trên karaoke, dưới hiệu ứng; trạng thái ở main, cửa sổ chỉ vẽ theo lệnh 'mixer'. Cửa sổ TV là cửa sổ "chủ" nên clip có tiếng (nếu clip bật audio).
+const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), stinger: $('stingerVid'), player, role: 'program' });
+bridge.on('player', c => player.command(led.onPlayer(c)));
+bridge.on('mixer', c => led.onMixer(c));
 
 // hiệu ứng cổ vũ + tin nhắn chạy phủ lên video
 const fx = window.createFx($('fx'));

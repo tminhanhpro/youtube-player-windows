@@ -20,15 +20,17 @@ const { Banners, COLORS: BANNER_COLORS } = require('./banner');
 const { Soundboard } = require('./sfx');
 const { Decks } = require('./decks');
 const { runAndMark, runNext, queueDeck, makeEnv } = require('./deckrun');
-const { LocalLibrary, MEDIA, BG_IMAGE, BG_VIDEO, bgKindOf, bgMimeOf, isMedia } = require('./localfiles');
+const { LocalLibrary, MEDIA, BG_IMAGE, BG_VIDEO, bgKindOf, bgMimeOf, isMedia, idFor } = require('./localfiles');
 const { DownloadService } = require('./dlservice');
+const { createModeApi } = require('./modes');
+const { Mixer, prepClip } = require('./mixer');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 try { require('dns').setDefaultResultOrder('ipv4first'); } catch (e) { /* ignore */ } // link googlevideo gắn với IP lúc lấy link (yt-dlp -4) -> proxy cũng dùng IPv4
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-let store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, dl, win = null;
+let store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, dl, modeApi, mixer, win = null;
 let lastQrUrl = null, qrData = null;
 
 /** Đẩy danh sách hiệu ứng mới tới mọi cửa sổ (giao diện quản lý tự cập nhật). */
@@ -42,6 +44,21 @@ function playSfx(id) {
   if (!msg) return false;
   broadcast('sfx', msg);
   return true;
+}
+/** Clip từ giao diện -> clip cho bàn LED (GĐ13.2): đường dẫn tuyệt đối, đúng định dạng hình/video, file có thật; URL do proxy cục bộ cấp (không dùng file://). */
+function ledClip(c) {
+  return prepClip(c, { isAbs: p => path.isAbsolute(p), kindOf: bgKindOf, isFile: p => fs.statSync(p).isFile(), urlFor: (p) => proxy.localFile(p, bgMimeOf(p)) });
+}
+/** Stinger (GĐ13.14): ô 1/2 có video dùng được (đường dẫn tuyệt đối, đuôi video, file có thật)? */
+function stingerOk(s) { try { return !!(s && s.file && path.isAbsolute(s.file) && bgKindOf(s.file) === 'video' && fs.statSync(s.file).isFile()); } catch (e) { return false; } }
+/** Quick Play hỏi ô stinger -> { url (proxy cục bộ), cutMs } hoặc null (chưa chọn/file mất: Quick Play tự chạy Fade). */
+function stingerFor(slot) {
+  const s = settings.stingers[slot === 2 ? 1 : 0];
+  return stingerOk(s) ? { url: proxy.localFile(s.file, bgMimeOf(s.file)), cutMs: s.cutMs } : null;
+}
+/** Thông tin 2 ô stinger cho giao diện: không gửi URL; `warn` = không phải .webm (có thể không trong suốt); `ok` = file còn dùng được. */
+function stingerInfo() {
+  return settings.stingers.map((s, i) => ({ slot: i + 1, file: s.file, name: s.file ? path.basename(s.file) : '', cutMs: s.cutMs, ok: stingerOk(s), warn: !!s.file && path.extname(s.file).toLowerCase() !== '.webm' }));
 }
 function deckEnv() { return makeEnv({ ctl, soundboard, banners, checkedLocal, playSfx }); }
 function sfxChanged(res) { if (res && res.added && res.added.length) sfxPush(); return res; }
@@ -162,7 +179,7 @@ async function tvSearchChannel(name, videoId) {
       } catch (e) { list = []; resolver.log('KÊNH tải danh sách video lỗi: ' + (e && e.message)); }
     }
     if (!alive()) return;
-    if (!list.length) list = await chanSearch.searchByChannel(p => ctl.runSearch(name, p, 'tv'), name);
+    if (!list.length) list = await chanSearch.searchByChannel(p => ctl.runSearch(name, p, 'tv', { noFilters: true }), name);
     if (alive()) ctl.searchSet(name, 'tv', list, false, CHAN_CAP);
   } catch (e) {
     if (alive()) ctl.searchFail(name, 'tv', String(e && e.message || 'lỗi mạng').slice(0, 100));
@@ -181,7 +198,7 @@ async function tvLoadMore() {
   }
 }
 function searchPayload(s) {
-  return { version: s.version, query: s.query, source: s.source, results: s.results.slice(0, chanMode && s.source === 'tv' && s.query === chanMode.q ? CHAN_CAP : 5000), hasMore: s.hasMore, page: s.page, loading: s.loading, error: s.error,
+  return { version: s.version, query: s.query, source: s.source, results: s.results.slice(0, chanMode && s.source === 'tv' && s.query === chanMode.q ? CHAN_CAP : 5000), hasMore: s.hasMore, page: s.page, loading: s.loading, error: s.error, real: s.real || s.query,
     channel: chanMode && s.source === 'tv' && s.query === chanMode.q ? chanMode.name : '' };
 }
 function saveFavs(list) { Favs.save(store, list); ctl.bumpFavVersion(); ctl.emit('favs'); }
@@ -301,6 +318,7 @@ const methods = {
   fadeOut: () => ctl.fadeOut(),
   changeVolume: d => ctl.changeVolume(d),
   setKaraoke: on => ctl.setKaraoke(on),
+  setSearchFilters: ids => ctl.setSearchFilters(ids),   // GĐ12: chip lọc Karaoke (Tone nam/nữ, Song ca...). Trả về danh sách đã làm sạch.
   // nhạc / video có sẵn trong máy (không cần mạng)
   localList: async () => ({ folders: library.folders, items: await library.list() }),
   localPickFiles: async () => {
@@ -327,6 +345,55 @@ const methods = {
   },
   bgUse: p => (typeof p === 'string' && path.isAbsolute(p) && bgKindOf(p) ? bgApply(p) : bgInfo()),
   bgClear: () => bgApply(''),
+  // chế độ giao diện KARAOKE | FULL | KMIX (GĐ11): lưu vào cài đặt, báo mọi cửa sổ qua kênh 'mode'
+  getMode: () => modeApi.get(),
+  setMode: m => modeApi.set(m),
+  // ngăn Bàn LED nhớ mở/đóng (GĐ11.7a); ngăn thật làm ở GĐ13
+  getLedDrawer: () => settings.ledDrawerOpen,
+  setLedDrawer: v => { settings.ledDrawerOpen = v === true; return settings.ledDrawerOpen; },
+  // Bàn LED (GĐ13.2): chỉ quyết định cái gì hiện trên LED; KHÔNG đụng nhạc/hàng đợi (R11). Clip hỏng -> trả null, không phát lệnh.
+  mixerPreview: clip => { const c = ledClip(clip); return c ? mixer.doPreview(c) : null; },
+  mixerTake: (clip, trans) => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.take(c, trans); },
+  mixerCut: clip => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.cut(c); },
+  mixerToK: trans => mixer.toK(trans),
+  getLedAutoK: () => settings.ledAutoK,
+  setLedAutoK: v => { settings.ledAutoK = v !== false; return settings.ledAutoK; },   // GĐ13.8: chỉ ghi tuỳ chọn, không đụng nhạc
+  mixerTbar: (p, clip) => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.tbar(p, c); },   // GĐ13.7: cần T-bar kéo tay
+  // Quick Play (GĐ13.12): kiểu + thời gian lấy từ Settings; chỉ đổi cảnh LED, không đụng nhạc (R11)
+  mixerQuickPlay: clip => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.quickPlay(c, settings.quickPlayFx, settings.quickPlaySec, stingerFor); },
+  getLedQuick: () => ({ fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }),
+  setLedQuick: o => { o = o && typeof o === 'object' ? o : {}; if (o.fx !== undefined) settings.quickPlayFx = o.fx; if (o.sec !== undefined) settings.quickPlaySec = o.sec; if (o.ftb !== undefined) settings.ftbSec = o.ftb; return { fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }; },
+  // Stinger (GĐ13.14): 2 ô video che màn LED lúc chuyển cảnh. Chỉ ghi cài đặt, không đụng nhạc/hàng đợi (R11).
+  getLedStingers: () => stingerInfo(),
+  ledPickStinger: async slot => {
+    slot = slot === 2 ? 2 : 1;
+    const r = await dialog.showOpenDialog(win, { title: 'Chọn video Stinger ' + slot + ' (nên là .webm có nền trong suốt)', properties: ['openFile'], filters: [{ name: 'Video (.webm có nền trong suốt là tốt nhất)', extensions: BG_VIDEO }] });
+    if (r.canceled || !r.filePaths[0] || bgKindOf(r.filePaths[0]) !== 'video') return stingerInfo();
+    const a = settings.stingers; a[slot - 1] = { ...a[slot - 1], file: r.filePaths[0] }; settings.stingers = a;
+    return stingerInfo();
+  },
+  setLedStinger: (slot, o) => {
+    slot = slot === 2 ? 2 : 1; o = o && typeof o === 'object' ? o : {};
+    const a = settings.stingers, cur = a[slot - 1];
+    a[slot - 1] = { file: o.file === '' ? '' : cur.file, cutMs: o.cutMs !== undefined ? o.cutMs : cur.cutMs };   // chỉ cho đổi thời điểm cắt hoặc bỏ file; chọn file mới phải qua hộp chọn file
+    settings.stingers = a;
+    return stingerInfo();
+  },
+  mixerFtb: (on, ms) => mixer.ftb(on, ms == null ? Math.round(settings.ftbSec * 1000) : ms),   // GĐ13.13: không nói thời gian thì dùng ftbSec trong cài đặt; ai nói rõ thì theo người đó
+  mixerSetTrans: t => mixer.setTrans(t),
+  mixerState: () => mixer.state(),
+  mixerSync: () => mixer.syncCmd(),   // cửa sổ vừa mở hỏi cảnh hiện tại (kể cả clip đang soi trước) để vẽ lại ngăn Bàn LED
+  // Chọn một video/hình làm clip soi trước (GĐ13.6; lưới clip 12 ô ở GĐ14 sẽ thay cách chọn này). Chỉ đổi Preview, không lên sóng, không đụng nhạc (R11).
+  ledPickClip: async () => {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Chọn clip cho Bàn LED (video hoặc hình ảnh)', properties: ['openFile'],
+      filters: [{ name: 'Video và hình ảnh', extensions: [...BG_VIDEO, ...Object.keys(BG_IMAGE)] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const p = r.filePaths[0];
+    const c = ledClip({ id: 'k_' + idFor(p), name: path.basename(p, path.extname(p)), path: p });
+    return c ? mixer.doPreview(c) : null;
+  },
   getScreen: () => screenMode,
   setScreen: m => screenApply(m),
   // chọn một file nhạc/video rồi phát ngay (không cần thêm vào thư viện)
@@ -486,6 +553,12 @@ const methods = {
     list.splice(idx, 1); Cats.save(store, list); ctl.catsChanged();
     return true;
   },
+  // GĐ12.6: nối thể loại gợi ý còn thiếu vào cuối danh sách (không ghi đè danh mục của người dùng). Trả về số mục đã thêm.
+  catsSuggest: () => {
+    const { list, added } = Cats.withSuggested(Cats.load(store));
+    if (added) { Cats.save(store, list); ctl.catsChanged(); }
+    return added;
+  },
   catsReset: () => {
     const list = Cats.load(store);
     const have = list.map(c => c.name);
@@ -552,6 +625,8 @@ app.whenReady().then(async () => {
   resolver.setLogDir(app.getPath('userData'));
   resolver.log('START v' + app.getVersion() + ' electron ' + process.versions.electron + ' ' + process.platform);
   settings = new Settings(store);
+  modeApi = createModeApi(settings, m => broadcast('mode', m));
+  mixer = new Mixer(cmd => broadcast('mixer', cmd));   // Bàn LED (GĐ13): trạng thái ở main, cửa sổ chỉ vẽ theo lệnh 'mixer'. Không đụng controller (R11).
   searchSvc.setMaxMinutes(store.get('searchMaxMin', 0));   // 0 = không giới hạn thời lượng
   searchSvc.setStrictTitles(store.get('searchStrict', false));
   ctl = new Controller(settings, store, path.join(__dirname, 'seed.json'));
@@ -575,6 +650,7 @@ app.whenReady().then(async () => {
   proxy = new StreamProxy(() => 'http://127.0.0.1:' + server.port);
   server = new KaraokeServer({
     ctl, settings, store,
+    modeApi,   // GĐ11.6: điện thoại đọc/đổi chế độ giao diện (dùng chung modeApi với cửa sổ máy tính)
     // điện thoại remote: xem và chạy bộ bài; dùng lại đúng các hàm của cửa sổ máy tính nên dấu "đã chạy" cũng hiện bên đó ngay
     decksApi: {
       list: () => decks.list(), get: id => decks.get(id), live: () => decks.getLive(), liveOf: id => decks.liveOf(id),
@@ -595,7 +671,7 @@ app.whenReady().then(async () => {
     return fn(...(Array.isArray(args) ? args : []));
   });
 
-  for (const ev of ['ui', 'karaoke']) ctl.on(ev, () => pushState());
+  for (const ev of ['ui', 'karaoke', 'searchFilters']) ctl.on(ev, () => pushState());
   ctl.on('search', s => broadcast('search', searchPayload(s)));
   ctl.on('cats', () => broadcast('cats', Cats.load(store)));
   ctl.on('favs', () => { broadcast('favs', Favs.load(store)); pushState(); });
@@ -611,6 +687,7 @@ app.whenReady().then(async () => {
     let r = proxy.rewrite(c);
     if (r && r.type === 'load' && r.src && r.src.audioOnly) r = { ...r, bg: bgPayload() }; // nhạc không hình: kèm nền đã chọn
     tv.onCtlPlayer(r); tv.broadcastPlayer(r);
+    if (c && c.type === 'load') mixer.onNewSong(c.key, settings.ledAutoK);   // GĐ13.8: bài karaoke mới bắt đầu -> (nếu bật) Bàn LED về Karaoke; chỉ đổi cảnh LED
   });
   // Cửa sổ giữ trình phát báo trạng thái về bộ não
   // cửa sổ đang phát hiệu ứng báo số hiệu ứng còn chạy: >0 thì hạ nhạc (nếu bật tuỳ chọn), về 0 thì trả nhạc
@@ -623,6 +700,8 @@ app.whenReady().then(async () => {
     // cửa sổ vừa mở (vd. mới cắm HDMI) phải hiện đúng chữ chào mừng đang bật
     const b = banners.current();
     if (b) { try { e.sender.send('banner', b); } catch (x) { /* ignore */ } }
+    // cửa sổ vừa mở phải hiện đúng cảnh Bàn LED đang chiếu (chỉ gửi khi khác mặc định: Karaoke, không FTB)
+    { const st = mixer.state(); if (st.onAir !== 'K' || st.ftb) { try { e.sender.send('mixer', mixer.syncCmd()); } catch (x) { /* ignore */ } } }
   });
   // Màn hình thay đổi (cắm/rút HDMI, đổi độ phân giải...) -> đồng bộ cửa sổ TV (đợi 0,8 giây cho Windows ổn định)
   let syncT = null;

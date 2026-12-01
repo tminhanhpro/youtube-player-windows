@@ -7,6 +7,7 @@ const chanSearch = require('./chansearch');
 const { Cats, Favs } = require('./data');
 const resolver = require('./resolver');
 const { itemJson } = require('./controller');
+const { UI_MODES } = require('./store');
 
 const REACT_IDS = require('./react-ids');
 const { Soundboard } = require('./sfx');
@@ -179,6 +180,7 @@ class KaraokeServer {
   // ---------------------------------------------------------------- API
   reply(res, item) {
     const o = { state: this.ctl.snapshot() };
+    if (this.modeApi) o.mode = this.modeApi.get();   // điện thoại đổi giao diện theo chế độ ngay trong lần hỏi trạng thái kế tiếp
     if (item) o.item = itemJson(item);
     this.sendJson(res, 200, o);
   }
@@ -353,6 +355,20 @@ class KaraokeServer {
       throw new ApiError(404, 'NOT_FOUND', 'Not found');
     }
 
+    // chế độ giao diện KARAOKE | FULL | KMIX (GĐ11.6). Chỉ đọc/ghi chế độ: tuyệt đối không đụng nhạc, hàng đợi hay màn hình (R11).
+    // POST đã qua kiểm tra origin ở đầu api(). Giá trị lạ: 400, giữ nguyên chế độ cũ.
+    if (p0 === 'mode' && !p1) {
+      const mo = this.modeApi;
+      if (!mo) throw new ApiError(404, 'NOT_FOUND', 'Not found');
+      if (method === 'GET') return this.sendJson(res, 200, { mode: mo.get() });
+      if (method === 'POST') {
+        const b = await this.readBody(req);
+        const m = b && typeof b.mode === 'string' ? b.mode : '';
+        if (!UI_MODES.includes(m)) throw new ApiError(400, 'INVALID_MODE', 'Unknown mode');
+        return this.sendJson(res, 200, { mode: mo.set(m) });
+      }
+    }
+
     if (method === 'POST' && p0 === 'react') {
       const b = await this.readBody(req);
       const id = String(b.id || '');
@@ -400,7 +416,7 @@ class KaraokeServer {
         } else {
           const c = target();
           if (list.some(x => x !== c && x.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'DUPLICATE', 'Already exists');
-          list[idx] = { name, q: qq, custom: c.custom };
+          list[idx] = { name, q: qq, custom: c.custom, ...(c.kar ? { kar: c.kar } : {}) };   // sửa tên/từ khoá không làm rơi `kar` (GĐ12.9)
         }
       } else if (op === 'delete') { target(); list.splice(idx, 1); }
       else if (op === 'move') {
@@ -456,6 +472,14 @@ class KaraokeServer {
       return this.reply(res);
     }
 
+    // GĐ12.7: chip lọc Karaoke từ điện thoại (dùng chung với máy tính như nút Karaoke). Body { ids: [...] } ghi đè cả danh sách; id lạ/trùng bị bỏ, tối đa 3.
+    if (method === 'POST' && p0 === 'search-filters') {
+      const b = await this.readBody(req);
+      if (!Array.isArray(b.ids)) throw new ApiError(400, 'INVALID_FILTERS', 'ids must be an array');
+      ctl.setSearchFilters(b.ids);
+      return this.reply(res);
+    }
+
     if (method === 'POST' && p0 === 'settings') {
       const b = await this.readBody(req);
       if (b.maxHeight != null) { ctl.noteActor(dev); ctl.setMaxHeight(Number(b.maxHeight) || 720); }
@@ -475,7 +499,7 @@ class KaraokeServer {
 
   async searchByChannel(q, chan, page) {
     if (page > 0) return { hits: [], hasMore: false };
-    const hits = await chanSearch.searchByChannel(p => this.ctl.runSearch(q, p, 'remote'), chan);
+    const hits = await chanSearch.searchByChannel(p => this.ctl.runSearch(q, p, 'remote', { noFilters: true }), chan);
     return { hits, hasMore: false };
   }
 

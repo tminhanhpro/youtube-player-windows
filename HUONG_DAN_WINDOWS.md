@@ -23,9 +23,12 @@ Windows sẽ hỏi cho phép **Tường lửa** → chọn **Cho phép trên m�
 - [x] GĐ8: bảng hiệu ứng âm thanh riêng — đã xong: lưu trữ (bước 1), phát trên TV/máy tính (bước 2), cửa sổ quản lý trên máy tính (bước 3), bảng nút trên điện thoại (bước 4), phím tắt 1–9 + tự hạ nhạc (bước 5)
 - [x] GĐ9: Kịch bản (bộ bài) cho từng buổi tiệc — lưu trữ, chạy lá bài, cửa sổ quản lý, thêm từ nguồn có sẵn, chế độ dùng khi diễn ra buổi tiệc, điện thoại remote, hoàn thiện
 - [x] GĐ10: Tải Sẵn Về Máy — quét thư mục, hàng đợi tải yt-dlp, phát từ file có dự phòng trực tuyến, hộp thoại tiến độ, nhãn "Đã tải", tài liệu
+- [x] GĐ11: Khung 3 chế độ (KARAOKE · FULL · KMIX) — lưu chế độ, nút "Chế độ" + menu, ẩn/hiện theo class trên `<body>`, nhớ khi mở lại app, `/api/mode` + điện thoại, giữ nguyên nhạc và hàng đợi khi đổi chế độ, tài liệu. (Chưa có tính năng LED nào: các chế độ FULL/KMIX chỉ là khung để GĐ13 trở đi gắn vào.)
+- [x] GĐ12: Karaoke thông minh — chip lọc (Tone nam / Tone nữ / Song ca / Beat chuẩn / Nhạc sống / Remix) trên máy tính và điện thoại, cuộn tải thêm đúng chip, ưu tiên bản có lời, thể loại gợi ý + 8 nút gợi ý nhanh (Hot · TikTok · AI · DJ · Bolero · Chill · Instrumental · Nền LED), thể loại tự bật/tắt Karaoke, dòng trạng thái ghi câu tìm thật, tài liệu.
+- [ ] GĐ13 (đang làm): Bàn LED (chế độ FULL) — đã xong: logic chuyển cảnh ở main, hộp clip + FTB trên cửa sổ TV, ngăn "Bàn LED" với Preview, Cut/Fade/FTB, Merge/Wipe/T-Bar, "Tự về Karaoke khi có bài mới", test nối cả chuỗi, tài liệu, cài đặt chuyển cảnh, nút Quick Play, thời gian FTB, Stinger, test nối cả chuỗi Stinger (bước 1–15). Còn: 4 ô T-Bar (16), CubeZoom tuỳ chọn (17).
 
 ## Chạy thử khi phát triển
-`npm install`, `npm run check` (kiểm tra nền, gồm cả test bộ bài và tải sẵn), `npm start`. Test giao diện (cần Playwright): `npm run check:ui`. Cần đặt `yt-dlp.exe` và `deno.exe` vào thư mục `bin/` để lấy link video.
+`npm install`, `npm run check` (kiểm tra nền, gồm cả test bộ bài, tải sẵn và chế độ giao diện), `npm start`. Test giao diện (cần Playwright): `npm run check:ui`. Cần đặt `yt-dlp.exe` và `deno.exe` vào thư mục `bin/` để lấy link video.
 
 ## Phím tắt và chuột (thay cho remote TV)
 | Thao tác | Tác dụng |
@@ -124,6 +127,55 @@ Cửa sổ TV không cướp phím của laptop; khi đang xuất ra TV, video t
 Nút "Cổ vũ" trên remote điện thoại (76 hiệu ứng: thả tim, pháo giấy, pháo hoa, rồng, cá voi...) và tin nhắn chữ chạy sẽ hiện phủ lên video.
 Khi đang xuất ra màn hình lớn thì hiệu ứng chạy trên màn lớn (không chạy trùng ở laptop).
 Ghi chú: bản Android không có dòng chữ "Tiếp theo" chạy trên màn hình nên bản Windows cũng không có.
+
+## Chế độ làm việc (KARAOKE · FULL · KMIX)
+Thanh trên cùng có một nút **Chế độ** (ghi chế độ đang dùng). Bấm vào để chọn:
+| Chế độ | Dùng để | Hiện nay |
+|---|---|---|
+| **KARAOKE** (mặc định) | Chỉ tìm và chọn bài để hát | Giao diện y như các bản trước |
+| **FULL** | Karaoke + hình LED | Có ngăn **Bàn LED** ở đáy màn hình (xem mục "Bàn LED" bên dưới) |
+| **KMIX** | Nhiều lớp, nhiều vùng LED | Mới chỉ đổi nhãn; cửa sổ KMIX sẽ có ở các giai đoạn sau |
+
+- **Nguyên tắc:** người dùng cũ cập nhật xong vẫn thấy KARAOKE giống hệt trước (chỉ hơn đúng nút "Chế độ"). Mọi thứ thuộc về LED sau này chỉ hiện ở FULL hoặc KMIX, ẩn hoàn toàn ở KARAOKE.
+- **Bàn phím:** Enter mở menu (con trỏ nằm ở chế độ đang dùng) · ↑/↓ chuyển mục (chạy vòng), Home/End về mục đầu/cuối · Enter hoặc Space chọn · Escape đóng và trả con trỏ về nút "Chế độ" · bấm ra ngoài cũng đóng.
+- **Đổi chế độ không đụng vào nhạc:** bài đang hát vẫn chạy, bài đang tạm dừng vẫn dừng đúng chỗ, hàng đợi, âm lượng và màn hình TV (LIVE / chờ / đen) giữ nguyên. Đổi chế độ chỉ đổi giao diện.
+- **Nhớ chế độ:** tắt mở lại app thì vào đúng chế độ đã chọn (lưu trong `settings.json`, khoá `uiMode`). File lưu bị hỏng hoặc có giá trị lạ thì về KARAOKE. Hàng đợi vẫn khôi phục theo tuỳ chọn khôi phục hàng đợi như cũ, không liên quan đến chế độ.
+- **Điện thoại:** trang remote theo chế độ của máy tính (đổi ở máy tính thì điện thoại đổi theo trong khoảng 1 giây). Hiện chưa có nút mới nào trên điện thoại; các nút LED sau này sẽ chỉ hiện ở FULL/KMIX. Cho người làm tích hợp: `GET /api/mode` trả `{"mode":"KARAOKE"}`; `POST /api/mode` với `{"mode":"FULL"}` để đổi (giá trị lạ trả lỗi 400 `INVALID_MODE`); `/api/state` cũng kèm trường `mode`.
+- **Ngăn "Bàn LED"** chỉ hiện ở FULL: mặc định đóng, và app nhớ nó đang mở hay đóng qua các lần đổi chế độ và mở lại app (khoá `ledDrawerOpen`).
+- **Về KARAOKE khi LED đang chiếu clip:** app tự cắt về Karaoke (để ca sĩ thấy lời) và báo "Đã về Karaoke"; nhạc không bị ngắt. Rời KMIX thì chỉ đóng cửa sổ KMIX, trạng thái giữ lại (làm ở GĐ18).
+
+## Bàn LED (chế độ FULL): soi trước clip rồi đưa lên LED
+Chỉ có ở chế độ **FULL**; ở KARAOKE và KMIX ngăn này ẩn hoàn toàn. Đóng sẵn thì chỉ là **một thanh mỏng** ở đáy màn hình ghi "BÀN LED" và cảnh đang chiếu (`KARAOKE`, `LED: tên clip`, `T-BAR 40%` hoặc `ĐEN (FTB)`). Bấm thanh để mở/đóng (app nhớ lần sau, khoá `ledDrawerOpen`).
+- **Cách dùng:** bấm **CHỌN CLIP…** chọn một video hoặc hình ảnh trong máy → clip hiện ở khung **Preview** nhỏ (chạy lặp, tắt tiếng; **chưa lên LED**). Rồi:
+  - **CUT**: lên LED ngay lập tức.
+  - **FADE**: lên LED bằng chuyển cảnh đang chọn (mặc định Fade 0,8 giây). Nút nhỏ ngay bên phải ghi thời gian hiện tại; bấm vào mở menu **KIỂU** (Fade · Merge · Wipe ← → ↑ ↓) và **THỜI GIAN** (0,3 · 0,5 · 1 · 2 · 3 giây).
+  - **QUICK PLAY**: như FADE nhưng dùng hiệu ứng và thời gian đặt riêng trong ⚙ (không đổi nút FADE). Khoá khi chưa có clip soi trước hoặc clip đó đang chiếu rồi. Rê chuột vào nút để xem đang đặt gì.
+  - **T-BAR**: thanh kéo tay. Kéo dần từ hình đang chiếu sang clip đang soi trước (theo kiểu đã chọn); kéo hết cỡ = lên LED hẳn, kéo về 0 = huỷ, hình đang chiếu giữ nguyên. Bấm CUT, FADE hoặc KARAOKE ↔ LED giữa chừng thì T-Bar bị huỷ.
+  - **FTB** (Fade To Black): màn LED tối dần và nhạc nhỏ dần trong thời gian đặt ở ⚙ (mặc định 1 giây); bấm lại để sáng lại (cùng thời gian). Clip và karaoke bên dưới không bị gỡ.
+  - **KARAOKE ↔ LED**: đang chiếu clip thì về Karaoke (dùng kiểu chuyển cảnh đã chọn), đang ở Karaoke thì đưa clip đang soi trước lên lại.
+- **Karaoke vẫn chạy bên dưới:** Bàn LED chỉ quyết định hình nào hiện lên trên. Bài đang hát, hàng đợi, âm lượng và vị trí phát không bị đụng. Khung phát nhỏ trên máy tính chính là khung Program (chiếu giống hệt màn TV/LED).
+- **⚙ Quick Play** (khoá `quickPlayFx`, `quickPlaySec` trong `settings.json`): chọn **Quick Play dùng** một trong **Theo T-Bar** (mặc định: theo kiểu đang chọn ở nút FADE, kể cả hướng Wipe) · **Cut** · **Fade** · **Merge** · **Wipe** (hướng theo kiểu đang chọn, mặc định sang trái); và **thời gian** 0,5 · 1 (mặc định) · 2 · 3 · 5 giây (cài đặt hợp lệ là 0,2–5 giây, giá trị lạ về 1 giây). Cut luôn tức thì nên không dùng thời gian.
+- **⚙ Thời gian FTB** (khoá `ftbSec`): 0,5 · 1 (mặc định) · 2 · 3 · 5 · 10 giây (cài đặt hợp lệ là 0,2–10 giây, giá trị lạ về 1 giây). Rê chuột vào nút FTB để xem đang đặt bao lâu.
+- **⚙ "Tự về Karaoke khi có bài mới"** (mặc định **BẬT**): bài karaoke mới bắt đầu thì Bàn LED tự về Karaoke để ca sĩ thấy lời. Tắt đi nếu muốn giữ hình LED qua các bài. Nạp lại cùng một bài (thử lại, đổi nguồn phát) không tính là bài mới. Lưu trong `settings.json`, khoá `ledAutoK`.
+- **Clip:** video hoặc hình ảnh trong máy, đường dẫn tuyệt đối. Clip mặc định **tắt tiếng**; tiếng clip (nếu bật) đi theo âm lượng đang dùng. File bị mất hoặc sai định dạng thì app báo "Không mở được clip này" và không đổi gì.
+- **Cửa sổ TV/HDMI mở sau** (vừa cắm màn hình) tự hiện đúng cảnh đang chiếu.
+- **Bàn phím:** mọi nút có `nav` nên đi được bằng mũi tên; menu Kiểu/Thời gian và menu ⚙: ↑/↓ chuyển mục (chạy vòng), Home/End, Enter hoặc Space chọn, Escape chỉ đóng menu (không đóng ngăn) và trả con trỏ về nút mở nó; bấm ra ngoài cũng đóng. **T-Bar** bằng phím: ←/→ nhích 5% · PageUp/PageDown 20% · Home = huỷ · End = lên LED · Escape = huỷ khi đang kéo dở; ↑/↓ vẫn đi sang nút khác. Kéo chuột gần sát hai đầu (dưới 3% hoặc trên 97%) thì thanh tự hít về 0 hoặc 100. Bấm Space trên nút/menu của Bàn LED **không** làm nhạc tạm dừng.
+- **⚙ Stinger** (khoá `stingers` trong `settings.json`): video chạy **che màn LED** lúc chuyển cảnh, tới điểm cắt thì hình bên dưới được đổi, hết video thì tự ẩn. Có 2 ô. Trong ⚙, mục **STINGER** có mỗi ô một hàng: bấm tên ô để **chọn file video**, ô **Cắt … ms** (lúc đổi hình, tính từ đầu video stinger; 0–10000, mặc định 500; gõ số lạ thì ép về khoảng cho phép), nút **✕** để bỏ file (thời điểm cắt vẫn giữ). Muốn dùng, chọn **Stinger 1** hoặc **Stinger 2** ở mục **Quick Play dùng**, rồi bấm **QUICK PLAY** như thường; số giây của Quick Play không áp dụng cho stinger (video dài bao lâu thì chạy bấy lâu).
+  - **Nên dùng file `.webm`** (VP8/VP9 có kênh trong suốt). File `.mp4`/`.mov` không có nền trong suốt nên nền sẽ đen kín che hết màn; chọn file loại đó app sẽ báo "có thể không trong suốt" nhưng vẫn cho dùng.
+  - Chưa chọn file, file bị mất hoặc không phải video thì Quick Play tự chạy **Fade** (không bao giờ kẹt); trong ⚙ ô đó ghi "File bị mất".
+  - Stinger chạy **không tiếng**, chỉ ở khung Program (TV/HDMI và khung phát nhỏ), **không** chạy ở Preview. Clip mới được tải sẵn trong lúc stinger chạy nên đổi hình đúng điểm cắt. Bấm CUT, FADE, T-BAR, KARAOKE ↔ LED hoặc có bài karaoke mới (khi bật "Tự về Karaoke") giữa chừng thì stinger dừng ngay; FTB và Preview không làm stinger dừng. Chế độ màn hình đen/chờ che cả stinger.
+  - Khi gõ vào ô **Cắt … ms**, các phím tắt (1–9 hiệu ứng, M, O, W, F, +/−, Space) không hoạt động, nên gõ số thoải mái. Trong menu ⚙, mũi tên ↑/↓ bỏ qua nút đang khoá (✕ của ô chưa có file).
+- **Sẽ có ở các bước sau của GĐ13:** 4 ô T-Bar. Lưới 12 clip ở GĐ14.
+
+## Karaoke thông minh: chip lọc, thể loại gợi ý, câu tìm thật
+- **Chip lọc** nằm ngay dưới ô tìm kiếm, một hàng duy nhất (cửa sổ chật thì cuộn ngang, lăn chuột cũng cuộn): **Tone nam · Tone nữ · Song ca · Beat chuẩn · Nhạc sống · Remix**. Bấm để bật/tắt, chip đang bật đổi màu. Bật tối đa **3 chip** cùng lúc (bấm chip thứ 4 thì app báo, không đổi). Nút **Bỏ lọc** chỉ hiện khi có chip đang bật.
+- Bật/tắt chip thì app **tự tìm lại câu đang xem** (giống nút Karaoke). Đang xem Yêu thích hoặc bài của một kênh thì không bị đá ra: chip áp dụng cho lần tìm sau. Tìm theo tên kênh không ghép chip. Chip không lưu qua lần mở lại app (giống nút Karaoke).
+- **Trên điện thoại** có cùng 6 chip, cùng thứ tự, dùng chung với máy tính (bật ở máy nào thì máy kia đổi theo). Dải chip ẩn khi đang tìm theo Kênh. Cho người làm tích hợp: `POST /api/search-filters` với `{"ids":["tone_nam","remix"]}` ghi đè cả danh sách (id lạ/trùng bị bỏ, tối đa 3; thiếu `ids` trả lỗi 400 `INVALID_FILTERS`); `/api/state` có trường `searchFilters`.
+- **Câu tìm thật** = câu bạn gõ + từ khoá các chip + chữ "karaoke" (nếu Karaoke đang bật và câu chưa có "karaoke" hay "beat"). Dòng trạng thái dưới ô tìm kiếm ghi rõ, ví dụ: `Kết quả cho “bolero” · câu tìm thật: “bolero tone nam karaoke”`. Không có chip và không bật Karaoke thì dòng giữ y như cũ.
+- **Cuộn tải thêm không bị lẫn:** các trang cuộn của một lần tìm luôn dùng đúng chip và Karaoke của lần tìm đó, đổi chip giữa chừng không làm lẫn kết quả.
+- **Ưu tiên bản có lời:** khi Karaoke bật, kết quả có "karaoke / lyrics / beat" trong tiêu đề được đưa lên trước. Chỉ đổi thứ tự, không bỏ kết quả nào.
+- **Thể loại gợi ý** nằm chung trong menu **Danh Mục** (không có khu riêng): Bolero, Nhạc Trịnh, Nhạc Trẻ, Cưới Hỏi, Thiếu Nhi, Nhạc Xuân, Quê Hương, Cách Mạng, và 7 nút nhanh **Hot · TikTok · AI · DJ · Chill · Instrumental · Nền LED**. Người dùng mới có sẵn. Người dùng cũ **không bị ghi đè**: bấm **Thêm thể loại gợi ý** trong menu Danh Mục để nối phần còn thiếu vào cuối (bấm lại thì báo đã đủ; tối đa 60 thể loại).
+- **Thể loại tự bật/tắt Karaoke:** thể loại có trường `kar` (`on` = bật, `off` = tắt) sẽ đặt Karaoke trước khi tìm. "Nền LED" là `off` (nền động không cần chữ karaoke) nên chọn nó thì Karaoke tự tắt và app báo; thể loại không có `kar` giữ nguyên trạng thái hiện tại. Trường `kar` được lưu cùng thể loại trong `settings.json` (khoá `cats2`) và không mất khi sửa tên, di chuyển hay xoá mục khác.
 
 ## Chẩn đoán lỗi phát video
 Mỗi lần lấy link video, app ghi nhật ký vào `%APPDATA%\youtube-player-windows\youtube-player.log` (OK/FAIL, thời gian, lý do). Khi báo "Không phát được bài này", lý do ngắn cũng hiện ngay dưới dòng báo lỗi trong khung phát.

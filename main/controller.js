@@ -55,6 +55,8 @@ class Controller extends EventEmitter {
     this.volume = 100;
     this.seq = 0;
     this.karaoke = false;
+    this.searchCtx = null;     // { q, karaoke, filters } của lần tìm đang xem (xem searchBegin)
+    this.searchFilters = [];   // chip lọc Karaoke đang bật (id trong search.FILTER_CHIPS, tối đa 3). Không lưu qua lần mở app, giống nút Karaoke.
     this.repeat = false;
     this.favVersion = 0;
     this.dlVer = 0;          // tăng mỗi khi danh sách bài đã tải đổi: giao diện thấy số này đổi thì lấy lại danh sách mã
@@ -92,7 +94,7 @@ class Controller extends EventEmitter {
     this.lastActor = null; this.lastActorAt = 0;
     this.lastPos = -1; this.lastPosChangeAt = 0;
 
-    this.search = { version: 0, query: '', source: '', results: [], hasMore: false, page: 0, loading: false, error: null };
+    this.search = { version: 0, query: '', source: '', results: [], hasMore: false, page: 0, loading: false, error: null, real: '' };
     this.ui = { seq: 0, state: S.IDLE, nowTitle: null, nextText: null, iframe: false, noCurrent: true, message: null };
   }
 
@@ -106,8 +108,15 @@ class Controller extends EventEmitter {
   // ---------------------------------------------------------------- tìm kiếm dùng chung TV <-> remote
   searchBegin(q, source) {
     const o = this.search;
-    this.search = { version: o.version + 1, query: q, source, results: [], hasMore: false, page: 0, loading: true, error: null };
+    // nhớ Karaoke + chip lúc bắt đầu tìm: các trang cuộn tải thêm của lần tìm này phải dùng đúng bộ này, đổi chip giữa chừng không làm lẫn kết quả
+    this.searchCtx = { q, karaoke: this.karaoke, filters: this.searchFilters.slice() };
+    this.search = { version: o.version + 1, query: q, source, results: [], hasMore: false, page: 0, loading: true, error: null, real: this.realQuery(q) };
     this.emit('search', this.search);
+  }
+  /** Câu tìm THẬT gửi lên YouTube (câu gõ + từ khoá chip + chữ karaoke) cho câu `q`: theo bộ Karaoke/chip đã nhớ lúc searchBegin (GĐ12.11). Chỉ để hiển thị. */
+  realQuery(q) {
+    const c = this.searchCtx && this.searchCtx.q === q ? this.searchCtx : null;
+    return searchSvc.buildQuery(q, c ? c.karaoke : this.karaoke, c ? c.filters : this.searchFilters);
   }
   searchLoadingMore() {
     this.search = { ...this.search, version: this.search.version + 1, loading: true, error: null };
@@ -118,28 +127,41 @@ class Controller extends EventEmitter {
     let list = hits;
     if (page > 0 && o.query === q) { const have = new Set(o.results.map(x => x.videoId)); list = o.results.concat(hits.filter(h => !have.has(h.videoId))); }
     // Cuộn kiểu YouTube: không giới hạn thực tế (trần 5000 bài chỉ để giữ app nhẹ)
-    this.search = { version: o.version + 1, query: q, source, results: list.slice(0, SEARCH_CAP), hasMore: hasMore && list.length < SEARCH_CAP, page, loading: false, error: null };
+    this.search = { version: o.version + 1, query: q, source, results: list.slice(0, SEARCH_CAP), hasMore: hasMore && list.length < SEARCH_CAP, page, loading: false, error: null, real: this.realQuery(q) };
     this.emit('search', this.search);
   }
   /** Đặt cả danh sách kết quả một lượt (dùng cho "tất cả video của kênh": đổ dần về, không giới hạn 300 bài như tìm thường). */
   searchSet(q, source, list, loading, cap) {
     const o = this.search;
-    this.search = { version: o.version + 1, query: q, source, results: list.slice(0, cap || SEARCH_CAP), hasMore: false, page: 0, loading: !!loading, error: null };
+    this.search = { version: o.version + 1, query: q, source, results: list.slice(0, cap || SEARCH_CAP), hasMore: false, page: 0, loading: !!loading, error: null, real: this.realQuery(q) };
     this.emit('search', this.search);
   }
   searchFail(q, source, msg) {
     const o = this.search;
-    this.search = { version: o.version + 1, query: q, source, results: o.query === q ? o.results : [], hasMore: o.query === q && o.results.length > 0 ? o.hasMore : false, page: o.page, loading: false, error: msg };
+    this.search = { version: o.version + 1, query: q, source, results: o.query === q ? o.results : [], hasMore: o.query === q && o.results.length > 0 ? o.hasMore : false, page: o.page, loading: false, error: msg, real: this.realQuery(q) };
     this.emit('search', this.search);
   }
-  async runSearch(q, page, source) {
+  async runSearch(q, page, source, opts) {
     // dùng cho cả TV lẫn remote; trả về { hits, hasMore }
-    return searchSvc.search(q, page, this.karaoke);
+    // opts.noFilters: tìm theo tên kênh thì không ghép chip ("tone nam"... làm kênh không ra bài)
+    // trang > 0 của đúng lần tìm đang xem: dùng bộ Karaoke + chip đã nhớ lúc searchBegin (trang đầu luôn dùng giá trị hiện tại)
+    const c = page > 0 && this.searchCtx && this.searchCtx.q === q ? this.searchCtx : null;
+    const karaoke = c ? c.karaoke : this.karaoke, filters = c ? c.filters : this.searchFilters;
+    return searchSvc.search(q, page, karaoke, opts && opts.noFilters ? [] : filters);
   }
 
   setDownloads(lib) { this.downloads = lib || null; this.prefetchedId = null; }
 
   setKaraoke(on) { this.karaoke = !!on; this.emit('karaoke', this.karaoke); }
+  /** Đặt các chip lọc Karaoke (ghi đè cả danh sách). Id lạ/trùng bị bỏ, tối đa MAX_FILTERS chip. Chỉ báo khi thật sự đổi. Trả về danh sách đã làm sạch. */
+  setSearchFilters(ids) {
+    const next = searchSvc.normFilters(ids);
+    if (next.length !== this.searchFilters.length || next.some((x, i) => x !== this.searchFilters[i])) {
+      this.searchFilters = next;
+      this.emit('searchFilters', next.slice());
+    }
+    return this.searchFilters.slice();
+  }
   react(id) { this.emit('reaction', id); }
   // hiệu ứng âm thanh riêng: remote/máy tính gọi, main.js lắng nghe rồi phát
   sfx(id) { this.emit('sfx', String(id)); }
@@ -779,7 +801,7 @@ class Controller extends EventEmitter {
 
   searchJson() {
     const sv = this.search;
-    const o = { version: sv.version, source: sv.source, query: sv.query, loading: sv.loading, page: sv.page, hasMore: sv.hasMore };
+    const o = { version: sv.version, source: sv.source, query: sv.query, loading: sv.loading, page: sv.page, hasMore: sv.hasMore, filters: this.searchFilters.slice() };
     if (sv.source === 'tv' && !sv.loading) {
       const queued = new Set(this.queue.map(i => i.videoId));
       o.results = sv.results.slice(0, 60).map(h => ({
@@ -798,7 +820,7 @@ class Controller extends EventEmitter {
       positionMs: pos, durationMs: dur,
       queue: this.queue.map(itemJson),
       nextUp: this.queue[0] ? itemJson(this.queue[0]) : null,
-      volume: this.volume, tvSearch: this.searchJson(), karaoke: this.karaoke,
+      volume: this.volume, tvSearch: this.searchJson(), karaoke: this.karaoke, searchFilters: this.searchFilters.slice(),
       duck: this.duck, repeat: !!this.repeat, fading: this.fading, fadedOut: this.fadedOut,
       favVer: this.favVersion, dlVer: this.dlVer, queueVersion: this.queueVersion,
       fallbackHint: this.fallbackHint && this.usingIframe, netWait: this.netWait, halted: this.halted,

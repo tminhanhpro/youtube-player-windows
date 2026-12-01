@@ -133,11 +133,59 @@ async function fetchLot(s, q) {
   return { list: out, raw: tok.raw || 0 };
 }
 
-/** Tìm kiếm có phân trang: mỗi "trang" gom từ một hay nhiều lô của YouTube. Trả về { hits, hasMore }. */
-async function search(query, page, karaoke) {
-  let q = String(query).trim();
-  const low = q.toLowerCase();
+// ------------------------------------------------------------------ chip lọc Karaoke (GĐ12)
+// Bảng cố định: id chip -> từ khoá ghép vào câu tìm. Thứ tự trong bảng cũng là thứ tự từ khoá trong câu tìm,
+// nên cùng một tập chip luôn ra cùng một câu (khoá cache/phân trang không phụ thuộc thứ tự bấm).
+const FILTER_CHIPS = [
+  { id: 'tone_nam', label: 'Tone nam', kw: 'tone nam' },
+  { id: 'tone_nu', label: 'Tone nữ', kw: 'tone nữ' },
+  { id: 'song_ca', label: 'Song ca', kw: 'song ca' },
+  { id: 'beat', label: 'Beat chuẩn', kw: 'beat chuẩn' },
+  { id: 'live', label: 'Nhạc sống', kw: 'nhạc sống' },
+  { id: 'remix', label: 'Remix', kw: 'remix' }
+];
+const MAX_FILTERS = 3;   // tối đa 3 chip cùng lúc
+const CHIP_IDS = FILTER_CHIPS.map(c => c.id);
+
+/** Làm sạch danh sách id chip: chỉ nhận id có trong bảng, bỏ trùng, giữ thứ tự đưa vào, tối đa MAX_FILTERS. */
+function normFilters(ids) {
+  const out = [];
+  if (!Array.isArray(ids)) return out;
+  for (const x of ids) {
+    if (typeof x === 'string' && CHIP_IDS.includes(x) && !out.includes(x)) out.push(x);
+    if (out.length >= MAX_FILTERS) break;
+  }
+  return out;
+}
+
+/**
+ * Câu tìm thật sự gửi đi = câu người dùng + từ khoá các chip (theo thứ tự bảng) + " karaoke" nếu đang bật Karaoke.
+ * Quy tắc cũ giữ nguyên: chỉ thêm "karaoke" khi câu người dùng gõ chưa có "karaoke" hay "beat".
+ * Từ khoá chip đã có sẵn trong câu người dùng gõ thì không ghép lại. Không có chip thì kết quả y hệt trước GĐ12.
+ */
+function buildQuery(query, karaoke, filters) {
+  let q = String(query == null ? '' : query).trim();
+  const low = q.toLowerCase(), on = normFilters(filters);
+  for (const c of FILTER_CHIPS) {
+    if (on.includes(c.id) && !low.includes(c.kw)) q += ' ' + c.kw;
+  }
   if (karaoke && !low.includes('karaoke') && !low.includes('beat')) q += ' karaoke';
+  return q.trim();   // câu rỗng + chip không để lại khoảng trắng thừa ở đầu
+}
+
+// Bản có lời / beat: tiêu đề có từ nguyên "karaoke", "lyrics" hoặc "beat" (không tính "Beatles", "karaokes"...). Dùng `fold` đã có: không phân biệt hoa thường/dấu.
+const KARAOKE_TITLE_RE = /(^|[^a-z0-9])(karaoke|lyrics?|beat)(?![a-z0-9])/;
+const hasLyrics = h => KARAOKE_TITLE_RE.test(fold(h && h.title));
+/** Khi Karaoke bật: đẩy bản có lời/beat lên trước, giữ nguyên thứ tự trong từng nhóm. CHỈ đổi thứ tự: không bỏ, không thêm, không sửa kết quả nào; không đụng mảng gốc. */
+function karaokeFirst(hits) {
+  const a = [], b = [];
+  for (const h of hits) (hasLyrics(h) ? a : b).push(h);
+  return a.concat(b);
+}
+
+/** Tìm kiếm có phân trang: mỗi "trang" gom từ một hay nhiều lô của YouTube. Trả về { hits, hasMore }. */
+async function search(query, page, karaoke, filters) {
+  const q = buildQuery(query, karaoke, filters);   // câu đã ghép cũng chính là khoá phiên/phân trang: chip khác thì phiên khác
   let s = sessions.get(q);
   if (s && Date.now() - s.created <= 30 * 60000) s.created = Date.now();   // dùng đến đâu gia hạn đến đó
   if (!s || Date.now() - s.created > 30 * 60000) {
@@ -160,7 +208,9 @@ async function search(query, page, karaoke) {
   });
   s.chain = run.catch(() => {});
   await run;
-  const hits = s.pages[page] || [];
+  const raw = s.pages[page] || [];
+  // sắp xếp theo từng trang (trang đã trả về cho giao diện không bị đảo lại khi cuộn tải thêm); trang cache gốc giữ nguyên thứ tự của YouTube
+  const hits = karaoke ? karaokeFirst(raw) : raw;
   return { hits, hasMore: s.pages.length > page + 1 || !s.done };
 }
 
@@ -174,4 +224,4 @@ async function oembed(id) {
   } catch (e) { return null; }
 }
 
-module.exports = { search, oembed, walk, setMaxMinutes, setStrictTitles };
+module.exports = { search, oembed, walk, setMaxMinutes, setStrictTitles, buildQuery, normFilters, FILTER_CHIPS, MAX_FILTERS, karaokeFirst };

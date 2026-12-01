@@ -5,7 +5,7 @@
 <title>LED CONTROL CENTER</title>
 <link rel="stylesheet" href="dashboard.css">
 </head>
-<body>
+<body class="m-karaoke">
 <div id="dash">
   <header class="top">
     <button id="homeBtn" class="logobtn nav" title="Về kết quả tìm kiếm" aria-label="Về kết quả tìm kiếm"><img src="logo_mark.png" class="logo" alt=""><span class="ic backic" data-i="back"></span></button>
@@ -20,6 +20,14 @@
       <button id="t-dl" class="tbtn nav" data-for="dlBtn" style="--c:#00838f"><span class="ic" data-i="download"></span><em>Tải Sẵn Về Máy</em></button>
     </span>
     <span class="grow"></span>
+    <span class="modewrap">
+      <button id="modeBtn" class="modebtn nav" aria-haspopup="menu" aria-expanded="false" title="Chọn chế độ làm việc: KARAOKE, FULL hoặc KMIX"><span class="mtxt"><span class="mlbl">Chế độ</span><b id="modeLbl">KARAOKE</b></span><span class="ic car" data-i="caret"></span></button>
+      <div id="modeMenu" class="modemenu" role="menu" aria-label="Chế độ làm việc" hidden>
+        <button class="mitem nav" role="menuitemradio" aria-checked="true" data-mode="KARAOKE" title="Chế độ KARAOKE"><b>KARAOKE</b><span>Chỉ tìm và chọn bài để hát</span></button>
+        <button class="mitem nav" role="menuitemradio" aria-checked="false" data-mode="FULL" title="Chế độ FULL"><b>FULL</b><span>Karaoke + hình LED</span></button>
+        <button class="mitem nav" role="menuitemradio" aria-checked="false" data-mode="KMIX" title="Chế độ KMIX"><b>KMIX</b><span>Nhiều lớp, nhiều vùng LED</span></button>
+      </div>
+    </span>
     <span class="mcgrp">
       <button id="b-mc" class="cb sm nav" style="--c:#c62828" title="Giữ phím M: nhạc nhỏ lại khi MC nói, thả ra nhạc trở lại. Bấm nhanh: bật/tắt"><span class="ic" data-i="mc"></span><em id="mcLbl">MC nói · hạ nhạc (M)</em></button>
       <button id="b-fade" class="cb sm nav" style="--c:#3949ab" title="Nhạc nhỏ dần rồi dừng (phím O). Bấm Phát để vào lại từ từ"><span class="ic" data-i="fade"></span><em id="fadeLbl">Fade out (O)</em></button>
@@ -71,6 +79,7 @@
             <button id="catBtn" class="catbtn nav" aria-expanded="false" title="Danh mục âm nhạc và tạo thể loại mới"><span class="ic" data-i="folder"></span>Danh Mục<span class="ic car" data-i="caret"></span></button>
             <div id="catMenu" class="catmenu" hidden>
               <button id="addCat" class="dashed nav"><span class="ic" data-i="plus"></span>Tạo Thể Loại Mới</button>
+              <button id="suggestCat" class="dashed nav" title="Thêm Bolero, Nhạc Trịnh, Cưới Hỏi... nếu danh mục chưa có (không đổi những gì bạn đã có)"><span class="ic" data-i="plus"></span>Thêm thể loại gợi ý</button>
               <div class="lbl">DANH MỤC ÂM NHẠC</div>
               <div id="cats" class="scroll"></div>
             </div>
@@ -80,6 +89,17 @@
       </div>
       <div class="cbody">
         <div class="results">
+          <div id="chipbar" class="chipbar" role="group" aria-label="Lọc karaoke">
+            <div id="chips" class="chips">
+            <button class="fchip nav" data-chip="tone_nam" aria-pressed="false" title="Lọc karaoke: thêm chữ “tone nam” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Tone nam</button>
+            <button class="fchip nav" data-chip="tone_nu" aria-pressed="false" title="Lọc karaoke: thêm chữ “tone nữ” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Tone nữ</button>
+            <button class="fchip nav" data-chip="song_ca" aria-pressed="false" title="Lọc karaoke: thêm chữ “song ca” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Song ca</button>
+            <button class="fchip nav" data-chip="beat" aria-pressed="false" title="Lọc karaoke: thêm chữ “beat chuẩn” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Beat chuẩn</button>
+            <button class="fchip nav" data-chip="live" aria-pressed="false" title="Lọc karaoke: thêm chữ “nhạc sống” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Nhạc sống</button>
+            <button class="fchip nav" data-chip="remix" aria-pressed="false" title="Lọc karaoke: thêm chữ “remix” vào câu tìm (tối đa 3 bộ lọc cùng lúc)">Remix</button>
+            </div>
+            <button id="chipClear" class="chipclr nav" title="Bỏ hết bộ lọc karaoke" hidden>Bỏ lọc</button>
+          </div>
           <div id="status" class="status"></div>
           <div id="grid" class="scroll grid"></div>
           <button id="moreBtn" class="morebtn" type="button" hidden></button>
@@ -98,6 +118,8 @@
         <div id="slot" class="slot">
           <div id="vbox" class="vbox">
             <div id="idle" class="idle"></div>
+            <div id="mixbox" class="mixbox"></div>
+            <div id="ftb" class="ftbl"></div>
             <span id="res" class="vtag"></span>
             <span id="badge" class="badge">NOW PLAYING</span>
             <div id="count" class="count" hidden></div>
@@ -137,6 +159,79 @@
       </div>
     </aside>
   </div>
+  <section id="ledDrawer" class="leddrawer full-only" aria-label="Bàn LED">
+    <button id="ledToggle" class="ledtog nav" aria-expanded="false" aria-controls="ledPanel" title="Mở / đóng Bàn LED: soi trước clip, Cut, Fade, FTB"><b class="ledtitle">BÀN LED</b><span id="ledStat" class="ledstat">KARAOKE</span><span class="ic car" data-i="caret"></span></button>
+    <div id="ledPanel" class="ledpanel" hidden>
+      <div id="ledPrev" class="ledprev" aria-label="Xem trước (Preview)"><span id="ledPrevName" class="ledprevname">Chưa có clip</span></div>
+      <button id="ledPick" class="ledb nav" title="Chọn video hoặc hình ảnh để soi trước">CHỌN CLIP…</button>
+      <button id="ledCut" class="ledb cut nav" disabled title="Đưa clip đang soi trước lên LED ngay lập tức">CUT</button>
+      <span class="ledfw"><button id="ledFade" class="ledb fade nav" disabled title="Đưa clip đang soi trước lên LED bằng hiệu ứng mờ dần">FADE</button><button id="ledFadeMore" class="ledb more nav" aria-haspopup="menu" aria-expanded="false" aria-label="Kiểu và thời gian chuyển cảnh" title="Kiểu và thời gian chuyển cảnh"><span id="ledFadeSec">0,8 s</span><span class="ic car" data-i="caret"></span></button>
+        <div id="ledMenu" class="ledmenu" role="menu" aria-label="Kiểu và thời gian chuyển cảnh" hidden>
+          <div class="mcol" role="group" aria-label="Kiểu chuyển cảnh"><span class="mhead">KIỂU</span>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="fade" title="Fade: clip mới hiện dần lên trên clip cũ"><b>Fade</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="merge" title="Merge: hai clip chồng sáng lên nhau"><b>Merge</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="left" title="Wipe: quét sang trái"><b>Wipe ←</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="right" title="Wipe: quét sang phải"><b>Wipe →</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="up" title="Wipe: quét lên trên"><b>Wipe ↑</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="down" title="Wipe: quét xuống dưới"><b>Wipe ↓</b></button>
+          </div>
+          <div class="mcol" role="group" aria-label="Thời gian"><span class="mhead">THỜI GIAN</span>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="300"><b>0,3 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="500"><b>0,5 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="1000"><b>1 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="2000"><b>2 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="3000"><b>3 giây</b></button>
+          </div>
+        </div></span>
+      <button id="ledQuick" class="ledb quick nav" disabled title="Quick Play: đưa clip đang soi trước lên LED bằng hiệu ứng và thời gian đặt trong ⚙">QUICK PLAY</button>
+      <label class="ledtbw" title="T-Bar: kéo để chuyển dần từ hình đang chiếu sang clip đang soi trước (dùng kiểu chuyển cảnh đang chọn). Kéo hết cỡ = lên LED, kéo về 0 = huỷ"><span class="ledtbl">T-BAR</span><input id="ledTbar" class="ledtb nav" type="range" min="0" max="100" step="1" value="0" disabled aria-label="T-Bar chuyển cảnh kéo tay"></label>
+      <button id="ledFtb" class="ledb ftb nav" aria-pressed="false" title="Fade To Black: màn LED tối dần, nhạc nhỏ dần. Bấm lại để sáng lại">FTB</button>
+      <button id="ledK" class="ledb knav nav" aria-pressed="false" disabled title="Chuyển qua lại giữa Karaoke và hình LED (nhạc không bị ngắt)">KARAOKE ↔ LED</button>
+      <span class="ledgw"><button id="ledGear" class="ledb gear nav" aria-haspopup="menu" aria-expanded="false" aria-label="Tuỳ chọn Bàn LED" title="Tuỳ chọn Bàn LED"><span class="ic" data-i="gear"></span></button>
+        <div id="ledOpts" class="ledmenu ledopts" role="menu" aria-label="Tuỳ chọn Bàn LED" hidden>
+          <button id="ledAutoK" class="mitem nav" role="menuitemcheckbox" aria-checked="true" title="Bài karaoke mới bắt đầu thì Bàn LED tự về Karaoke"><b>Tự về Karaoke khi có bài mới</b><span>Ca sĩ luôn thấy lời bài hát. Tắt đi nếu muốn giữ hình LED qua các bài.</span></button>
+          <div class="mcol" role="group" aria-label="Quick Play dùng hiệu ứng"><span class="mhead">QUICK PLAY DÙNG</span>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="tbar" title="Theo kiểu chuyển cảnh đang chọn ở nút FADE (cũng là kiểu T-Bar dùng)"><b>Theo T-Bar</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="cut" title="Cắt thẳng, không hiệu ứng"><b>Cut</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="fade" title="Mờ dần"><b>Fade</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="merge" title="Hai clip chồng sáng lên nhau"><b>Merge</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="wipe" title="Quét (hướng theo kiểu đang chọn ở nút FADE, mặc định sang trái)"><b>Wipe</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="stinger1" title="Chạy video Stinger 1 che màn LED, tới điểm cắt thì đổi hình. Chưa chọn file ở mục STINGER bên dưới thì chạy Fade"><b>Stinger 1</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="stinger2" title="Chạy video Stinger 2 che màn LED, tới điểm cắt thì đổi hình. Chưa chọn file ở mục STINGER bên dưới thì chạy Fade"><b>Stinger 2</b></button>
+          </div>
+          <div class="mcol" role="group" aria-label="Thời gian Quick Play"><span class="mhead">THỜI GIAN</span>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="0.5"><b>0,5 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="1"><b>1 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="2"><b>2 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="3"><b>3 giây</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="5"><b>5 giây</b></button>
+          </div>
+          <div class="mcol wide" role="group" aria-label="Thời gian FTB"><span class="mhead">THỜI GIAN FTB (MÀN TỐI DẦN, NHẠC NHỎ DẦN)</span>
+            <div class="mrow">
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="0.5"><b>0,5 s</b></button>
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="1"><b>1 s</b></button>
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="2"><b>2 s</b></button>
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="3"><b>3 s</b></button>
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="5"><b>5 s</b></button>
+              <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="10"><b>10 s</b></button>
+            </div>
+          </div>
+          <div class="mcol wide" role="group" aria-label="Stinger"><span class="mhead">STINGER (VIDEO CHẠY CHE MÀN LED, TỚI ĐIỂM CẮT THÌ ĐỔI HÌNH)</span>
+            <div class="strow" data-st="1">
+              <button class="mitem nav stpick" data-stpick="1" title="Chọn video cho Stinger 1 (nên là .webm có nền trong suốt)"><b>Stinger 1</b><span>Chưa chọn file</span></button>
+              <label class="stcut" title="Cắt ở: lúc đổi hình bên dưới, tính từ đầu video Stinger (mili giây)"><span>Cắt</span><input class="nav" type="number" min="0" max="10000" step="50" value="500" data-stcut="1" aria-label="Stinger 1 cắt ở (mili giây)"><span>ms</span></label>
+              <button class="mitem nav stclr" data-stclr="1" disabled aria-label="Bỏ file Stinger 1" title="Bỏ file Stinger 1">✕</button>
+            </div>
+            <div class="strow" data-st="2">
+              <button class="mitem nav stpick" data-stpick="2" title="Chọn video cho Stinger 2 (nên là .webm có nền trong suốt)"><b>Stinger 2</b><span>Chưa chọn file</span></button>
+              <label class="stcut" title="Cắt ở: lúc đổi hình bên dưới, tính từ đầu video Stinger (mili giây)"><span>Cắt</span><input class="nav" type="number" min="0" max="10000" step="50" value="500" data-stcut="2" aria-label="Stinger 2 cắt ở (mili giây)"><span>ms</span></label>
+              <button class="mitem nav stclr" data-stclr="2" disabled aria-label="Bỏ file Stinger 2" title="Bỏ file Stinger 2">✕</button>
+            </div>
+            <div id="stWarn" class="stwarn" role="status" hidden></div>
+          </div>
+        </div></span>
+    </div>
+  </section>
 </div>
 <div id="volbox" class="volbox" hidden><div id="voltext"></div><div class="vbar"><i id="volfill"></i></div></div>
 <div id="dropHint" class="drophint" hidden>Thả file nhạc / video hoặc thư mục vào đây</div>
@@ -149,6 +244,8 @@
 <script src="messages.js"></script>
 <script src="banner.js"></script>
 <script src="sfx.js"></script>
+<script src="mixer.js"></script>
+<script src="ledout.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

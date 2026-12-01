@@ -27,7 +27,7 @@
       fallback_hint: 'Playing via fallback player, ads may appear',
       net_wait: 'The TV lost its network. Waiting…', halted: 'Several songs failed in a row. Pick a song to continue.',
       invalid_url: 'Paste a valid YouTube video link', source: 'Search source', yt_src: 'YouTube',
-      volume_slider: 'TV volume', res_play: 'Video quality on TV', l_play: 'Play', l_pause: 'Pause', l_next: 'Next song', l_replay: 'Replay', l_mic: 'Mic', l_vdown: 'Quieter', l_vup: 'Louder', l_react: 'Cheer', l_link: 'Paste link', text_size: 'Text size', ui_mode: 'Interface style', ui_new: 'New (big, labeled)', ui_old: 'Classic (compact)', theme: 'Display mode', th_auto: 'Auto', th_light: 'Light', th_dark: 'Dark', fs_m: 'Normal', fs_l: 'Large', fs_xl: 'Extra large', hc_mode: 'High contrast', search_by: 'Search by', m_song: 'Song', m_channel: 'Channel', m_lyrics: 'Lyrics', genre: 'Genre', open_channel: 'Open channel (its songs)', yt_channel: 'Channel page on YouTube', filter_label: 'Filter', filter_clear: 'tap to clear', tv: 'TV', backend: 'Player', res: 'Max resolution', queue_full: 'Queue is full',
+      volume_slider: 'TV volume', res_play: 'Video quality on TV', l_play: 'Play', l_pause: 'Pause', l_next: 'Next song', l_replay: 'Replay', l_mic: 'Mic', l_vdown: 'Quieter', l_vup: 'Louder', l_react: 'Cheer', l_link: 'Paste link', text_size: 'Text size', ui_mode: 'Interface style', ui_new: 'New (big, labeled)', ui_old: 'Classic (compact)', theme: 'Display mode', th_auto: 'Auto', th_light: 'Light', th_dark: 'Dark', fs_m: 'Normal', fs_l: 'Large', fs_xl: 'Extra large', hc_mode: 'High contrast', search_by: 'Search by', m_song: 'Song', m_channel: 'Channel', m_lyrics: 'Lyrics', genre: 'Genre', open_channel: 'Open channel (its songs)', yt_channel: 'Channel page on YouTube', filter_label: 'Filter', filter_clear: 'tap to clear', kf_label: 'Karaoke filters', kf_clear: 'Clear', kf_max: 'Up to 3 filters at a time. Turn one off first', tv: 'TV', backend: 'Player', res: 'Max resolution', queue_full: 'Queue is full',
       donate_text: 'Enjoying the app? Buy me a coffee ☕ Thank you so much! 💙',
       listening: 'Listening…', search_failed: 'Search failed. Try again.',
       link_found: 'YouTube link detected', add_end: 'Add to queue', add_next: 'Play next', link_loading: 'Reading the link…',
@@ -70,7 +70,7 @@
       fallback_hint: 'Đang phát bằng trình phát dự phòng, có thể có quảng cáo',
       net_wait: 'TV mất mạng. Đang chờ…', halted: 'Nhiều bài liên tiếp bị lỗi. Hãy chọn bài khác để tiếp tục.',
       invalid_url: 'Hãy dán link video YouTube hợp lệ', source: 'Nguồn tìm kiếm', yt_src: 'YouTube',
-      volume_slider: 'Âm lượng TV', res_play: 'Chất lượng video trên TV', l_play: 'Phát', l_pause: 'Tạm dừng', l_next: 'Qua bài', l_replay: 'Hát lại', l_mic: 'Mic', l_vdown: 'Nhỏ tiếng', l_vup: 'To tiếng', l_react: 'Cổ vũ', l_link: 'Dán link', text_size: 'Cỡ chữ', ui_mode: 'Kiểu giao diện', ui_new: 'Mới (nút to, có chữ)', ui_old: 'Cũ (gọn)', theme: 'Chế độ hiển thị', th_auto: 'Tự động', th_light: 'Sáng', th_dark: 'Tối', fs_m: 'Vừa', fs_l: 'Lớn', fs_xl: 'Rất lớn', hc_mode: 'Chữ đậm, tương phản cao', search_by: 'Tìm theo', m_song: 'Tên bài', m_channel: 'Kênh', m_lyrics: 'Lời bài hát', genre: 'Thể loại', open_channel: 'Mở kênh (xem bài của kênh)', yt_channel: 'Trang YouTube của kênh', filter_label: 'Đang lọc', filter_clear: 'bấm để bỏ lọc', tv: 'TV', backend: 'Trình phát', res: 'Độ phân giải tối đa', queue_full: 'Danh sách đã đầy',
+      volume_slider: 'Âm lượng TV', res_play: 'Chất lượng video trên TV', l_play: 'Phát', l_pause: 'Tạm dừng', l_next: 'Qua bài', l_replay: 'Hát lại', l_mic: 'Mic', l_vdown: 'Nhỏ tiếng', l_vup: 'To tiếng', l_react: 'Cổ vũ', l_link: 'Dán link', text_size: 'Cỡ chữ', ui_mode: 'Kiểu giao diện', ui_new: 'Mới (nút to, có chữ)', ui_old: 'Cũ (gọn)', theme: 'Chế độ hiển thị', th_auto: 'Tự động', th_light: 'Sáng', th_dark: 'Tối', fs_m: 'Vừa', fs_l: 'Lớn', fs_xl: 'Rất lớn', hc_mode: 'Chữ đậm, tương phản cao', search_by: 'Tìm theo', m_song: 'Tên bài', m_channel: 'Kênh', m_lyrics: 'Lời bài hát', genre: 'Thể loại', open_channel: 'Mở kênh (xem bài của kênh)', yt_channel: 'Trang YouTube của kênh', filter_label: 'Đang lọc', filter_clear: 'bấm để bỏ lọc', kf_label: 'Lọc karaoke', kf_clear: 'Bỏ lọc', kf_max: 'Tối đa 3 bộ lọc cùng lúc. Tắt bớt một cái trước', tv: 'TV', backend: 'Trình phát', res: 'Độ phân giải tối đa', queue_full: 'Danh sách đã đầy',
       donate_text: 'Thấy app vui thì mời mình ly cà phê nhé ☕ Cảm ơn bạn nhiều lắm! 💙',
       listening: 'Đang nghe…', search_failed: 'Tìm kiếm lỗi. Thử lại nhé.',
       link_found: 'Đã nhận link YouTube', add_end: 'Thêm vào danh sách', add_next: 'Phát tiếp theo', link_loading: 'Đang đọc link…',
@@ -263,6 +263,7 @@
   function applyState(s) {
     var first = (S === null);
     try { syncKaraoke(s.karaoke); } catch (e) {}
+    try { syncKChips(s.searchFilters); } catch (e) {}
     try { syncFavVer(s.favVer); } catch (e) {}
     try { syncDlVer(s.dlVer); } catch (e) {}
     try { mirrorTvSearch(s.tvSearch); } catch (e) {}
@@ -410,12 +411,25 @@
     return box;
   }
 
+  // ------------------------------------------------------------ chế độ giao diện (GĐ11.6)
+  // Chỉ đổi class trên <body> (m-karaoke | m-full | m-kmix); CSS lo ẩn/hiện .led-only/.full-only/.kmix-only. Không dựng lại gì, nhạc/hàng đợi không bị đụng (R11).
+  var UI_MODE_CLS = { KARAOKE: 'm-karaoke', FULL: 'm-full', KMIX: 'm-kmix' };   // (không dùng tên MODES: đã có MODES của ô chọn kiểu tìm kiếm)
+  function applyMode(m) {
+    var key = (typeof m === 'string' && UI_MODE_CLS.hasOwnProperty(m)) ? m : 'KARAOKE';
+    var b = document.body;
+    for (var k in UI_MODE_CLS) { if (k !== key) b.classList.remove(UI_MODE_CLS[k]); }
+    b.classList.add(UI_MODE_CLS[key]);
+    b.setAttribute('data-mode', key);
+  }
+  function loadMode() { return api('GET', '/api/mode').then(function (r) { applyMode(r && r.mode); }).catch(function () { /* giữ chế độ hiện tại */ }); }
+
   // ------------------------------------------------------------ polling
   function poll() {
     api('GET', '/api/state').then(function (s) {
       if (fails >= 3) { setBanner(null); }
       fails = 0;
       applyState(s.state ? s.state : s);
+      if (s && s.mode !== undefined) applyMode(s.mode);   // đổi chế độ ở máy tính thì điện thoại theo sau trong ~1 giây
     }).catch(function (e) {
       fails++;
       if (e.status === 403) setBanner(t('unauth'));
@@ -885,6 +899,57 @@
     { k: 'tiếng Anh', vi: 'Nhạc Anh', en: 'English' }, { k: 'thiếu nhi', vi: 'Thiếu nhi', en: 'Kids' }
   ];
   var MODES = [{ k: 'song', l: 'm_song' }, { k: 'channel', l: 'm_channel' }, { k: 'lyrics', l: 'm_lyrics' }];
+  // ---- chip lọc Karaoke (GĐ12.7): cùng 6 chip và thứ tự với máy tính (main/search.js FILTER_CHIPS); TV là nguồn sự thật, giống nút Karaoke
+  var KCHIPS = [
+    { id: 'tone_nam', vi: 'Tone nam', en: 'Male key' }, { id: 'tone_nu', vi: 'Tone nữ', en: 'Female key' }, { id: 'song_ca', vi: 'Song ca', en: 'Duet' },
+    { id: 'beat', vi: 'Beat chuẩn', en: 'Backing track' }, { id: 'live', vi: 'Nhạc sống', en: 'Live band' }, { id: 'remix', vi: 'Remix', en: 'Remix' }
+  ];
+  var KCHIP_MAX = 3, kfilters = [], kfHoldUntil = 0, kfChain = Promise.resolve(), kfTimer = null;
+  function renderKChips() {
+    var box = $('kchips'); if (!box) return;
+    box.hidden = (searchMode === 'channel');          // tìm theo kênh không ghép chip (giống máy tính)
+    box.textContent = '';
+    box.setAttribute('aria-label', t('kf_label'));
+    KCHIPS.forEach(function (c) {
+      var on = kfilters.indexOf(c.id) >= 0;
+      var b = el('button', on ? 'on' : null, c[lang] || c.vi); b.type = 'button'; b.dataset.chip = c.id; b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', function () { toggleKChip(c.id); });
+      box.appendChild(b);
+    });
+    if (kfilters.length) {
+      var x = el('button', 'kclear', '✕ ' + t('kf_clear')); x.type = 'button'; x.dataset.chip = '';
+      x.addEventListener('click', function () { setKChips([]); });
+      box.appendChild(x);
+    }
+  }
+  function toggleKChip(id) {
+    var i = kfilters.indexOf(id);
+    if (i >= 0) return setKChips(kfilters.filter(function (x) { return x !== id; }));
+    if (kfilters.length >= KCHIP_MAX) { toast(t('kf_max')); return; }
+    setKChips(kfilters.concat(id));
+  }
+  // Đổi chip: cập nhật ngay trên màn hình, gửi lên TV (tuần tự, gói cuối cùng thắng), rồi tìm lại câu đang gõ (gộp nhiều lần bấm liên tiếp)
+  function setKChips(next) {
+    kfilters = next; kfHoldUntil = Date.now() + 3000; renderKChips();
+    kfChain = kfChain.then(function () {
+      var sent = kfilters.slice();
+      return api('POST', '/api/search-filters', { ids: sent }).then(function (r) {
+        var got = r && r.state && r.state.searchFilters;   // máy chủ đã làm sạch; chỉ nhận lại nếu khác và người dùng chưa bấm thêm
+        if (Array.isArray(got) && got.join(',') !== sent.join(',') && kfilters.join(',') === sent.join(',')) { kfilters = got; renderKChips(); }
+      }).catch(function (e) { toast(errText(e)); });
+    });
+    clearTimeout(kfTimer);
+    kfTimer = setTimeout(function () {
+      kfTimer = null;
+      kfChain.then(function () { if (effQuery($('q').value)) { showTab('search'); doSearch($('q').value, true); renderRecent(); } });
+    }, 400);
+  }
+  // TV/điện thoại khác đổi chip -> điện thoại này đổi theo (không tự tìm lại: máy kia đã tìm)
+  function syncKChips(list) {
+    if (!Array.isArray(list) || Date.now() < kfHoldUntil) return;
+    if (list.join(',') === kfilters.join(',')) return;
+    kfilters = list.slice(); renderKChips();
+  }
   function effQuery(q) {
     q = (q || '').trim();
     if (q && searchMode === 'lyrics') q = '"' + q + '" lời bài hát';
@@ -909,6 +974,7 @@
       });
       gb.appendChild(b);
     });
+    renderKChips();
   }
   function updateFilterUi() {
     var active = searchMode !== 'song' || !!genre;
@@ -1360,7 +1426,13 @@
       var n = el('button', 'cn', c.name); n.type = 'button';
       if (c.q && c.q !== c.name) n.appendChild(el('small', null, c.q));
       n.addEventListener('click', function () {
-        closeAll(); showTab('search'); $('q').value = c.q; onInput(true);
+        closeAll(); showTab('search'); $('q').value = c.q;
+        // thể loại có `kar` (GĐ12.10): 'on' ép bật, 'off' ép tắt Karaoke (TV là nguồn sự thật) rồi mới tìm; không có = giữ nguyên
+        var want = c.kar === 'on' ? true : c.kar === 'off' ? false : null;
+        if (want === null || want === karaoke) { onInput(true); return; }
+        karaoke = want; karaokeHoldUntil = Date.now() + 3000;
+        $('d-karaoke').checked = want; $('y-karaoke').checked = want;
+        api('POST', '/api/karaoke', { on: want }).catch(function () {}).then(function () { onInput(true); });
       });
       row.appendChild(n);
       function ib(txt, label, cls, fn, dis) {
@@ -1528,6 +1600,7 @@
     });
 
     setupScroll();
+    loadMode();
     poll();
   }
 

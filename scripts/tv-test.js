@@ -28,7 +28,7 @@ const assert = require('assert');
   // lệnh phát: nạp video -> phần tử <video> hiện ra toàn khung
   await page.evaluate(() => window.__emit('player', { type: 'load', mode: 'stream', key: 'k', src: { video: { url: 'data:video/mp4;base64,AAAA' }, audio: null }, startMs: 0, volume: 70 }));
   await page.waitForTimeout(200);
-  const vb = await page.locator('#vbox video').boundingBox(); assert.ok(vb.width === 1920 && vb.height === 1080, 'video phủ toàn màn');
+  const vb = await page.locator('#vbox > video').boundingBox(); assert.ok(vb.width === 1920 && vb.height === 1080, 'video phủ toàn màn');
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('Trang TV: đạt');
