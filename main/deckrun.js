@@ -10,6 +10,8 @@ const { idFor } = require('./localfiles');
  *   local.now(file) / local.queue(file)  -> 0 phát ngay | 1 vào hàng đợi | 2 đã có | 3 đầy
  *   yt.now(card)    / yt.queue(card)     -> như trên
  *   banner(b)      -> bool
+ *   clip(clipId)   -> 'ok' | 'missing' | 'nomode'   đưa clip LED lên Bàn LED ('nomode' = đang ở KARAOKE, chế độ này không có Bàn LED)
+ *   tpl(tplId)     -> 'ok' | 'missing' | 'nomode'   đưa mẫu Template cưới (điền Thông tin lễ lúc chạy) lên Bàn LED; cùng quy ước với clip
  * }
  */
 
@@ -25,8 +27,8 @@ function fromCode(code, card, label) {
 
 /**
  * Chạy một lá bài. deck có thể null (đã bị xoá). Kết quả: { ok, action, reason, msg, label }
- *   action: 'sfx' | 'played' | 'queued' | 'banner'
- *   reason (khi ok = false): NO_DECK | NO_CARD | EMPTY | MISSING | FULL | DUP | BUSY | FAILED
+ *   action: 'sfx' | 'played' | 'queued' | 'banner' | 'clip' | 'tpl'
+ *   reason (khi ok = false): NO_DECK | NO_CARD | EMPTY | MISSING | FULL | DUP | BUSY | FAILED | NOMODE
  */
 function runCard(deck, cardId, env) {
   if (!deck) return fail('NO_DECK', 'Bộ bài không còn');
@@ -49,6 +51,18 @@ function runCard(deck, cardId, env) {
         return fromCode(card.mode === 'queue' ? env.yt.queue(card) : env.yt.now(card), card, label);
       case 'banner':
         return env.banner(card.banner) ? done('banner', 'Đã hiện chữ: ' + label, label) : fail('FAILED', 'Không hiện được chữ "' + label + '"', label);
+      case 'clip': {
+        if (typeof env.clip !== 'function') return fail('FAILED', 'Chưa dùng được lá clip', label);
+        const r = env.clip(card.clipId);
+        if (r === 'ok') return done('clip', 'Đã đưa lên LED: ' + label, label);
+        return r === 'nomode' ? fail('NOMODE', 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL để chạy clip "' + label + '"', label) : fail('MISSING', 'Không tìm thấy clip của "' + label + '"', label);
+      }
+      case 'tpl': {
+        if (typeof env.tpl !== 'function') return fail('FAILED', 'Chưa dùng được lá Template', label);
+        const r = env.tpl(card.tplId);
+        if (r === 'ok') return done('tpl', 'Đã đưa mẫu lên LED: ' + label, label);
+        return r === 'nomode' ? fail('NOMODE', 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL để chạy mẫu \"' + label + '\"', label) : fail('MISSING', 'Không tìm thấy mẫu của \"' + label + '\"', label);
+      }
       default: return fail('FAILED', 'Lá bài không hợp lệ', label);
     }
   } catch (e) {
@@ -134,7 +148,7 @@ function queueDeck(deck, env) {
  * deps = { ctl, soundboard, banners, checkedLocal(p) -> đường dẫn hợp lệ hoặc null, playSfx(id) -> bool }
  */
 function makeEnv(deps) {
-  const { ctl, soundboard, banners, checkedLocal, playSfx } = deps;
+  const { ctl, soundboard, banners, checkedLocal, playSfx, playClip, playTpl } = deps;
   return {
     sfx: id => (!soundboard.get(id) ? 'missing' : playSfx(id) ? 'ok' : 'busy'),
     localOk: f => !!checkedLocal(f),
@@ -147,7 +161,9 @@ function makeEnv(deps) {
       now: c => ctl.playYoutubeNow(c.videoId, c.title, c.channel, c.durationSec),
       queue: c => (ctl.pendingVideoIds().has(c.videoId) ? 2 : ctl.addFromTv(c.videoId, c.title, c.channel, c.durationSec, false))
     },
-    banner: b => !!banners.show(b)
+    banner: b => !!banners.show(b),
+    clip: id => (playClip ? playClip(id) : 'missing'),
+    tpl: id => (playTpl ? playTpl(id) : 'missing')
   };
 }
 

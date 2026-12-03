@@ -55,7 +55,7 @@ const { Mixer } = require('../main/mixer'); const { Store, Settings } = require(
 
   // 1) mặc định: 2 mục Stinger trong "Quick Play dùng", 2 hàng trống, ✕ khoá, cắt 500, không cảnh báo
   await page.click('#ledGear'); await wait(80);
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledOpts [data-qfx]')].map(b => b.dataset.qfx)), ['tbar', 'cut', 'fade', 'merge', 'wipe', 'stinger1', 'stinger2'], '7 kiểu Quick Play, Stinger 1/2 ở cuối');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledOpts [data-qfx]')].map(b => b.dataset.qfx)), ['tbar', 'cut', 'fade', 'merge', 'wipe', 'cubezoom', 'stinger1', 'stinger2'], '8 kiểu Quick Play, Stinger 1/2 ở cuối');
   for (const n of [1, 2]) { const r = row(n); assert.ok((await text(r.pick)).includes('Chưa chọn file'), 'ô ' + n + ' chưa chọn file'); assert.equal(await page.locator(r.cut).inputValue(), '500', 'cắt mặc định 500'); assert.equal(await page.locator(r.clr).isDisabled(), true, '✕ khoá khi chưa có file'); }
   assert.equal(await vis('#stWarn'), false, 'không cảnh báo khi chưa chọn file');
 
@@ -96,7 +96,9 @@ const { Mixer } = require('../main/mixer'); const { Store, Settings } = require(
   await page.click(row(1).clr); await wait(120);
   assert.equal(settings.stingers[0].file, '', 'bỏ file ô 1'); assert.equal(settings.stingers[0].cutMs, 1234, 'bỏ file giữ thời điểm cắt'); assert.ok((await text(row(1).pick)).includes('Chưa chọn file')); assert.equal(await page.locator(row(1).clr).isDisabled(), true);
   await page.focus(row(1).pick); await page.keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.dataset.stclr), '1', 'mũi tên không kẹt vào ✕ đang khoá');
-  await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.dataset.stclr), '2', 'End -> ✕ ô 2 (đang mở vì ô 2 có file)');
+  await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledTplEdit', 'End -> mục cuối của menu (Soạn mẫu Template, 16.7a)');
+  await page.keyboard.press('ArrowUp'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledTplEvent', 'ArrowUp -> Thông tin lễ cưới (16.6)');
+  await page.keyboard.press('ArrowUp'); assert.equal(await page.evaluate(() => document.activeElement.dataset.stclr), '2', 'ArrowUp từ mục cuối -> ✕ ô 2 (đang mở vì ô 2 có file)');
 
   // 7) file mất: báo "File bị mất", đánh dấu, vẫn bỏ được
   gone.add(picks[1]); await page.keyboard.press('Escape'); await page.click('#ledGear'); await page.click(row(2).pick); await wait(150);   // chọn lại ô 2 -> main trả info mới (picks hết nên giữ nguyên file cũ, nay đã "mất")

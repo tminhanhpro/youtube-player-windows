@@ -36,12 +36,14 @@
       fav_empty: 'No favorite songs yet. Tap “♡ Favorite” on a song to keep it here (saved on the TV, shared by all phones).',
       react_title: 'Reactions', react_hint: 'Tap to send to the TV screen', react_fail: 'Could not send. Check the connection.',
       sfx_title: 'My sounds (plays on the TV)', sfx_stop: 'Stop all', sfx_missing: 'This sound file is no longer on the computer', sfx_stopped: 'Sounds stopped',
+      l_led: 'LED', led_title: 'LED screen (tap a clip to show it on the TV)', led_empty: 'Empty slot', led_nofile: 'This clip has no file yet', led_missing: 'File not found on the computer', led_tplgone: 'Template was deleted on the computer', led_fxgone: 'Effect is no longer in the app', led_busy: 'Too fast, try again',
+      led_k: 'Back to Karaoke', led_none: 'No clips yet. Add clips on the computer (LED desk).', led_off: 'LED desk is off. Switch to FULL or KMIX on the computer.', led_gone: 'This clip no longer exists', led_tok: 'Karaoke lyrics on screen',
       l_deck: 'Script', deck_title: 'Scripts (run on the TV)', deck_empty: 'No scripts yet. Create one on the computer (Script button).',
       deck_cards: '{n} cards', deck_missing_n: '{n} missing', deck_back: '‹ All', deck_next_l: '▶ Next: {n}', deck_done: 'No more cards to run',
       deck_reset: 'Reset (start over)', deck_reset_confirm: 'Tap again to reset', deck_reset_ok: 'Reset', deck_nocards: 'This script has no cards yet.',
       deck_busy: 'Too fast, try again', deck_gone: 'This script no longer exists', card_gone: 'This card no longer exists', deck_skipped: 'Skipped {n} empty or missing card(s)',
-      dk_EMPTY: '“{n}” has no content yet', dk_MISSING: '“{n}”: file or sound not found on the computer', dk_DUP: '“{n}” is already in the queue or playing',
-      dk_FAILED: 'Could not run “{n}”', dk_BUSY: 'Too fast, try again', dk_DONE: 'All cards have been run. Tap Reset to start over', dk_NOTHING: 'The remaining cards are empty or missing',
+      dk_EMPTY: '“{n}” has no content yet', dk_MISSING: '“{n}”: file, sound or template not found on the computer', dk_DUP: '“{n}” is already in the queue or playing',
+      dk_NOMODE: 'KARAOKE mode has no LED desk: switch to FULL to run “{n}”', dk_FAILED: 'Could not run “{n}”', dk_BUSY: 'Too fast, try again', dk_DONE: 'All cards have been run. Tap Reset to start over', dk_NOTHING: 'The remaining cards are empty or missing',
       msg_ph: 'Type a message for the TV screen…', msg_send: 'Send', msg_sent: 'Sent to the TV', msg_wait: 'Please wait a moment, then send again',
       q1: 'Great singing! 👏', q2: 'Happy birthday! 🎂', q3: 'Cheers! 🍻', q4: 'Your turn to sing! 🎤', q5: 'Love this song ❤️',
       q6: 'Absolutely fire! 🔥', q7: 'Golden voice! 🌟', q8: 'Keep singing! 🎶', q9: 'Better than the original! 😍', q10: 'One more song! 🙌', q11: 'Happy New Year! 🧧', q12: 'Congrats on the wedding! 💍', q13: 'Happy housewarming! 🏠', q14: 'Happy birthday to our elder! 🎂', q15: 'Cheers to good health! 🥂', q16: 'Bottoms up! 🍻', q17: 'Perfect score! 💯', q18: 'Goosebumps! 😳', q19: 'Play something upbeat! 💃', q20: 'Next song please! ⏭️', q21: 'Turn it up! 🔊', q22: 'A bit quieter please! 🔉', q23: 'Sing along everyone! 🎤', q24: 'Mic is free, who is next? 🎙️', q25: 'Thank you all! 🙏', q26: 'Love you all! 💖', q27: 'So much fun! 🥳', q28: 'Top of the top! 👑', q29: 'Hello everyone! 👋', q30: 'Have fun everyone! 🌈', q31: 'This song is mine! 😎', q32: 'Sing it again! 🔁', q33: 'Everyone sounds great! 💫', q34: 'Time to eat! 🍽️', q35: 'See you next song! 👋'
@@ -79,12 +81,14 @@
       fav_empty: 'Chưa có bài yêu thích. Bấm “♡ Yêu thích” ở bài hát để lưu lại đây (lưu trên TV, dùng chung cho mọi điện thoại).',
       react_title: 'Bộ sưu tập', react_hint: 'Bấm để gửi hiệu ứng lên màn hình TV', react_fail: 'Gửi không được. Kiểm tra kết nối nhé.',
       sfx_title: 'Âm thanh của bạn (phát trên TV)', sfx_stop: 'Dừng hết', sfx_missing: 'File âm thanh này không còn trên máy tính', sfx_stopped: 'Đã dừng các hiệu ứng',
+      l_led: 'LED', led_title: 'Màn LED (bấm clip để chiếu lên TV)', led_empty: 'Ô trống', led_nofile: 'Clip này chưa có file', led_missing: 'Không tìm thấy file trên máy tính', led_tplgone: 'Mẫu đã bị xoá trên máy tính', led_fxgone: 'Hiệu ứng không còn trong app', led_busy: 'Bấm quá nhanh, thử lại',
+      led_k: 'Về Karaoke', led_none: 'Chưa có clip nào. Hãy thêm clip trên máy tính (ngăn Bàn LED).', led_off: 'Bàn LED đang tắt. Hãy chuyển sang FULL hoặc KMIX trên máy tính.', led_gone: 'Clip này không còn', led_tok: 'Đang hiện lời karaoke',
       l_deck: 'Kịch bản', deck_title: 'Kịch bản (chạy trên TV)', deck_empty: 'Chưa có kịch bản nào. Hãy tạo trên máy tính (nút Kịch Bản).',
       deck_cards: '{n} lá', deck_missing_n: 'thiếu {n}', deck_back: '‹ Tất cả', deck_next_l: '▶ Kế tiếp: {n}', deck_done: 'Hết lá để chạy',
       deck_reset: 'Đặt lại (chạy từ đầu)', deck_reset_confirm: 'Bấm lần nữa để đặt lại', deck_reset_ok: 'Đã đặt lại', deck_nocards: 'Bộ này chưa có lá bài nào.',
       deck_busy: 'Bấm quá nhanh, thử lại', deck_gone: 'Bộ bài này không còn', card_gone: 'Lá bài này không còn', deck_skipped: 'Đã bỏ qua {n} lá trống hoặc mất file',
-      dk_EMPTY: 'Ô “{n}” chưa có nội dung', dk_MISSING: '“{n}”: không tìm thấy file hoặc hiệu ứng trên máy tính', dk_DUP: '“{n}” đã có trong hàng đợi hoặc đang phát',
-      dk_FAILED: 'Không chạy được “{n}”', dk_BUSY: 'Bấm quá nhanh, thử lại', dk_DONE: 'Đã chạy hết các lá bài. Bấm “Đặt lại” để chạy lại từ đầu', dk_NOTHING: 'Các lá còn lại đều là ô trống hoặc bị mất file',
+      dk_EMPTY: 'Ô “{n}” chưa có nội dung', dk_MISSING: '“{n}”: không tìm thấy file, hiệu ứng hoặc mẫu trên máy tính', dk_DUP: '“{n}” đã có trong hàng đợi hoặc đang phát',
+      dk_NOMODE: 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL để chạy “{n}”', dk_FAILED: 'Không chạy được “{n}”', dk_BUSY: 'Bấm quá nhanh, thử lại', dk_DONE: 'Đã chạy hết các lá bài. Bấm “Đặt lại” để chạy lại từ đầu', dk_NOTHING: 'Các lá còn lại đều là ô trống hoặc bị mất file',
       msg_ph: 'Nhắn tin lên màn hình TV…', msg_send: 'Gửi', msg_sent: 'Đã gửi lên TV', msg_wait: 'Chờ một chút rồi gửi tiếp nhé',
       q1: 'Hát hay quá! 👏', q2: 'Chúc mừng sinh nhật! 🎂', q3: 'Cạn ly! 🍻', q4: 'Mời bạn lên hát! 🎤', q5: 'Bài này hay lắm ❤️',
       q6: 'Quá đỉnh! 🔥', q7: 'Giọng ca vàng! 🌟', q8: 'Hát tiếp đi! 🎶', q9: 'Hay hơn ca sĩ luôn! 😍', q10: 'Một bài nữa nha! 🙌', q11: 'Chúc mừng năm mới! 🧧', q12: 'Chúc mừng đám cưới! 💍', q13: 'Chúc mừng tân gia! 🏠', q14: 'Mừng thọ ông bà! 🎂', q15: 'Chúc sức khỏe cả nhà! 🥂', q16: 'Dzô dzô dzô! 🍻', q17: '100% luôn! 💯', q18: 'Nổi da gà luôn! 😳', q19: 'Bật bài vui vui đi! 💃', q20: 'Đổi bài đi nha! ⏭️', q21: 'Tăng âm lượng lên! 🔊', q22: 'Nhỏ tiếng lại chút! 🔉', q23: 'Hát chung nào mọi người! 🎤', q24: 'Mic đây, ai hát tiếp? 🎙️', q25: 'Cảm ơn mọi người! 🙏', q26: 'Yêu cả nhà! 💖', q27: 'Vui quá trời! 🥳', q28: 'Đỉnh của chóp! 👑', q29: 'Xin chào cả nhà! 👋', q30: 'Chúc cả nhà vui vẻ! 🌈', q31: 'Bài này của mình nha! 😎', q32: 'Hát lại lần nữa! 🔁', q33: 'Ai cũng hát hay hết! 💫', q34: 'Mời cả nhà ăn nào! 🍽️', q35: 'Hẹn bài sau nha! 👋'
@@ -126,6 +130,7 @@
     queue: svg('<path d="M4 6h10M4 11h10M4 16h6"/><path d="M18 16V6.5l3-.8"/><circle cx="16" cy="16.5" r="2"/>'),
     react: svg('<circle cx="12" cy="12" r="9"/><path d="M8.3 14c.9 1.7 2.2 2.5 3.7 2.5s2.8-.8 3.7-2.5"/><path d="M9 9.6v.6M15 9.6v.6" stroke-width="2.6"/>'),
     deck: svg('<rect x="4" y="8" width="12" height="13" rx="2"/><path d="M8 4.5h9A3 3 0 0 1 20 7.5V17"/><path d="M7.5 13.5h5M7.5 17h3"/>'),
+    led: svg('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 9.2v3.6l3.2-1.8z"/>'),
     heart: svg('<path d="M12 20.8s-7.6-4.7-9.3-9.5C1.5 7.9 3.6 4.4 7.2 4.4c1.9 0 3.5 1 4.8 2.9 1.3-1.9 2.9-2.9 4.8-2.9 3.6 0 5.7 3.5 4.5 6.9-1.7 4.8-9.3 9.5-9.3 9.5z"/>'),
     link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')
   };
@@ -420,6 +425,8 @@
     for (var k in UI_MODE_CLS) { if (k !== key) b.classList.remove(UI_MODE_CLS[k]); }
     b.classList.add(UI_MODE_CLS[key]);
     b.setAttribute('data-mode', key);
+    // KARAOKE không có Bàn LED: bảng LED đang mở thì đóng hẳn (cả lớp phủ mờ và đồng hồ 3 giây), không để lớp phủ chặn các nút khác
+    if (key === 'KARAOKE' && $('sheet-led') && !$('sheet-led').hidden) closeAll();
   }
   function loadMode() { return api('GET', '/api/mode').then(function (r) { applyMode(r && r.mode); }).catch(function () { /* giữ chế độ hiện tại */ }); }
 
@@ -780,6 +787,73 @@
     if (Date.now() - DK.resetArm >= 3000) { DK.resetArm = Date.now(); renderDeck(); setTimeout(renderDeck, 3100); return; }
     DK.resetArm = 0;
     api('POST', '/api/decks/' + encodeURIComponent(DK.cur) + '/reset', {}).then(function () { pill('↺ ' + t('deck_reset_ok')); loadDeck(true); }).catch(deckErr);
+  }
+
+  // ------------------------------------------------------------ Bàn LED (GĐ14.8): xem lưới clip, bấm để chiếu lên TV, nút về Karaoke
+  // Chỉ đổi cảnh LED, không đụng nhạc/hàng đợi (R11). Nút "LED" chỉ hiện ở FULL/KMIX (class led-only theo chế độ).
+  var LED = { data: null, tab: null, timer: null };
+  function stopLedTimer() { if (LED.timer) { clearInterval(LED.timer); LED.timer = null; } }
+  function ledText() {
+    $('l-title').textContent = t('led_title'); $('l-k').textContent = t('led_k'); $('l-close').textContent = t('close');
+  }
+  function ledTabNow() {
+    var d = LED.data; if (!d) return null;
+    for (var i = 0; i < d.tabs.length; i++) if (d.tabs[i].id === LED.tab) return d.tabs[i];
+    return d.tabs[0] || null;
+  }
+  function renderLed() {
+    var d = LED.data; if (!d || $('sheet-led').hidden) return;
+    var tabs = $('l-tabs'); tabs.textContent = '';
+    var cur = ledTabNow(); LED.tab = cur ? cur.id : null;
+    d.tabs.forEach(function (tb) {
+      var b = el('button', 'ltab' + (cur && tb.id === cur.id ? ' on' : ''), tb.name); b.type = 'button';
+      b.style.borderLeftColor = tb.color || '';
+      b.addEventListener('click', function () { LED.tab = tb.id; renderLed(); });
+      tabs.appendChild(b);
+    });
+    var g = $('l-grid'); g.textContent = '';
+    var any = false;
+    (cur ? cur.slots : []).forEach(function (c) {
+      if (!c) { var e = el('button', 'lslot empty', '+'); e.type = 'button'; e.disabled = true; e.setAttribute('aria-label', t('led_empty')); g.appendChild(e); return; }
+      any = true;
+      var b = el('button', 'lslot' + (c.live ? ' live' : '') + (c.playable ? '' : ' off'), c.name); b.type = 'button';
+      if (c.missing) b.appendChild(el('small', null, t(c.type === 'tpl' ? 'led_tplgone' : c.type === 'fx' ? 'led_fxgone' : 'led_missing'))); else if (!c.playable) b.appendChild(el('small', null, t('led_nofile')));
+      b.disabled = !c.playable; b.setAttribute('aria-label', c.name);
+      b.addEventListener('click', function () { takeLed(c, b); });
+      g.appendChild(b);
+    });
+    var msg = $('l-msg'), txt = d.mode === 'KARAOKE' ? t('led_off') : (any || d.tabs.some(function (x) { return x.slots.some(Boolean); }) ? '' : t('led_none'));
+    msg.textContent = txt; msg.hidden = !txt;
+    var k = $('l-k'); k.disabled = d.onAir !== 'CLIP'; k.textContent = d.onAir === 'CLIP' ? t('led_k') : t('led_tok');
+  }
+  function loadLed(quiet) {
+    api('GET', '/api/mixer').then(function (r) { LED.data = r; renderLed(); }).catch(function (e) { if (!quiet) toast(e && e.status ? errText(e) : t('react_fail')); });
+  }
+  function openLed() {
+    openSheet('sheet-led'); ledText(); loadLed(false);
+    stopLedTimer();
+    // đồng bộ dấu "đang chiếu" khi máy tính hoặc điện thoại khác vừa đổi cảnh
+    LED.timer = setInterval(function () { if (!$('sheet-led').hidden) loadLed(true); }, 3000);
+  }
+  function ledDone(r, c) {
+    if (r.dropped) pill(t('led_busy'));
+    else if (r.ok) pill('▶ ' + (c ? c.name : t('led_k')));
+    else toast(t(r.reason === 'NO_FILE' ? 'led_nofile' : c && c.type === 'tpl' ? 'led_tplgone' : c && c.type === 'fx' ? 'led_fxgone' : 'led_missing'));
+    loadLed(true);
+  }
+  function ledErr(e) {
+    if (e && e.code === 'CLIP_MISSING') { toast(t('led_gone')); loadLed(true); return; }
+    if (e && e.code === 'NOT_LED_MODE') { toast(t('led_off')); loadMode(); return; }
+    toast(e && e.status ? errText(e) : t('react_fail'));
+  }
+  function takeLed(c, btn) {
+    btn.classList.remove('sent'); void btn.offsetWidth; btn.classList.add('sent');
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+    api('POST', '/api/mixer/take', { clipId: c.id, how: 'take' }).then(function (r) { ledDone(r, c); }).catch(ledErr);
+  }
+  function ledToK() {
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+    api('POST', '/api/mixer/tok', {}).then(function (r) { ledDone(r, null); }).catch(ledErr);
   }
 
   // ------------------------------------------------------------ hiệu ứng âm thanh riêng (file của bạn, cài trên máy tính): bấm là phát trên TV
@@ -1182,8 +1256,8 @@
   }
   function openSheet(id) { $('scrim').hidden = false; $(id).hidden = false; }
   function closeAll() {
-    ['drawer', 'sheet-yt', 'sheet-cats', 'sheet-add', 'sheet-menu', 'sheet-react', 'sheet-deck', 'donate-big'].forEach(function (i) { $(i).hidden = true; });
-    stopDeckTimer();
+    ['drawer', 'sheet-yt', 'sheet-cats', 'sheet-add', 'sheet-menu', 'sheet-react', 'sheet-deck', 'sheet-led', 'donate-big'].forEach(function (i) { $(i).hidden = true; });
+    stopDeckTimer(); stopLedTimer();
     $('scrim').hidden = true;
     try { $('r-msg').blur(); } catch (e) {}
   }
@@ -1365,7 +1439,7 @@
     $('y-mode-l').textContent = t('search_by');
     setLbl('b-next', 'l_next'); setLbl('b-replay', 'l_replay'); setLbl('b-mic', 'l_mic'); setLbl('b-vdown', 'l_vdown');
     setLbl('b-vup', 'l_vup'); setLbl('b-react', 'l_react'); setLbl('b-add', 'l_link');
-    setLbl('b-mc', 'l_mc'); setLbl('b-fade', 'l_fade'); setLbl('b-deck', 'l_deck'); deckText();
+    setLbl('b-mc', 'l_mc'); setLbl('b-fade', 'l_fade'); setLbl('b-deck', 'l_deck'); setLbl('b-led', 'l_led'); deckText(); ledText();
     setPlayLbl();
     $('d-theme-l').textContent = t('theme'); renderThemeChips();
     $('d-ui-l').textContent = t('ui_mode'); renderUiChips();
@@ -1481,7 +1555,7 @@
     wireCats();
     setIcon('b-play', 'play'); setIcon('b-next', 'next'); setIcon('b-replay', 'replay'); setIcon('b-mic', 'mic'); setIcon('q-mic', 'mic');
     setIcon('b-vdown', 'vdown'); setIcon('b-vup', 'vup'); setIcon('b-react', 'react'); setIcon('b-add', 'link');
-    setIcon('b-mc', 'mcduck'); setIcon('b-fade', 'fade'); setIcon('b-deck', 'deck');
+    setIcon('b-mc', 'mcduck'); setIcon('b-fade', 'fade'); setIcon('b-deck', 'deck'); setIcon('b-led', 'led');
     $('d-lang').value = lang;
     $('d-dev').value = device;
     $('d-karaoke').checked = karaoke; $('y-karaoke').checked = karaoke;
@@ -1571,10 +1645,13 @@
     $('b-react').addEventListener('click', function () { openSheet('sheet-react'); loadSfx(); });
     $('r-sfx-stop').addEventListener('click', stopSfx);
     $('b-deck').addEventListener('click', openDecks);
+    $('b-led').addEventListener('click', openLed);
+    $('l-k').addEventListener('click', ledToK);
     $('k-back').addEventListener('click', function () { reloadDeckList(); });
     $('k-next').addEventListener('click', nextDeckCard);
     $('k-reset').addEventListener('click', resetDeck);
     $('k-close').addEventListener('click', closeAll);
+    $('l-close').addEventListener('click', closeAll);
     $('r-close').addEventListener('click', closeAll);
     $('r-msgform').addEventListener('submit', function (e) { e.preventDefault(); sendMsg($('r-msg').value); });
     $('b-add').addEventListener('click', function () { $('a-url').value = ''; $('a-name').value = ''; openSheet('sheet-add'); setTimeout(function () { $('a-url').focus(); }, 50); });

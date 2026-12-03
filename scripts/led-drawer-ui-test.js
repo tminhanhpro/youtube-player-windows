@@ -99,7 +99,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await op(), 0, 'FTB tắt: sáng lại'); assert.equal(await page.locator('#ledFtb').getAttribute('aria-pressed'), 'false');
   // 8) menu thời gian: mở, bàn phím, Escape, chọn, bấm ra ngoài
   await page.click('#ledFadeMore'); await wait(80);
-  assert.equal(await vis('#ledMenu'), true); assert.equal(await page.locator('#ledMenu .mitem').count(), 11, '6 kiểu + 5 thời gian (13.7)'); assert.equal(await page.locator('#ledMenu .mitem[data-ms]').count(), 5);
+  assert.equal(await vis('#ledMenu'), true); assert.equal(await page.locator('#ledMenu .mitem').count(), 12, '7 kiểu (13.17: có CubeZoom) + 5 thời gian (13.7)'); assert.equal(await page.locator('#ledMenu .mitem[data-ms]').count(), 5);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.fx), 'fade', 'focus vào mục đang dùng (kiểu Fade)');
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.dataset.fx), 'merge');
   await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.dataset.ms), '3000');

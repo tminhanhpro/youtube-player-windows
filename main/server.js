@@ -37,6 +37,7 @@ class KaraokeServer {
     this.sfxTimes = [];
     this.deckTimes = [];
     this.deckNextAt = 0;
+    this.ledTimes = [];
     this.lastMsgAt = 0;
     this.port = 0;
     this.extraRoutes = o.extraRoutes || null;
@@ -351,6 +352,48 @@ class KaraokeServer {
       if (method === 'POST' && p2 === 'reset') {
         await this.readBody(req); ctl.noteActor(dev);
         return this.sendJson(res, 200, { ok: !!dk.reset(deck.id) });
+      }
+      throw new ApiError(404, 'NOT_FOUND', 'Not found');
+    }
+
+    // Bàn LED trên điện thoại (GĐ14.8): xem lưới clip (tên, loại, mất file; KHÔNG có đường dẫn file hay ảnh thu nhỏ) và bấm để đưa clip lên LED.
+    // Chỉ đổi cảnh LED, không đụng nhạc/hàng đợi (R11). Ở KARAOKE thì từ chối (409): chế độ đó không có Bàn LED (R1).
+    if (p0 === 'mixer') {
+      const mx = this.mixerApi;
+      if (!mx) throw new ApiError(404, 'NOT_FOUND', 'Not found');
+      const mode = this.modeApi ? this.modeApi.get() : 'KARAOKE';
+      const cur = () => { const st = mx.state(); return { onAir: st.onAir === 'CLIP' ? 'CLIP' : 'K', programClipId: st.onAir === 'CLIP' ? (st.program && st.program.clipId) || null : null, ftb: !!st.ftb }; };
+      // chống bấm dồn: tối đa 5 lần mỗi giây từ mọi điện thoại (cùng cách với bộ bài)
+      const allowLed = () => {
+        const now = Date.now();
+        while (this.ledTimes.length && now - this.ledTimes[0] > 1000) this.ledTimes.shift();
+        if (this.ledTimes.length >= 5) return false;
+        this.ledTimes.push(now); return true;
+      };
+      if (method === 'GET' && !p1) {
+        const c = cur();
+        const slot = x => x ? { id: x.id, name: String(x.name || '').slice(0, 60), type: x.type, missing: !!x.missing, playable: (x.type === 'local' || x.type === 'image' || x.type === 'tpl' || x.type === 'fx') && !x.missing, live: c.onAir === 'CLIP' && !!c.programClipId && (x.type === 'tpl' ? String(c.programClipId).startsWith('tpl:' + x.tplId + ':') : x.type === 'fx' ? String(c.programClipId).startsWith('fx:' + x.id + ':') : c.programClipId === x.id) } : null;
+        return this.sendJson(res, 200, { mode, ...c, tabs: mx.list().tabs.map(t => ({ id: t.id, name: t.name, color: t.color, slots: t.slots.map(slot) })) });
+      }
+      if (method === 'POST' && (p1 === 'take' || p1 === 'tok') && !p2) {
+        const b = await this.readBody(req);
+        if (mode === 'KARAOKE') throw new ApiError(409, 'NOT_LED_MODE', 'LED desk is off in KARAOKE mode');
+        const done = (ok, reason) => ({ ok, reason: reason || null, dropped: false, ...cur() });
+        if (p1 === 'take') {
+          const id = String(b.clipId == null ? '' : b.clipId).slice(0, 40);
+          const f = mx.find(id);
+          if (!f) throw new ApiError(404, 'CLIP_MISSING', 'Clip not found');
+          const how = b.how === 'cut' ? 'cut' : 'take';
+          if (f.clip.type !== 'local' && f.clip.type !== 'image' && f.clip.type !== 'tpl' && f.clip.type !== 'fx') return this.sendJson(res, 200, done(false, 'NO_FILE'));   // GĐ16.10d: clip mẫu Template bấm được (main điền Thông tin lễ lúc bấm); GĐ19.4: nền fx bấm được (vẽ bằng code, không cần file)
+          if (f.clip.missing) return this.sendJson(res, 200, done(false, 'MISSING'));
+          if (!allowLed()) return this.sendJson(res, 200, { ok: false, reason: 'BUSY', dropped: true, ...cur() });
+          ctl.noteActor(dev);
+          const r = mx.take(id, how);   // null = main không dựng được clip (file vừa mất...): báo MISSING, không phát lệnh
+          return this.sendJson(res, 200, done(!!r, r ? null : 'MISSING'));
+        }
+        if (!allowLed()) return this.sendJson(res, 200, { ok: false, reason: 'BUSY', dropped: true, ...cur() });
+        ctl.noteActor(dev); mx.toK();
+        return this.sendJson(res, 200, done(true));
       }
       throw new ApiError(404, 'NOT_FOUND', 'Not found');
     }

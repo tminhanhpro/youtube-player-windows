@@ -12,7 +12,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-sled-'));
 }
 // 2) quickPlayFx: đúng 7 giá trị hợp lệ, giá trị lạ -> 'tbar'
 {
-  assert.deepEqual(QUICK_FX, ['tbar', 'cut', 'fade', 'merge', 'wipe', 'stinger1', 'stinger2']);
+  assert.deepEqual(QUICK_FX, ['tbar', 'cut', 'fade', 'merge', 'wipe', 'cubezoom', 'stinger1', 'stinger2']);
   const st = new Settings(new Store(tmp()));
   for (const v of QUICK_FX) { st.quickPlayFx = v; assert.equal(st.quickPlayFx, v, 'nhận ' + v); }
   for (const bad of ['Fade', 'stinger3', '', null, undefined, 0, 1, true, {}, [], ['cut'], 'cut ', '__proto__', 'constructor']) { st.quickPlayFx = 'cut'; st.quickPlayFx = bad; assert.equal(st.quickPlayFx, 'tbar', 'lạ -> tbar: ' + JSON.stringify(bad)); }

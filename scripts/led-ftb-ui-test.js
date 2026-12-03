@@ -81,7 +81,7 @@ const { Mixer } = require('../main/mixer'); const { Store, Settings } = require(
   // 7) không tràn ở 4 cỡ khi mở menu ⚙ (3 nhóm)
   for (const [w, h] of [[1920, 1080], [1600, 900], [1366, 768], [1280, 720]]) {
     await page.setViewportSize({ width: w, height: h }); await wait(150); await page.click('#ledGear'); await wait(60);
-    const m = await page.evaluate(() => { const r = document.getElementById('ledOpts').getBoundingClientRect(), row = document.querySelector('#ledOpts .mrow').getBoundingClientRect(), its = [...document.querySelectorAll('#ledOpts .mrow .mitem')].map(e => e.getBoundingClientRect()); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, rowH: row.height, rowTops: [...new Set(its.map(i => Math.round(i.top)))].length, rowW: row.width, itsW: its.reduce((a, i) => a + i.width, 0) }; });
+    const m = await page.evaluate(() => { const r = document.getElementById('ledOpts').getBoundingClientRect(), row = document.querySelector('#ledOpts .mrow').getBoundingClientRect(), its = [...document.querySelectorAll('#ledOpts .mrow [data-ftbsec]')].map(e => e.getBoundingClientRect()); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, rowH: row.height, rowTops: [...new Set(its.map(i => Math.round(i.top)))].length, rowW: row.width, itsW: its.reduce((a, i) => a + i.width, 0) }; });
     assert.ok(m.l >= 0 && m.t >= 0 && m.r <= m.vw && m.b <= m.vh, `${w}px: menu ⚙ tràn (${JSON.stringify(m)})`); assert.equal(m.rowTops, 1, `${w}px: 6 mức FTB nằm trên một hàng`);
     if (shots && (w === 1920 || w === 1280)) await page.screenshot({ path: path.join(shots, `led-ftb-menu-${w}x${h}.png`) });
     await page.keyboard.press('Escape'); await wait(40);

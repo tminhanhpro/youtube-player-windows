@@ -13,13 +13,15 @@
  *   · {type:'tbar', p, clip, trans}   (13.7: cần T-bar kéo tay, p 0..1; p=1 là lên sóng hẳn, p=0 là huỷ, giữa chừng là đang chuyển dở)
  */
 const { clean } = require('./util');
+const FX = require('../renderer/fx-gen');   // GĐ19.4: kiểm id hiệu ứng + chuẩn hoá màu/tốc độ (logic thuần)
 
-const TRANS_TYPES = ['cut', 'fade', 'merge', 'wipe'];   // kiểu người dùng tự chọn ở nút FADE. 'stinger' (13.14) KHÔNG nằm đây: chỉ main tự dựng khi Quick Play chọn Stinger (xem normStingerTrans)
+const TRANS_TYPES = ['cut', 'fade', 'merge', 'wipe', 'cubezoom'];   // kiểu người dùng tự chọn ở nút FADE. 'stinger' (13.14) KHÔNG nằm đây: chỉ main tự dựng khi Quick Play chọn Stinger (xem normStingerTrans)
 const WIPE_DIRS = ['left', 'right', 'up', 'down'];
 const DEFAULT_TRANS = { type: 'fade', ms: 800 };
 const DEFAULT_FTB_MS = 1000;
 const MAX_MS = 10000;
 const KINDS = ['video', 'image'];
+const MAX_WARM = 2;   // 14.7: tối đa 2 clip tải sẵn (clip đang soi trước + clip kế tiếp trong lưới)
 const ID_OK = /^[A-Za-z0-9_.:-]{1,80}$/;
 const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//;
 
@@ -43,17 +45,22 @@ function normStingerTrans(t) {
   if (typeof t.url !== 'string' || !LOCAL_URL.test(t.url) || t.url.length > 2048) return null;
   return { type: 'stinger', ms: 0, slot: t.slot === 2 ? 2 : 1, cutMs: clampMs(t.cutMs, 500), url: t.url };
 }
-const normTransS = t => normStingerTrans(t) || normTrans(t);   // như normTrans nhưng giữ được stinger hợp lệ (chỉ dùng trên đường Quick Play)
+const normTransS = t => normStingerTrans(t) || normTrans(t);
+/** Ô T-Bar (13.16) { fx, ms, dir } -> kiểu chuyển cảnh thật { type, ms[, dir] }. Chỉ fade/merge/wipe (kiểu lạ -> fade); null/lạ -> null (người gọi dùng kiểu đang chọn như cũ). */
+function slotTrans(slot) {
+  if (!slot || typeof slot !== 'object') return null;
+  return normTrans({ type: slot.fx === 'merge' || slot.fx === 'wipe' || slot.fx === 'cubezoom' ? slot.fx : 'fade', ms: slot.ms, dir: slot.dir });
+}   // như normTrans nhưng giữ được stinger hợp lệ (chỉ dùng trên đường Quick Play)
 
 /**
  * Quick Play (13.12): từ cài đặt (kiểu `fx`, thời gian `sec`) và kiểu chuyển cảnh đang chọn `cur` -> kiểu chuyển cảnh thật. Hàm thuần.
- *  - 'tbar' = theo ô đang gán cho T-Bar: kiểu (và hướng wipe) của `cur`; Cut hoặc kiểu lạ chạy như fade (giống kéo tay, không có "tức thì"). Chưa có 4 ô T-Bar (13.16) nên `cur` đóng vai ô đó.
+ *  - 'tbar' = theo ô đang gán cho T-Bar (13.16): có `slot` (ô T-Bar đang chọn) thì dùng đúng kiểu + thời gian + hướng của ô đó; không có `slot` thì như trước: kiểu (và hướng wipe) của `cur`, thời gian `sec`; Cut hoặc kiểu lạ chạy như fade.
  *  - 'cut' -> cắt thẳng 0 ms · 'fade' · 'merge' · 'wipe' (hướng lấy từ `cur` nếu `cur` là wipe, không thì 'left').
  *  - 'stinger1'/'stinger2' (13.14): `stFn(slot)` trả { url, cutMs } nếu ô đó có file dùng được -> chuyển cảnh stinger (thời gian do video quyết định, bỏ qua `sec`);
  *    chưa chọn file / file mất / không có `stFn` -> chạy như fade (không bao giờ ném lỗi).
  *  Thời gian luôn là `sec` (0,2–5 giây, ngoài khoảng hoặc lạ thì ép/mặc định 1 giây), riêng cut luôn 0 ms.
  */
-function resolveQuick(fx, sec, cur, stFn) {
+function resolveQuick(fx, sec, cur, stFn, slot) {
   const n = Number(sec), s = (typeof sec === 'number' || (typeof sec === 'string' && sec.trim() !== '')) && Number.isFinite(n) ? Math.min(5, Math.max(0.2, n)) : 1;
   const ms = Math.round(s * 1000), c = normTrans(cur);
   if (fx === 'cut') return { type: 'cut', ms: 0 };
@@ -63,17 +70,23 @@ function resolveQuick(fx, sec, cur, stFn) {
     const st = d && normStingerTrans({ type: 'stinger', slot, cutMs: d.cutMs, url: d.url });
     if (st) return st;
   }
+  if (fx === 'tbar') { const st = slotTrans(slot); if (st) return st; }   // 13.16: theo ô T-Bar đang chọn = kiểu + thời gian + hướng của ô đó (không dùng `sec`)
   let type;
-  if (fx === 'merge' || fx === 'wipe' || fx === 'fade') type = fx;
-  else if (fx === 'tbar') type = c.type === 'merge' || c.type === 'wipe' ? c.type : 'fade';
+  if (fx === 'merge' || fx === 'wipe' || fx === 'fade' || fx === 'cubezoom') type = fx;
+  else if (fx === 'tbar') type = c.type === 'merge' || c.type === 'wipe' || c.type === 'cubezoom' ? c.type : 'fade';
   else type = 'fade';   // stinger không dùng được và mọi giá trị lạ
   return type === 'wipe' ? { type, ms, dir: c.type === 'wipe' ? c.dir : 'left' } : { type, ms };
 }
 
 /** Làm sạch một clip nhận từ giao diện: bắt buộc có `id` an toàn; còn lại ép về giá trị hợp lệ. Không hợp lệ -> null. Clip mặc định TẮT tiếng. */
+/** GĐ17.4: `zoneId` (vùng LED mà clip chiếu vào) là TUỲ CHỌN: chỉ giữ khi đúng dạng id vùng (như main/outputs.js); thiếu/lạ thì KHÔNG có khoá này = chiếu toàn màn như trước. */
+const ZONE_ID_OK = /^[A-Za-z0-9_-]{1,24}$/;
+const withZone = (n, c) => { if (n && typeof c.zoneId === 'string' && ZONE_ID_OK.test(c.zoneId)) n.zoneId = c.zoneId; return n; };
 function normClip(c) {
   if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !ID_OK.test(c.id)) return null;
-  return {
+  if (c.kind === 'tpl') return withZone(normTplClip(c), c);
+  if (c.kind === 'fx') return withZone(normFxClip(c), c);
+  return withZone({
     id: c.id,
     name: clean(c.name == null ? '' : String(c.name), 120),
     kind: KINDS.includes(c.kind) ? c.kind : 'video',
@@ -81,7 +94,53 @@ function normClip(c) {
     loop: c.loop !== false,      // mặc định lặp (clip nền LED); tắt khi chủ động đặt false
     audio: c.audio === true,     // mặc định tắt tiếng; bật từng clip riêng (R/quyết định kiến trúc 4)
     url: typeof c.url === 'string' && LOCAL_URL.test(c.url) && c.url.length <= 2048 ? c.url : ''   // chỉ nhận URL cục bộ do proxy cấp (không bao giờ file:// hay địa chỉ ngoài)
-  };
+  }, c);
+}
+
+/**
+ * Clip Template cưới (GĐ16.9c): { id, name, kind:'tpl', tpl:<mẫu ĐÃ điền chữ>, loop:true, audio:false, url:'' } — không có file/URL, cửa sổ tự vẽ mẫu bằng renderer/tpl.js.
+ * CHỈ main dựng bằng tplClip() từ mẫu đã qua templates.resolve (đã làm sạch); clip từ giao diện luôn đi qua prepClip (bắt buộc có file thật) nên không bao giờ tạo được clip tpl.
+ * Mẫu phải có `scenes` và gọn (≤ TPL_MAX_JSON ký tự JSON); hỏng/quá lớn -> null.
+ */
+const TPL_MAX_JSON = 200000;
+function normTplClip(c) {
+  const t = c.tpl;
+  if (!t || typeof t !== 'object' || !Array.isArray(t.scenes) || !t.scenes.length) return null;
+  let json = ''; try { json = JSON.stringify(t); } catch (e) { return null; }
+  if (!json || json.length > TPL_MAX_JSON) return null;
+  return { id: c.id, name: clean(c.name == null ? '' : String(c.name), 120), kind: 'tpl', path: '', loop: true, audio: false, url: '', tpl: JSON.parse(json) };
+}
+/** Hash ngắn (FNV-1a 32 bit, 8 ký tự hex) của chuỗi: để id clip đổi khi nội dung mẫu đổi (cửa sổ vẽ lại), giữ nguyên khi mẫu y hệt (không vẽ lại). */
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); }
+/** Mẫu đã điền (kết quả resolve) -> clip tpl cho Bàn LED, hoặc null nếu hỏng. id = 'tpl:<id mẫu>:<hash nội dung>' (≤ 80 ký tự). */
+function tplClip(resolved, name) {
+  if (!resolved || typeof resolved !== 'object') return null;
+  let json = ''; try { json = JSON.stringify(resolved); } catch (e) { return null; }
+  const base = String(resolved.id == null ? 'x' : resolved.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'x';
+  return normClip({ id: 'tpl:' + base + ':' + fnv(json || ''), name: name == null ? resolved.name : name, kind: 'tpl', tpl: resolved });
+}
+
+/**
+ * Clip nền LED tạo bằng code (GĐ19.4): { id, name, kind:'fx', fx:{ id, color, speed }, loop:true, audio:false, url:'' } — không có file/URL, cửa sổ tự vẽ bằng renderer/fx-gen.js.
+ * CHỈ main dựng bằng fxClip() từ clip trong lưới; clip từ giao diện luôn đi qua prepClip (bắt buộc có file thật) nên không bao giờ tạo được clip fx.
+ * Id hiệu ứng lạ -> null. Màu/tốc độ hỏng được ép về mặc định của hiệu ứng.
+ */
+function normFxClip(c) {
+  const f = c.fx, def = f && typeof f === 'object' ? FX.get(f.id) : null;
+  if (!def) return null;
+  const o = FX.normOpts(f, def.color);
+  return { id: c.id, name: clean(c.name == null ? '' : String(c.name), 120), kind: 'fx', path: '', loop: true, audio: false, url: '', fx: o.beat ? { id: def.id, color: o.color, speed: o.speed, beat: true } : { id: def.id, color: o.color, speed: o.speed } };
+}
+/**
+ * Clip `fx` của lưới ({ id, name, fxId, params }) -> clip cho Bàn LED. id = 'fx:<id clip lưới>:<hash tham số>' (≤ 80 ký tự): đổi màu/tốc độ thì id đổi nên cửa sổ vẽ lại,
+ * giữ nguyên thì không vẽ lại. Hiệu ứng lạ -> null.
+ */
+function fxClip(gridClip, name) {
+  if (!gridClip || typeof gridClip !== 'object' || !FX.get(gridClip.fxId)) return null;
+  const p = gridClip.params && typeof gridClip.params === 'object' ? gridClip.params : {};
+  const o = FX.normOpts(p, FX.get(gridClip.fxId).color);
+  const base = String(gridClip.id == null ? 'x' : gridClip.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'x';
+  return normClip({ id: 'fx:' + base + ':' + fnv(gridClip.fxId + '|' + o.color + '|' + o.speed + (o.beat ? '|b' : '')), name: name == null ? gridClip.name : name, kind: 'fx', fx: o.beat ? { id: gridClip.fxId, color: o.color, speed: o.speed, beat: true } : { id: gridClip.fxId, color: o.color, speed: o.speed } });
 }
 
 /**
@@ -113,6 +172,8 @@ class Mixer {
     this.programClip = null;   // clip đang lên sóng (để gửi cho cửa sổ vừa mở); không nằm trong state()
     this.previewClip = null;
     this.tb = null;            // T-bar đang kéo dở: { clip, trans, p } hoặc null (không nằm trong state())
+    this.nextOf = null;        // 14.7: (clipId) -> [clip kế tiếp…] do main gắn (tra lưới clip); không gắn thì không tải sẵn gì
+    this.lastWarm = [];        // danh sách tải sẵn gần nhất đã gửi (cho cửa sổ vừa mở); không nằm trong state()
     this.lastSongKey = null;   // khoá của bài karaoke vừa bắt đầu (để biết "bài mới", không nằm trong state())
   }
 
@@ -123,11 +184,26 @@ class Mixer {
   /** Đổi kiểu chuyển cảnh mặc định (không phát lệnh). Trả về kiểu đã làm sạch. */
   setTrans(t) { this.trans = normTrans(t); return { ...this.trans }; }
 
+  /**
+   * Tải sẵn (14.7): danh sách clip cửa sổ nên giữ sẵn trong bộ nhớ để lần lên sóng kế tiếp tức thì = [clip đang soi trước, clip kế tiếp của `c` trong lưới],
+   * bỏ trùng, bỏ clip đang lên sóng (đã hiện rồi), tối đa MAX_WARM. Chỉ là GỢI Ý gắn vào lệnh `warm` (không đổi trạng thái, không đụng nhạc — R11);
+   * `nextOf` hỏng/ném lỗi -> không gợi ý gì (không bao giờ làm hỏng lần lên sóng).
+   */
+  _warmList(c, withSelf) {
+    const out = [], seen = new Set(), live = this.onAir === 'CLIP' && this.programClip ? this.programClip.id : null;
+    const add = x => { const n = normClip(x); if (n && n.url && n.id !== live && !seen.has(n.id) && out.length < MAX_WARM) { seen.add(n.id); out.push(n); } };
+    if (withSelf) add(c); else if (this.previewClip) add(this.previewClip);
+    if (typeof this.nextOf === 'function' && c) { let nx = null; try { nx = this.nextOf(c.id); } catch (e) { nx = null; } for (const x of Array.isArray(nx) ? nx : []) add(x); }
+    this.lastWarm = out;
+    return out;
+  }
+  _withWarm(cmd, c, withSelf) { const w = this._warmList(c, withSelf); if (w.length) cmd.warm = w; return cmd; }
+
   /** Soi trước một clip (không lên sóng). Clip hỏng -> bỏ qua, trả null. */
   doPreview(clip) {
     const c = normClip(clip); if (!c) return null;
     this.preview = { clipId: c.id }; this.previewClip = c;
-    this.emit({ type: 'preview', clip: c });
+    this.emit(this._withWarm({ type: 'preview', clip: c }, c, true));
     return c;
   }
 
@@ -144,7 +220,7 @@ class Mixer {
     if (!c) return null;
     const t = (opts && opts.stinger ? normTransS : normTrans)(trans == null ? this.trans : trans);   // stinger chỉ qua đường Quick Play do main dựng; từ giao diện gửi lên thì thành fade
     this._go(c, t);
-    this.emit({ type: 'take', clip: c, trans: t });
+    this.emit(this._withWarm({ type: 'take', clip: c, trans: t }, c, false));
     return { clip: c, trans: t };
   }
 
@@ -153,7 +229,7 @@ class Mixer {
     const c = clip == null ? this.previewClip : normClip(clip);
     if (!c) return null;
     this._go(c, null);
-    this.emit({ type: 'cut', clip: c });
+    this.emit(this._withWarm({ type: 'cut', clip: c }, c, false));
     return { clip: c };
   }
 
@@ -161,11 +237,11 @@ class Mixer {
    * Quick Play (13.12): đưa clip đang soi trước (hoặc `clip`) lên LED bằng kiểu/thời gian của cài đặt Quick Play (xem resolveQuick).
    * Clip đã đang lên sóng, chưa có clip -> null, không phát lệnh. Kiểu cut đi đường `cut` (lệnh 'cut'), còn lại đi đường `take`. Không đụng nhạc (R11).
    */
-  quickPlay(clip, fx, sec, stFn) {
+  quickPlay(clip, fx, sec, stFn, slot) {
     const c = clip == null ? this.previewClip : normClip(clip);
     if (!c) return null;
     if (this.onAir === 'CLIP' && this.programClip && this.programClip.id === c.id) return null;
-    const t = resolveQuick(fx, sec, this.trans, stFn);
+    const t = resolveQuick(fx, sec, this.trans, stFn, slot);
     if (t.type === 'cut') { const r = this.cut(c); return r ? { clip: r.clip, trans: t } : null; }
     return this.take(c, t, { stinger: true });
   }
@@ -191,7 +267,7 @@ class Mixer {
    *  - Clip đã đang lên sóng, chưa có clip, p hỏng, hoặc p = 0 khi chưa kéo: trả null, không phát lệnh.
    * Giữa lúc kéo dở, clip nhận ở lần kéo đầu được giữ tới khi xong/huỷ (đổi Preview giữa chừng không làm đổi đích).
    */
-  tbar(p, clip) {
+  tbar(p, clip, slot) {
     p = Number(p); if (!Number.isFinite(p)) return null;
     p = Math.min(1, Math.max(0, p));
     let c;
@@ -201,8 +277,8 @@ class Mixer {
       c = clip == null ? this.previewClip : normClip(clip);
       if (!c) return null;
       if (this.onAir === 'CLIP' && this.programClip && this.programClip.id === c.id) return null;
-      const t0 = normTrans(this.trans);
-      const t = t0.type === 'merge' || t0.type === 'wipe' ? t0 : { type: 'fade', ms: t0.ms };
+      const t0 = slotTrans(slot) || normTrans(this.trans);   // 13.16: ô T-Bar đang chọn (nếu main truyền) thay cho kiểu của nút FADE; chốt ở lần kéo đầu
+      const t = t0.type === 'merge' || t0.type === 'wipe' || t0.type === 'cubezoom' ? t0 : { type: 'fade', ms: t0.ms };
       this.tb = { clip: c, trans: t, p: 0 };
     }
     const t = this.tb.trans;
@@ -236,7 +312,11 @@ class Mixer {
   }
 
   /** Lệnh cho cửa sổ vừa mở (sau player-ready) để dựng lại đúng cảnh đang hiện. */
-  syncCmd() { return { type: 'sync', state: this.state(), clip: this.programClip ? { ...this.programClip } : null, previewClip: this.previewClip ? { ...this.previewClip } : null }; }
+  syncCmd() {
+    const cmd = { type: 'sync', state: this.state(), clip: this.programClip ? { ...this.programClip } : null, previewClip: this.previewClip ? { ...this.previewClip } : null };
+    if (this.lastWarm.length) cmd.warm = this.lastWarm.map(x => ({ ...x }));   // 14.7: cửa sổ vừa mở cũng tải sẵn đúng các clip đó
+    return cmd;
+  }
 }
 
-module.exports = { Mixer, normTrans, normStingerTrans, resolveQuick, normClip, prepClip, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };
+module.exports = { Mixer, MAX_WARM, normTrans, normStingerTrans, slotTrans, resolveQuick, normClip, prepClip, tplClip, fxClip, TPL_MAX_JSON, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };

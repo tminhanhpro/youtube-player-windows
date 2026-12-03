@@ -68,7 +68,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await page.locator('#ledQuick').isDisabled(), true, 'chưa có clip: khoá');
   await page.click('#ledPick'); await wait(300);
   assert.equal(await page.locator('#ledQuick').isDisabled(), false, 'có clip soi trước: mở khoá');
-  const tip = await page.locator('#ledQuick').getAttribute('title'); assert.ok(tip.includes('theo T-Bar') && tip.includes('1 giây'), 'tooltip nêu cách chạy hiện tại: ' + tip);
+  const tip = await page.locator('#ledQuick').getAttribute('title'); assert.ok(tip.includes('theo T-Bar') && tip.includes('0,8 giây'), 'tooltip nêu cách chạy hiện tại (13.16: theo ô T-Bar 1 = Fade 0,8 giây, không phải thời gian Quick Play): ' + tip);
   assert.deepEqual(await ids('#mixbox'), [], 'soi trước chưa lên LED');
 
   // 2) bấm: mặc định "theo T-Bar" = kiểu đang chọn (Fade) với thời gian Quick Play 1 giây; nút FADE vẫn 0,8 s
@@ -80,11 +80,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // 3) menu ⚙: 11 mục, đánh dấu đúng cài đặt, bàn phím chạy vòng, Escape trả focus
   await page.click('#ledGear'); await wait(60);
-  assert.equal(await page.locator('#ledOpts .mitem').count(), 23, '1 công tắc + 7 kiểu (5 + Stinger 1/2, 13.14) + 5 thời gian + 6 thời gian FTB + 2 chọn file Stinger + 2 bỏ file Stinger'); assert.deepEqual(await checked('#ledOpts [data-qfx]'), ['tbar']); assert.deepEqual(await checked('#ledOpts [data-qsec]'), ['1']);
+  assert.equal(await page.locator('#ledOpts .mitem').count(), 36, '1 công tắc + 8 kiểu (6 + Stinger 1/2, 13.14; CubeZoom 13.17) + 5 thời gian + 6 thời gian FTB + 4 nút kiểu ô T-Bar (13.16) + 2 chọn file Stinger + 2 bỏ file Stinger + 1 Thông tin lễ cưới (16.6) + 1 Soạn mẫu Template (16.7a) + 2 Lưu/Mở dự án (20.2, cuối cột trái, sau thời gian FTB) + 3 mục thêm ở GĐ20 (Hoàn tác mở dự án 20.4, Gói file 20.3, Về mặc định 20.6) + 1 công tắc Long View đổi màu (21L.3)'); assert.deepEqual(await checked('#ledOpts [data-qfx]'), ['tbar']); assert.deepEqual(await checked('#ledOpts [data-qsec]'), ['1']);
   const focusKey = () => page.evaluate(() => { const e = document.activeElement; return e.id || e.dataset.qfx || (e.dataset.qsec ? 's' + e.dataset.qsec : 'f' + e.dataset.ftbsec); });
-  assert.equal(await focusKey(), 'ledAutoK'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'tbar'); await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.dataset.stpick), '2', 'End -> mục cuối còn dùng được (chọn file Stinger 2; nút ✕ đang khoá bị bỏ qua, 13.14)');
-  await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'ledAutoK', 'chạy vòng'); await page.keyboard.press('ArrowUp'); assert.equal(await page.evaluate(() => document.activeElement.dataset.stpick), '2', 'ArrowUp từ mục đầu chạy vòng về mục cuối');
-  await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'cut');
+  assert.equal(await focusKey(), 'ledAutoK'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'ledLvWarn', 'mục thứ hai: công tắc Long View đổi màu (21L.3)'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'tbar'); await page.keyboard.press('End'); assert.equal(await focusKey(), 'ledTplEdit', 'End -> mục cuối của menu (Soạn mẫu Template, 16.7a)'); await page.keyboard.press('ArrowUp'); assert.equal(await focusKey(), 'ledTplEvent', 'ArrowUp -> Thông tin lễ cưới (16.6)'); await page.keyboard.press('ArrowUp'); assert.equal(await page.evaluate(() => document.activeElement.dataset.stpick), '2', 'ArrowUp từ mục cuối -> chọn file Stinger 2 (nút ✕ đang khoá bị bỏ qua, 13.14)'); await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'ledTplEdit', 'ArrowDown -> mục cuối (16.7a)'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'ledAutoK', 'chạy vòng'); await page.keyboard.press('ArrowUp'); assert.equal(await focusKey(), 'ledTplEdit', 'ArrowUp từ mục đầu chạy vòng về mục cuối');
+  await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); assert.equal(await focusKey(), 'cut');
   const sendsPlay = () => page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length);
   await page.keyboard.press('Space'); await wait(120);   // Space chọn mục, KHÔNG làm nhạc tạm dừng
   assert.equal(settings.quickPlayFx, 'cut', 'chọn Cut bằng Space'); assert.deepEqual(await checked('#ledOpts [data-qfx]'), ['cut']); assert.equal(await vis('#ledOpts'), true, 'chọn xong menu vẫn mở (chọn tiếp thời gian)');
@@ -111,7 +111,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 6) mở cửa sổ mới: đọc đúng cài đặt đã lưu (đánh dấu trong ⚙)
   const p2 = await open(1920, 1080);
   await p2.click('#ledGear'); await p2.waitForTimeout(60);
-  assert.deepEqual(await p2.evaluate(() => [...document.querySelectorAll('#ledOpts [aria-checked=true]')].map(b => b.dataset.qfx || b.dataset.qsec || b.dataset.ftbsec || b.id)), ['ledAutoK', 'tbar', '0.5', '1'], 'cửa sổ mở sau đọc đúng cài đặt');
+  assert.deepEqual(await p2.evaluate(() => [...document.querySelectorAll('#ledOpts [aria-checked=true]')].map(b => b.dataset.qfx || b.dataset.qsec || b.dataset.ftbsec || b.id)), ['ledAutoK', 'ledLvWarn', 'tbar', '0.5', '1'], 'cửa sổ mở sau đọc đúng cài đặt (ledLvWarn: công tắc Long View mặc định BẬT, 21L.3)');
   await p2.close();
 
   // 7) không tràn ở 4 cỡ (hàng nút + menu ⚙ hai cột nằm trong cửa sổ)

@@ -98,7 +98,10 @@ class DownloadQueue extends EventEmitter {
     this.cur = null; this.proc = null; this.busy = false;
   }
 
-  /** Thêm bài vào hàng đợi. items: mảng mã hoặc { videoId, title }. Trả về { added, have, queued, bad }. */
+  /**
+   * Thêm bài vào hàng đợi. items: mảng mã hoặc { videoId, title, video? }. Trả về { added, have, queued, bad }.
+   * video:true (GĐ14.10, tải làm clip LED): luôn tải bản có hình dù cài đặt đang là "chỉ tiếng"; bài mới có file chỉ-tiếng thì vẫn tải lại bản hình.
+   */
   enqueue(items) {
     const out = { added: [], have: [], queued: [], bad: 0 };
     const seen = new Set();
@@ -106,12 +109,16 @@ class DownloadQueue extends EventEmitter {
       const id = String(it && typeof it === 'object' ? it.videoId : it == null ? '' : it);
       if (!ID_OK.test(id)) { out.bad++; continue; }
       if (seen.has(id)) continue; seen.add(id);
-      if (this.library && this.library.has(id)) { out.have.push(id); continue; }
+      const wantVideo = !!(it && typeof it === 'object' && it.video);
+      if (this.library && this.library.has(id)) {
+        const inf = wantVideo && typeof this.library.info === 'function' ? this.library.info(id) : null;
+        if (!(inf && inf.kind === 'audio')) { out.have.push(id); continue; }   // đã có file hình (hoặc không cần hình): dùng luôn
+      }
       const old = this.jobs.get(id);
-      if (old && (old.status === 'queued' || old.status === 'downloading')) { out.queued.push(id); continue; }
+      if (old && (old.status === 'queued' || old.status === 'downloading')) { if (wantVideo && old.status === 'queued') old.forceVideo = true; out.queued.push(id); continue; }
       if (old) this.jobs.delete(id);                      // lỗi / đã huỷ / file đã mất: xếp lại từ đầu, xuống cuối danh sách
       const title = it && typeof it === 'object' && it.title ? String(it.title).slice(0, 200) : '';
-      const job = { id, title, status: 'queued', percent: 0, speed: 0, eta: null, bytes: 0, total: 0, error: '', file: null, attempt: 0, lite: false, mode: 'video', cancelled: false, _emitAt: 0 };
+      const job = { id, title, status: 'queued', percent: 0, speed: 0, eta: null, bytes: 0, total: 0, error: '', file: null, attempt: 0, lite: false, mode: 'video', forceVideo: wantVideo, cancelled: false, _emitAt: 0 };
       this.jobs.set(id, job); out.added.push(id);
       this._changed(job, true);
     }
@@ -184,7 +191,7 @@ class DownloadQueue extends EventEmitter {
     if (!dir) return this._finish(job, 'error', 'Chưa chọn thư mục tải');
     try { await fs.promises.mkdir(dir, { recursive: true }); } catch (e) { return this._finish(job, 'error', 'Không tạo được thư mục tải: ' + (e && e.message)); }
     if (job.cancelled) return this._finish(job, 'canceled');
-    const t = this._tools(), mode = this._mode();
+    const t = this._tools(), mode = job.forceVideo ? 'video' : this._mode();
     job.mode = mode; job.lite = mode === 'video' && !t.ffmpeg;
     let last = null;
     for (let v = 0; v < resolver.VARIANTS.length; v++) {

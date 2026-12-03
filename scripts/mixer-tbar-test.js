@@ -12,7 +12,7 @@ assert.deepStrictEqual(normTrans({ type: 'merge', ms: 500 }), { type: 'merge', m
 assert.deepStrictEqual(normTrans({ type: 'wipe', ms: 1000, dir: 'up' }), { type: 'wipe', ms: 1000, dir: 'up' });
 assert.deepStrictEqual(normTrans({ type: 'wipe', ms: 1000, dir: 'xoay' }), { type: 'wipe', ms: 1000, dir: 'left' });
 assert.deepStrictEqual(normTrans({ type: 'wipe', ms: 99999 }), { type: 'wipe', ms: 10000, dir: 'left' });
-assert.strictEqual(normTrans({ type: 'cubezoom' }).type, 'fade');
+assert.strictEqual(normTrans({ type: 'cubezoom' }).type, 'cubezoom', '13.17: CubeZoom là kiểu hợp lệ'); assert.strictEqual(normTrans({ type: 'spin3d' }).type, 'fade', 'kiểu chưa hỗ trợ vẫn về fade');
 assert.deepStrictEqual(m.setTrans({ type: 'wipe', ms: 700, dir: 'down' }), { type: 'wipe', ms: 700, dir: 'down' });
 assert.deepStrictEqual(m.state().trans, { type: 'wipe', ms: 700, dir: 'down' }, 'state nhớ kiểu + hướng');
 // state() không có thêm khoá nào do T-bar (giữ nguyên hình dạng 13.1)

@@ -35,7 +35,7 @@ const URL1 = 'http://127.0.0.1:5555/local/abc.webm';
   assert.equal(normStingerTrans({ type: 'stinger', cutMs: 99999, url: URL1 }).cutMs, 10000, 'cutMs ép 10000');
   for (const bad of ['file:///C:/a.webm', 'http://evil.com/a.webm', 'https://127.0.0.1/a.webm', '', null, 5, 'http://127.0.0.1.evil.com/x', 'javascript:alert(1)', 'http://127.0.0.1:1/' + 'a'.repeat(2100)]) assert.strictEqual(normStingerTrans({ type: 'stinger', slot: 1, cutMs: 1, url: bad }), null, 'URL không hợp lệ -> null: ' + String(bad).slice(0, 30));
   for (const bad of [null, undefined, 'stinger', 3, [], { type: 'fade', url: URL1 }]) assert.strictEqual(normStingerTrans(bad), null);
-  assert.deepEqual(TRANS_TYPES, ['cut', 'fade', 'merge', 'wipe'], 'stinger KHÔNG phải kiểu người dùng tự chọn ở nút FADE');
+  assert.deepEqual(TRANS_TYPES, ['cut', 'fade', 'merge', 'wipe', 'cubezoom'], 'stinger KHÔNG phải kiểu người dùng tự chọn ở nút FADE');
   assert.deepEqual(normTrans({ type: 'stinger', slot: 1, cutMs: 1, url: URL1 }), { type: 'fade', ms: 800 }, 'normTrans (đường giao diện) không bao giờ cho ra stinger');
 }
 
@@ -48,7 +48,7 @@ const URL1 = 'http://127.0.0.1:5555/local/abc.webm';
   for (const fn of [undefined, null, 'x', () => null, () => undefined, () => ({}), () => ({ url: 'file:///x.webm', cutMs: 1 }), () => ({ url: 'http://evil.com/x.webm', cutMs: 1 }), () => { throw new Error('boom'); }]) assert.deepEqual(resolveQuick('stinger1', 2, null, fn), { type: 'fade', ms: 2000 }, 'stinger không dùng được -> fade');
   // các kiểu khác không gọi stFn
   let calls = 0; const spy = () => { calls++; return ok(1); };
-  for (const fx of ['cut', 'fade', 'merge', 'wipe', 'tbar', 'lạ']) resolveQuick(fx, 1, null, spy); assert.equal(calls, 0, 'chỉ stinger1/2 mới hỏi ô stinger');
+  for (const fx of ['cut', 'fade', 'merge', 'wipe', 'cubezoom', 'tbar', 'lạ']) resolveQuick(fx, 1, null, spy); assert.equal(calls, 0, 'chỉ stinger1/2 mới hỏi ô stinger');
   resolveQuick('stinger2', 1, null, slot => { assert.equal(slot, 2, 'hỏi đúng ô'); return null; });
 }
 

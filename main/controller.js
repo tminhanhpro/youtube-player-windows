@@ -18,6 +18,7 @@ const DUCK_DOWN_MS = 300, DUCK_UP_MS = 800;
 const SFX_DUCK_WATCHDOG_MS = 180000; // phòng cửa sổ phát bị đóng đột ngột lúc hiệu ứng đang chạy: tự trả nhạc sau 3 phút
 // Nút giữ (phím M / nhấn giữ trên điện thoại) mà quên nhả thì tự trả nhạc sau chừng này; bên giữ gửi lại tín hiệu mỗi ~12 giây
 const DUCK_WATCHDOG_MS = 45000;
+const lockedError = () => new ApiError(423, 'LOCKED', 'Âm lượng đang khoá');
 
 function newItem(o) {
   return {
@@ -373,14 +374,29 @@ class Controller extends EventEmitter {
     this.fading = false; this.fadedOut = false;
   }
 
+  /** Khoá Master (GĐ15.1): true thì mọi đường đổi âm lượng (phím, thanh gạt, điện thoại) bị chặn bằng lỗi LOCKED. */
+  isVolumeLocked() { return !!this.settings.masterLock; }
+  /** Bật/tắt khoá. Chỉ ghi cài đặt + báo trạng thái, không đụng nhạc, không đổi âm lượng. */
+  setMasterLock(on) {
+    on = on === true;
+    if (on === this.isVolumeLocked()) return on;
+    this.settings.masterLock = on;
+    this.publish();
+    this.emit('masterLock', on);
+    return on;
+  }
   setVolumeAbs(level) {
+    if (this.isVolumeLocked()) throw lockedError();
     this.volume = Math.min(100, Math.max(0, level | 0));
     this.cmd({ type: 'volume', v: this.volume });
     this.publish();
     this.emit('volume', this.volume);
     return this.volume;
   }
-  changeVolume(delta) { return this.setVolumeAbs(this.volume + delta); }
+  changeVolume(delta) {
+    if (this.isVolumeLocked()) throw lockedError();
+    return this.setVolumeAbs(this.volume + delta);
+  }
 
   seekTo(positionMs, deltaMs) {
     if (!this.current || (this.state !== S.PLAYING && this.state !== S.PAUSED)) return;
@@ -820,7 +836,7 @@ class Controller extends EventEmitter {
       positionMs: pos, durationMs: dur,
       queue: this.queue.map(itemJson),
       nextUp: this.queue[0] ? itemJson(this.queue[0]) : null,
-      volume: this.volume, tvSearch: this.searchJson(), karaoke: this.karaoke, searchFilters: this.searchFilters.slice(),
+      volume: this.volume, masterLock: this.isVolumeLocked(), tvSearch: this.searchJson(), karaoke: this.karaoke, searchFilters: this.searchFilters.slice(),
       duck: this.duck, repeat: !!this.repeat, fading: this.fading, fadedOut: this.fadedOut,
       favVer: this.favVersion, dlVer: this.dlVer, queueVersion: this.queueVersion,
       fallbackHint: this.fallbackHint && this.usingIframe, netWait: this.netWait, halted: this.halted,

@@ -53,6 +53,17 @@ const resolver = require('../main/resolver');
   await page.evaluate(() => __p.command({ type: 'screen', mode: 'STANDBY', bg: { type: 'video', url: 'data:video/mp4;base64,AAAA' } }));
   const v = await page.evaluate(() => { const e = [...__box.children].find(c => c.style.zIndex === '2').querySelector('video'); return e && { muted: e.muted, loop: e.loop }; });
   assert.deepEqual(v, { muted: true, loop: true }, 'video chờ tắt tiếng + lặp');
+  // GĐ17.5: TEST = test pattern (canvas vẽ đúng cỡ), chiếm lớp phủ như BLACK/STANDBY; đổi sang chế độ khác thì gỡ canvas
+  const tcv = () => page.evaluate(() => { const e = [...__box.children].find(c => c.style.zIndex === '2'); const c = e.querySelector('canvas.testpat'); return c ? { w: c.width, h: c.height } : null; });
+  await page.evaluate(() => __p.command({ type: 'screen', mode: 'TEST', test: { pattern: 'white', cab: { w: 128, h: 128 }, size: { w: 64, h: 48 } } }));
+  o = await ov(); assert.ok(o.show && !o.vid, 'TEST: lớp phủ hiện, không có video chờ');
+  assert.deepEqual(await tcv(), { w: 64, h: 48 }, 'TEST: có canvas đúng cỡ điểm ảnh');
+  await page.evaluate(() => __p.command({ type: 'screen', mode: 'BLACK' }));
+  assert.equal(await tcv(), null, 'TEST -> BLACK: gỡ canvas'); o = await ov(); assert.ok(o.show && o.bg.includes('rgb(0, 0, 0)'));
+  await page.evaluate(() => __p.command({ type: 'screen', mode: 'TEST', test: { pattern: 'khong-co', cab: null, size: { w: 32, h: 32 } } }));
+  assert.deepEqual(await tcv(), { w: 32, h: 32 }, 'mẫu lạ vẫn vẽ (cabin), không lỗi');
+  await page.evaluate(() => __p.command({ type: 'screen', mode: 'LIVE' }));
+  assert.equal(await tcv(), null, 'TEST -> LIVE: gỡ canvas');
   await page.evaluate(() => __p.command({ type: 'screen', mode: 'LIVE' }));
   o = await ov(); assert.equal(o.show, false); assert.equal(o.vid, false, 'mở lại TV/LED: gỡ video chờ');
   assert.deepEqual(errors, [], errors.join('|'));

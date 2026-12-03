@@ -8,8 +8,10 @@ const { chromium } = require('playwright');
   // R2: thanh trên cùng chỉ hơn bản gốc đúng 1 nút vĩnh viễn (bản gốc: 13 nút); các mục menu nằm trong popup
   const head = html.slice(html.indexOf('<header class="top">'), html.indexOf('</header>'));
   const inMenu = head.slice(head.indexOf('id="modeMenu"'), head.indexOf('</div>', head.indexOf('id="modeMenu"')));
-  const permanent = (head.match(/<button\b/g) || []).length - (inMenu.match(/<button\b/g) || []).length;
-  assert.equal(permanent, 14, 'thanh trên cùng: 13 nút cũ + 1 nút "Chế độ"');
+  const byMode = (head.match(/<button\b[^>]*class="[^"]*\b(?:kmix-only|full-only|led-only)\b/g) || []).length;   // GĐ18.3: nút "Mở KMIX" chỉ hiện ở KMIX (class kmix-only) nên không phải nút vĩnh viễn
+  const permanent = (head.match(/<button\b/g) || []).length - (inMenu.match(/<button\b/g) || []).length - byMode;
+  assert.equal(byMode, 1, 'thanh trên cùng có đúng 1 nút chỉ-theo-chế độ (Mở KMIX)');
+  assert.equal(permanent, 14, 'thanh trên cùng: 13 nút cũ + 1 nút "Chế độ" (nút Mở KMIX chỉ ở KMIX, không tính)');
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), errors = [];

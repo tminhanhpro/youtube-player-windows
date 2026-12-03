@@ -20,6 +20,7 @@
       <button id="t-dl" class="tbtn nav" data-for="dlBtn" style="--c:#00838f"><span class="ic" data-i="download"></span><em>Tải Sẵn Về Máy</em></button>
     </span>
     <span class="grow"></span>
+    <button id="kmixOpen" class="kmixbtn kmix-only nav" title="Mở cửa sổ KMIX: ma trận lớp × cột (chỉ có ở chế độ KMIX)">Mở KMIX</button>
     <span class="modewrap">
       <button id="modeBtn" class="modebtn nav" aria-haspopup="menu" aria-expanded="false" title="Chọn chế độ làm việc: KARAOKE, FULL hoặc KMIX"><span class="mtxt"><span class="mlbl">Chế độ</span><b id="modeLbl">KARAOKE</b></span><span class="ic car" data-i="caret"></span></button>
       <div id="modeMenu" class="modemenu" role="menu" aria-label="Chế độ làm việc" hidden>
@@ -42,6 +43,12 @@
     <div id="fxPop" class="fxpop" hidden>
       <div class="fxhead"><b>HIỆU ỨNG CỔ VŨ</b><span class="muted">Hiện trên khung phát nhỏ (và TV/LED)</span><button id="fxClose" class="fxx nav" aria-label="Đóng">✕</button></div>
       <div id="fxGrid" class="scroll fxgrid"></div>
+    </div>
+    <div id="lvPop" class="lvpop" role="dialog" aria-label="Long View: đếm ngược bài đang phát" hidden>
+      <div class="lvhead"><b>● PROGRAM</b><span id="lvTitle" class="lvtitle ell"></span><button id="lvClose" class="fxx nav" aria-label="Đóng" title="Đóng (Esc)">✕</button></div>
+      <div class="lvrow"><div><small>TOTAL</small><b id="lvTotal"></b></div><div><small>ELAPSED</small><b id="lvElapsed">00:00</b></div></div>
+      <div class="lvrem"><small>REMAINING</small><b id="lvRemain"></b></div>
+      <div class="lvbar"><i id="lvFill"></i></div>
     </div>
     <div id="qrPop" class="qrpop" hidden>
       <div class="qhead">
@@ -129,7 +136,7 @@
         </div>
         <div id="title" class="title ell">Chưa có bài hát</div>
         <div id="sub" class="muted sub ell"></div>
-        <div class="prog"><span id="tl">00:00</span><div id="bar" class="bar"><i id="barFill"></i></div><span id="tr">00:00</span></div>
+        <div class="prog"><span id="tl" class="lvlink" role="button" title="Xem Long View (L)">00:00</span><div id="bar" class="bar"><i id="barFill"></i></div><span id="tr" class="lvlink" role="button" title="Xem Long View (L)">00:00</span></div>
         <div class="ctl">
           <button id="b-back" class="cb nav"><span class="ic" data-i="rew"></span><em>Lùi 10s</em></button>
           <button id="b-play" class="cb red nav"><span class="ic" id="playIc" data-i="pause"></span><em>Phát / Dừng</em></button>
@@ -174,6 +181,7 @@
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="right" title="Wipe: quét sang phải"><b>Wipe →</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="up" title="Wipe: quét lên trên"><b>Wipe ↑</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="wipe" data-dir="down" title="Wipe: quét xuống dưới"><b>Wipe ↓</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-fx="cubezoom" title="CubeZoom: clip cũ và clip mới là hai mặt của một khối lập phương xoay sang trái, vừa xoay vừa thu nhỏ rồi phóng lại. Từ/về Karaoke chạy như Fade"><b>CubeZoom</b></button>
           </div>
           <div class="mcol" role="group" aria-label="Thời gian"><span class="mhead">THỜI GIAN</span>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ms="300"><b>0,3 giây</b></button>
@@ -184,18 +192,39 @@
           </div>
         </div></span>
       <button id="ledQuick" class="ledb quick nav" disabled title="Quick Play: đưa clip đang soi trước lên LED bằng hiệu ứng và thời gian đặt trong ⚙">QUICK PLAY</button>
-      <label class="ledtbw" title="T-Bar: kéo để chuyển dần từ hình đang chiếu sang clip đang soi trước (dùng kiểu chuyển cảnh đang chọn). Kéo hết cỡ = lên LED, kéo về 0 = huỷ"><span class="ledtbl">T-BAR</span><input id="ledTbar" class="ledtb nav" type="range" min="0" max="100" step="1" value="0" disabled aria-label="T-Bar chuyển cảnh kéo tay"></label>
+      <div class="ledtbw"><span class="ledtbs"><button id="ledTbSlot" class="ledtbl nav" aria-haspopup="menu" aria-expanded="false" title="Chọn ô T-Bar (mỗi ô nhớ một kiểu chuyển cảnh). Cấu hình 4 ô trong ⚙">T-BAR 1 · Fade</button>
+        <div id="ledTbMenu" class="ledmenu tbmenu" role="menu" aria-label="Chọn ô T-Bar" hidden>
+          <button class="mitem nav" role="menuitemradio" aria-checked="false" data-tbslot="0" title="Dùng ô T-Bar 1 cho cần T-Bar và Quick Play “Theo T-Bar”"><b>1</b></button>
+          <button class="mitem nav" role="menuitemradio" aria-checked="false" data-tbslot="1" title="Dùng ô T-Bar 2 cho cần T-Bar và Quick Play “Theo T-Bar”"><b>2</b></button>
+          <button class="mitem nav" role="menuitemradio" aria-checked="false" data-tbslot="2" title="Dùng ô T-Bar 3 cho cần T-Bar và Quick Play “Theo T-Bar”"><b>3</b></button>
+          <button class="mitem nav" role="menuitemradio" aria-checked="false" data-tbslot="3" title="Dùng ô T-Bar 4 cho cần T-Bar và Quick Play “Theo T-Bar”"><b>4</b></button>
+        </div></span><input id="ledTbar" class="ledtb nav" type="range" min="0" max="100" step="1" value="0" disabled aria-label="T-Bar chuyển cảnh kéo tay" title="T-Bar: kéo để chuyển dần từ hình đang chiếu sang clip đang soi trước (dùng ô T-Bar đang chọn). Kéo hết cỡ = lên LED, kéo về 0 = huỷ"></div>
       <button id="ledFtb" class="ledb ftb nav" aria-pressed="false" title="Fade To Black: màn LED tối dần, nhạc nhỏ dần. Bấm lại để sáng lại">FTB</button>
       <button id="ledK" class="ledb knav nav" aria-pressed="false" disabled title="Chuyển qua lại giữa Karaoke và hình LED (nhạc không bị ngắt)">KARAOKE ↔ LED</button>
+      <span class="ledsw"><button id="ledSys" class="ledb sys nav" aria-haspopup="menu" aria-expanded="false" title="Menu LED: Map LED, Test pattern, Blackout, Màn chờ, Tắt LED">LED ▾</button>
+        <div id="ledSysMenu" class="ledmenu ledsys" role="menu" aria-label="Menu LED" hidden>
+          <button id="ledSysMap" class="mitem nav" role="menuitem" title="Mở cửa sổ Map LED: chia màn LED thành các vùng (giữa, cánh trái, cánh phải...)"><b>Mở Map LED…</b><span>Cửa sổ riêng để chia màn LED thành các vùng.</span></button>
+          <button id="ledSysTest" class="mitem nav" role="menuitem" aria-haspopup="true" aria-expanded="false" title="Hiện hình kiểm tra trên màn LED: ô cờ 1 điểm ảnh, lưới cabinet, thanh màu... (nhạc vẫn phát)"><b>Test pattern ▸</b><span id="ledSysTestSub">Kiểm tra điểm ảnh, cabinet và màu của màn LED.</span></button>
+          <div id="ledSysTestBox" class="systest" role="group" aria-label="Test pattern" hidden></div>
+          <button id="ledSysAuto" class="mitem nav" role="menuitem" title="Tự chạy: các ô clip lần lượt lên LED, tự sang mục kế (mở hộp thoại riêng)"><b>Tự chạy…</b><span id="ledSysAutoSub">Cho các ô clip lần lượt lên LED, tự sang mục kế.</span></button>
+          <button id="ledSysLong" class="mitem nav" role="menuitem" title="Mở Long View: số đếm ngược lớn cho bài đang phát (phím L, hoặc bấm vào thời gian ở khung phát)"><b>Long View (L)</b><span>Đếm ngược bài đang phát, chữ lớn cho người đứng xa.</span></button>
+          <button id="ledSysBlack" class="mitem nav" role="menuitem" title="Màn LED tối đen ngay, nhạc vẫn phát (giống nút TẮT MÀN HÌNH)"><b>Blackout</b><span>Màn LED tối đen, nhạc vẫn phát.</span></button>
+          <button id="ledSysStandby" class="mitem nav" role="menuitem" title="Màn LED hiện video/hình chờ, nhạc vẫn phát (giống nút MÀN HÌNH CHỜ)"><b>Màn chờ</b><span>Màn LED hiện hình chờ, nhạc vẫn phát.</span></button>
+          <button id="ledSysOff" class="mitem nav" role="menuitem" title="Tắt hẳn xuất ra màn LED/TV (đóng cửa sổ LED). Bấm MỞ TV/LED để bật lại"><b>Tắt LED</b><span id="ledSysOffSub">Đóng cửa sổ LED. Bấm MỞ TV/LED để bật lại.</span></button>
+        </div></span>
       <span class="ledgw"><button id="ledGear" class="ledb gear nav" aria-haspopup="menu" aria-expanded="false" aria-label="Tuỳ chọn Bàn LED" title="Tuỳ chọn Bàn LED"><span class="ic" data-i="gear"></span></button>
         <div id="ledOpts" class="ledmenu ledopts" role="menu" aria-label="Tuỳ chọn Bàn LED" hidden>
+          <div class="ocol">
           <button id="ledAutoK" class="mitem nav" role="menuitemcheckbox" aria-checked="true" title="Bài karaoke mới bắt đầu thì Bàn LED tự về Karaoke"><b>Tự về Karaoke khi có bài mới</b><span>Ca sĩ luôn thấy lời bài hát. Tắt đi nếu muốn giữ hình LED qua các bài.</span></button>
+          <button id="ledLvWarn" class="mitem nav" role="menuitemcheckbox" aria-checked="true" title="Long View đổi màu số đếm ngược: 30 giây cuối cam, 10 giây cuối đỏ"><b>Long View đổi màu khi sắp hết bài</b><span>30 giây cuối cam, 10 giây cuối đỏ. Áp dụng cho cả 3 chế độ.</span></button>
+          <div class="orow2">
           <div class="mcol" role="group" aria-label="Quick Play dùng hiệu ứng"><span class="mhead">QUICK PLAY DÙNG</span>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="tbar" title="Theo kiểu chuyển cảnh đang chọn ở nút FADE (cũng là kiểu T-Bar dùng)"><b>Theo T-Bar</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="cut" title="Cắt thẳng, không hiệu ứng"><b>Cut</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="fade" title="Mờ dần"><b>Fade</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="merge" title="Hai clip chồng sáng lên nhau"><b>Merge</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="wipe" title="Quét (hướng theo kiểu đang chọn ở nút FADE, mặc định sang trái)"><b>Wipe</b></button>
+            <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="cubezoom" title="Khối lập phương xoay + zoom giữa hai clip (từ/về Karaoke chạy như Fade)"><b>CubeZoom</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="stinger1" title="Chạy video Stinger 1 che màn LED, tới điểm cắt thì đổi hình. Chưa chọn file ở mục STINGER bên dưới thì chạy Fade"><b>Stinger 1</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qfx="stinger2" title="Chạy video Stinger 2 che màn LED, tới điểm cắt thì đổi hình. Chưa chọn file ở mục STINGER bên dưới thì chạy Fade"><b>Stinger 2</b></button>
           </div>
@@ -206,6 +235,7 @@
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="3"><b>3 giây</b></button>
             <button class="mitem nav" role="menuitemradio" aria-checked="false" data-qsec="5"><b>5 giây</b></button>
           </div>
+          </div>
           <div class="mcol wide" role="group" aria-label="Thời gian FTB"><span class="mhead">THỜI GIAN FTB (MÀN TỐI DẦN, NHẠC NHỎ DẦN)</span>
             <div class="mrow">
               <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="0.5"><b>0,5 s</b></button>
@@ -215,6 +245,26 @@
               <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="5"><b>5 s</b></button>
               <button class="mitem nav" role="menuitemradio" aria-checked="false" data-ftbsec="10"><b>10 s</b></button>
             </div>
+          </div>
+          <div class="mcol wide" role="group" aria-label="Dự án">
+            <div class="mrow">
+              <button id="ledProjSave" class="mitem nav" role="menuitem" title="Lưu bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED ra một file .ytp.json để sao lưu hoặc mang sang máy khác. Không kèm âm lượng, chuyển cảnh hay cài đặt khác"><b>Lưu dự án…</b></button>
+              <button id="ledProjOpen" class="mitem nav" role="menuitem" title="Mở file .ytp.json: thay bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED đang có (hỏi xác nhận trước). Chỉ nạp dữ liệu, không chạy gì trong file"><b>Mở dự án…</b></button>
+            </div>
+            <div id="ledProjRecent" role="group" aria-label="Dự án gần đây" hidden></div>
+            <button id="ledProjUndo" class="mitem nav" role="menuitem" hidden title="Đưa bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED về như trước lần Mở dự án gần nhất (hỏi xác nhận trước). Thay đổi làm sau đó sẽ mất"><b>Hoàn tác mở dự án</b><span id="ledProjUndoSub"></span></button>
+            <button id="ledProjPack" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Khi Lưu dự án: chép các file nhạc/clip đang dùng vào thư mục «media» cạnh file dự án và ghi đường dẫn tương đối. Mang file .ytp.json cùng thư mục media sang máy khác thì không mất file. Tốn thêm dung lượng ổ đĩa."><b>Lưu kèm file nhạc/clip vào thư mục dự án</b><span>Chép vào thư mục «media» cạnh file dự án để mang sang máy khác không mất file. Tắt = chỉ nhớ đường dẫn.</span></button>
+          </div>
+          <div class="mcol wide" role="group" aria-label="Về mặc định"><span class="mhead">CÀI ĐẶT</span>
+            <button id="ledReset" class="mitem nav" role="menuitem" title="Đưa âm thanh, chuyển cảnh, ô T-Bar, Stinger, cỡ màn LED về mặc định (hỏi xác nhận, tự sao lưu trước). Giữ nguyên bộ bài, lưới clip, mẫu của tôi, KMIX và Map LED"><b>Về mặc định</b><span id="ledResetSub">Không đụng bộ bài, clip, mẫu, KMIX, Map LED</span></button>
+          </div>
+          </div>
+          <div class="ocol">
+          <div class="mcol wide" role="group" aria-label="Ô T-Bar"><span class="mhead">4 Ô T-BAR (CHỌN Ô DÙNG Ở NÚT T-BAR TRONG BÀN LED)</span>
+            <div class="tsrow" data-ts="0"><span class="tsn" aria-hidden="true">1</span><button class="mitem nav tsfx" data-tsfx="0" title="Bấm để đổi kiểu của ô 1: Fade → Merge → Wipe ← → Wipe → → Wipe ↑ → Wipe ↓ → CubeZoom">Fade</button><label class="stcut" title="Thời gian chuyển cảnh của ô 1 (giây, 0,2–5)"><span>Thời gian</span><input class="nav" type="number" min="0.2" max="5" step="0.1" value="0.8" data-tsms="0" aria-label="Ô T-Bar 1 thời gian (giây)"><span>s</span></label></div>
+            <div class="tsrow" data-ts="1"><span class="tsn" aria-hidden="true">2</span><button class="mitem nav tsfx" data-tsfx="1" title="Bấm để đổi kiểu của ô 2: Fade → Merge → Wipe ← → Wipe → → Wipe ↑ → Wipe ↓ → CubeZoom">Fade</button><label class="stcut" title="Thời gian chuyển cảnh của ô 2 (giây, 0,2–5)"><span>Thời gian</span><input class="nav" type="number" min="0.2" max="5" step="0.1" value="0.8" data-tsms="1" aria-label="Ô T-Bar 2 thời gian (giây)"><span>s</span></label></div>
+            <div class="tsrow" data-ts="2"><span class="tsn" aria-hidden="true">3</span><button class="mitem nav tsfx" data-tsfx="2" title="Bấm để đổi kiểu của ô 3: Fade → Merge → Wipe ← → Wipe → → Wipe ↑ → Wipe ↓ → CubeZoom">Fade</button><label class="stcut" title="Thời gian chuyển cảnh của ô 3 (giây, 0,2–5)"><span>Thời gian</span><input class="nav" type="number" min="0.2" max="5" step="0.1" value="0.8" data-tsms="2" aria-label="Ô T-Bar 3 thời gian (giây)"><span>s</span></label></div>
+            <div class="tsrow" data-ts="3"><span class="tsn" aria-hidden="true">4</span><button class="mitem nav tsfx" data-tsfx="3" title="Bấm để đổi kiểu của ô 4: Fade → Merge → Wipe ← → Wipe → → Wipe ↑ → Wipe ↓ → CubeZoom">Fade</button><label class="stcut" title="Thời gian chuyển cảnh của ô 4 (giây, 0,2–5)"><span>Thời gian</span><input class="nav" type="number" min="0.2" max="5" step="0.1" value="0.8" data-tsms="3" aria-label="Ô T-Bar 4 thời gian (giây)"><span>s</span></label></div>
           </div>
           <div class="mcol wide" role="group" aria-label="Stinger"><span class="mhead">STINGER (VIDEO CHẠY CHE MÀN LED, TỚI ĐIỂM CẮT THÌ ĐỔI HÌNH)</span>
             <div class="strow" data-st="1">
@@ -229,23 +279,96 @@
             </div>
             <div id="stWarn" class="stwarn" role="status" hidden></div>
           </div>
+          <div class="mcol wide" role="group" aria-label="Template cưới"><span class="mhead">TEMPLATE CƯỚI</span>
+            <button id="ledTplEvent" class="mitem nav" role="menuitem" title="Nhập tên cô dâu chú rể, ngày giờ, địa điểm một lần: mọi mẫu Template tự điền, âm lịch tự tính"><b>Thông tin lễ cưới…</b><span id="ledTplEventSub">Nhập một lần, mọi mẫu Template tự điền chữ và âm lịch.</span></button>
+            <button id="ledTplEdit" class="mitem nav" role="menuitem" title="Mở cửa sổ soạn mẫu Template: xem mẫu, chọn chữ và hình để chỉnh"><b>Soạn mẫu Template…</b><span>Mở cửa sổ riêng để xem và chỉnh các mẫu cưới.</span></button>
+          </div>
+          </div>
         </div></span>
+    </div>
+    <div id="clipBox" class="clipbox" hidden>
+      <div class="cliptabs" role="tablist" aria-label="Tab lưới clip"><span id="clipTabs" class="cliptabl"></span>
+        <button id="clipTabAdd" class="cliptab add nav" title="Thêm tab clip (tối đa 8)" aria-label="Thêm tab clip">+</button>
+        <button id="clipTplAdd" class="cliptab tpl nav" title="Đặt một mẫu Template cưới vào ô trống đầu tiên của tab này (chữ tự điền theo Thông tin lễ cưới mỗi lần bấm GO)" aria-label="Thêm mẫu Template vào lưới clip">💍 Mẫu</button>
+        <button id="clipFxAdd" class="cliptab tpl nav" title="Đặt một nền động LED FX (tạo bằng code, không cần file video) vào ô trống đầu tiên của tab này" aria-label="Thêm nền động LED FX vào lưới clip">✨ Nền động</button>
+        <span class="cliptw"><button id="clipTabMore" class="cliptab more nav" aria-haspopup="menu" aria-expanded="false" aria-label="Tuỳ chọn tab đang chọn" title="Đổi tên, đổi màu, dời, xoá tab đang chọn">⋯</button>
+          <div id="clipTabMenu" class="ledmenu cliptmenu" role="menu" aria-label="Tuỳ chọn tab" hidden>
+            <div class="trow"><input id="clipTabName" class="tname" type="text" maxlength="20" aria-label="Tên tab" title="Gõ tên mới rồi bấm Enter"><button id="clipTabOk" class="mitem nav" role="menuitem" title="Lưu tên tab">Lưu</button></div>
+            <div id="clipTabColors" class="tcolors" role="group" aria-label="Màu tab"></div>
+            <button id="clipTabL" class="mitem nav" role="menuitem" title="Dời tab sang trái"><b>← Dời sang trái</b></button>
+            <button id="clipTabR" class="mitem nav" role="menuitem" title="Dời tab sang phải"><b>Dời sang phải →</b></button>
+            <button id="clipTabDel" class="mitem nav" role="menuitem" title="Xoá tab đang chọn cùng các clip trong đó (không xoá file trên máy)"><b>Xoá tab</b></button>
+          </div></span>
+      </div>
+      <div id="clipGrid" class="clipgrid" role="group" aria-label="Lưới clip 12 ô"></div>
+      <div id="clipMenu" class="ledmenu clipcmenu" role="menu" aria-label="Tuỳ chọn clip" hidden>
+        <button id="clipMCut" class="mitem nav" role="menuitem" title="Đưa clip này lên LED ngay lập tức, không hiệu ứng"><b>Cut</b></button>
+        <button id="clipMLoop" class="mitem nav" role="menuitemcheckbox" aria-checked="true" title="Lặp (Loop): chạy hết thì chạy lại từ đầu"><b>Lặp</b></button>
+        <button id="clipMAudio" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Tiếng (Audio): bật tiếng của clip (mặc định tắt tiếng)"><b>Tiếng</b></button>
+        <button id="clipMTpl" class="mitem nav" role="menuitem" title="Đổi sang mẫu Template khác trong cùng ô (tên clip theo tên mẫu mới)" hidden><b>Đổi mẫu…</b></button>
+        <button id="clipMFx" class="mitem nav" role="menuitem" title="Đổi sang hiệu ứng nền động khác trong cùng ô (tên clip theo tên hiệu ứng mới)" hidden><b>Đổi hiệu ứng…</b></button>
+        <button id="clipMFxOpt" class="mitem nav" role="menuitem" aria-expanded="false" title="Màu chủ đạo, tốc độ và chớp sáng theo nhịp BPM của nền động này" hidden><b>⚙ Tuỳ chọn…</b></button>
+        <div id="clipMFxRow" class="fxopt" role="group" aria-label="Tuỳ chọn nền động" hidden>
+          <div class="fxo"><label for="clipMFxColor">Màu</label><input id="clipMFxColor" class="nav" type="color" value="#18a0ff" title="Màu chủ đạo của nền động"><button id="clipMFxReset" class="mitem nav" role="menuitem" title="Về màu và tốc độ mặc định của hiệu ứng này"><b>↺ Mặc định</b></button></div>
+          <div class="fxo"><label for="clipMFxSpeed">Tốc độ</label><input id="clipMFxSpeed" class="nav" type="range" min="0.2" max="3" step="0.1" value="1" title="Tốc độ chuyển động, từ 0,2× đến 3×"><output id="clipMFxSpeedV" for="clipMFxSpeed">1×</output></div>
+          <button id="clipMFxBeat" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Theo nhịp: chớp sáng mỗi nhịp theo đồng hồ BPM của KMIX (nhịp đầu ô nhịp chớp mạnh hơn). Cần bật đồng hồ nhịp trong cửa sổ KMIX."><b>Theo nhịp</b></button>
+          <div class="fxhint">Đổi xong có tác dụng ở lần bấm GO kế tiếp.</div>
+        </div>
+        <button id="clipMRename" class="mitem nav" role="menuitem" title="Đổi tên clip"><b>Đổi tên</b></button>
+        <div id="clipMRow" class="trow" hidden><input id="clipMName" class="tname" type="text" maxlength="60" aria-label="Tên clip" title="Gõ tên mới rồi bấm Enter"><button id="clipMOk" class="mitem nav" role="menuitem" title="Lưu tên clip">Lưu</button></div>
+        <button id="clipMDel" class="mitem nav" role="menuitem" title="Bỏ clip khỏi ô này (không xoá file trên máy)"><b>Xoá khỏi lưới</b></button>
+      </div>
     </div>
   </section>
 </div>
 <div id="volbox" class="volbox" hidden><div id="voltext"></div><div class="vbar"><i id="volfill"></i></div></div>
+<div id="masterPop" class="masterpop" hidden role="dialog" aria-label="Master âm thanh">
+  <div class="mphead"><b>MASTER ÂM THANH</b><button id="mpClose" class="fxx nav" aria-label="Đóng">✕</button></div>
+  <div class="mpbody">
+    <div class="mpfader"><span id="mpVal" class="mpval">100%</span><input id="mpRange" class="mprange nav" type="range" min="0" max="100" step="1" value="100" aria-label="Âm lượng Master" orient="vertical"></div>
+    <div class="mpmeter" title="Đồng hồ mức tiếng đang ra (sau fader): thanh = LIVE, vạch trắng = PEAK giữ 1,5 giây"><canvas id="mpMeter" width="30" height="260" aria-label="Đồng hồ mức tiếng"></canvas></div>
+    <div class="mpbtns">
+      <div class="mpquick" id="mpQuick">
+        <button class="mpq nav" data-v="100" title="Âm lượng 100%">100%</button><button class="mpq nav" data-v="75" title="Âm lượng 75%">75%</button><button class="mpq nav" data-v="50" title="Âm lượng 50%">50%</button><button class="mpq nav" data-v="25" title="Âm lượng 25%">25%</button><button class="mpq nav" data-v="0" title="Âm lượng 0%">0%</button>
+      </div>
+      <button id="mpMute" class="mpb nav" title="Tắt tiếng / bật lại đúng mức cũ">🔇 Mute</button>
+      <button id="mpDim" class="mpb nav" title="Hạ nhạc như khi MC nói (phím M)">🎙 Dim</button>
+      <button id="mpFade" class="mpb nav" title="Nhạc nhỏ dần rồi dừng (phím O)">⏬ Fade</button>
+      <button id="mpLock" class="mpb nav" aria-pressed="false" title="Khoá âm lượng: phím, thanh gạt và điện thoại không đổi được">🔓 Khoá</button>
+    </div>
+  </div>
+    <div class="mpread" id="mpRead" aria-live="off"><span>LIVE <b id="mpLive">−∞</b> dB</span><span>PEAK <b id="mpPeak">−∞</b> dB</span></div>
+    <div class="mphint muted" id="mpHint" hidden>Không đo được tiếng (đang dùng khung YouTube nhúng hoặc chưa phát)</div>
+</div>
 <div id="dropHint" class="drophint" hidden>Thả file nhạc / video hoặc thư mục vào đây</div>
 <div id="toast" class="toast" hidden></div>
 <div id="modal" class="modal" hidden></div>
+<div id="projProg" class="modal" role="dialog" aria-modal="true" aria-labelledby="projProgT" hidden><div id="projProgDlg" class="dlg" tabindex="-1">
+  <h2 id="projProgT">Đang gói file vào thư mục dự án…</h2>
+  <p id="projProgTxt" aria-live="polite"></p>
+  <div id="projProgBox" class="projbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="projProgBar"></i></div>
+  <div class="dbtns"><button id="projProgCancel" class="dbtn primary">Huỷ</button></div>
+</div></div>
 <script src="icons.js"></script>
 <script src="player.js"></script>
 <script src="reactions.js"></script>
 <script src="reactlist.js"></script>
 <script src="messages.js"></script>
 <script src="banner.js"></script>
+<script src="sinks.js"></script>
 <script src="sfx.js"></script>
+<script src="tpl.js"></script>
+<script src="fx-gen.js"></script>
 <script src="mixer.js"></script>
+<script src="fx-beat.js"></script>
 <script src="ledout.js"></script>
+<script src="testpat.js"></script>
+<script src="meter.js"></script>
+<script src="monitor.js"></script>
+<script src="longview.js"></script>
+<script src="autorunui.js"></script>
+<script src="capture.js"></script>
+<script src="recorder.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

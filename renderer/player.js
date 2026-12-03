@@ -54,13 +54,25 @@
     // Lớp phủ chế độ màn hình TV/LED: BLACK = tối đen, STANDBY = video/hình chờ (hoặc nền mặc định). Nhạc vẫn phát phía dưới.
     const scr = document.createElement('div');
     scr.style.cssText = 'position:absolute;inset:0;z-index:2;display:none;background:#000;overflow:hidden;container-type:size;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-family:"Segoe UI",system-ui,sans-serif';
-    let scrVideo = null;
-    function setScreen(mode, bg) {
+    let scrVideo = null, scrTpl = null, scrTest = null;
+    function setScreen(mode, bg, tpl, test) {
+      if (scrTest) { try { scrTest.destroy(); } catch (e) { /* ignore */ } scrTest = null; }   // GĐ17.5: gỡ test pattern cũ (canvas + bộ theo dõi cỡ khung)
       if (scrVideo) { try { scrVideo.pause(); } catch (e) { /* ignore */ } scrVideo = null; }
+      if (scrTpl) { try { scrTpl.destroy(); } catch (e) { /* ignore */ } scrTpl = null; }   // GĐ16.9e: dọn màn chờ Template cũ (hẹn giờ cảnh + hiệu ứng nền)
       scr.textContent = ''; scr.style.background = '#000';
-      if (mode !== 'STANDBY' && mode !== 'BLACK') { scr.style.display = 'none'; return; }
+      if (mode !== 'STANDBY' && mode !== 'BLACK' && mode !== 'TEST') { scr.style.display = 'none'; return; }
       scr.style.display = 'flex';
       if (mode === 'BLACK') return;
+      if (mode === 'TEST') {   // GĐ17.5: mẫu kiểm tra LED vẽ đúng điểm ảnh thật (renderer/testpat.js); thiếu testpat.js thì chỉ để nền đen
+        if (window.ytpTestPat && test && typeof test === 'object') scrTest = window.ytpTestPat.mount(scr, test, () => window.devicePixelRatio);
+        return;
+      }
+      if (tpl && typeof tpl === 'object' && Array.isArray(tpl.scenes) && tpl.scenes.length && typeof window.createTpl === 'function') {   // GĐ16.9e: màn chờ là mẫu Template (ưu tiên hơn video/hình chờ), vẽ trực tiếp, tự lặp các cảnh
+        const hold = document.createElement('div'); hold.style.cssText = 'position:absolute;inset:0'; scr.appendChild(hold);
+        scrTpl = window.createTpl(hold, { loop: true, seed: 1 });
+        scrTpl.apply(tpl).then(ok => { if (!ok && scrTpl && hold.isConnected && !scrTpl.current()) { hold.remove(); } }, () => {});
+        return;
+      }
       const ok = bg && bg.url && (bg.type === 'image' || bg.type === 'video');
       if (ok && bg.type === 'image') { scr.style.background = '#000 url("' + bg.url + '") center/cover no-repeat'; return; }
       if (ok) {
@@ -178,8 +190,50 @@
       mode = 'none'; key = '';
     }
 
+    // ---- Đồng hồ mức tiếng (GĐ15.3) ----
+    // Lấy tiếng bằng captureStream() -> MediaStreamAudioSourceNode -> AnalyserNode, KHÔNG nối ra loa (không đổi đường ra, setSinkId vẫn đúng).
+    // ⚠️ captureStream của Chromium lấy tiếng TRƯỚC khi áp volume/muted của phần tử, nên mức đo được nhân thêm effVol() để ra mức SAU fader
+    // (muted, MC hạ nhạc, fade out đều thấy trên đồng hồ). Không dùng createMediaElementSource: nó chiếm đường ra và làm hỏng setSinkId.
+    const LEVEL_FLOOR = -90;
+    let mt = null; // { ctx, an, src, el, stream, key, buf }
+    function meterClose() {
+      if (!mt) return;
+      try { mt.src.disconnect(); } catch (e) { /* ignore */ }
+      try { mt.ctx.close(); } catch (e) { /* ignore */ }
+      mt = null;
+    }
+    function meterOpen(el) {
+      const cap = el.captureStream || el.mozCaptureStream;
+      if (typeof cap !== 'function') return false;
+      const stream = cap.call(el);
+      if (!stream.getAudioTracks().length) return false; // chưa có luồng tiếng (đang tải) hoặc video không có tiếng: thử lại lần sau
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      const ctx = new Ctx(), an = ctx.createAnalyser();
+      an.fftSize = 1024; an.smoothingTimeConstant = 0;
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(an); // chỉ vào bộ phân tích, không nối ctx.destination
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      mt = { ctx, an, src, el, stream, key, buf: new Float32Array(an.fftSize) };
+      return true;
+    }
+    const toDb = x => (x > 1e-5 ? Math.max(LEVEL_FLOOR, 20 * Math.log10(x)) : LEVEL_FLOOR);
+    /** Mức tiếng hiện tại { peak, rms } (dBFS, sau fader, sàn -90) hoặc null nếu không đo được (khung YouTube nhúng, chưa phát). */
+    function level() {
+      if (mode !== 'stream' || !started) { meterClose(); return null; }
+      const el = master();
+      if (mt && (mt.el !== el || mt.key !== key || mt.ctx.state === 'closed')) meterClose();
+      if (!mt) { try { if (!meterOpen(el)) return null; } catch (e) { meterClose(); return null; } }
+      mt.an.getFloatTimeDomainData(mt.buf);
+      let pk = 0, sq = 0;
+      for (let i = 0; i < mt.buf.length; i++) { const a = Math.abs(mt.buf[i]); if (a > pk) pk = a; sq += a * a; }
+      const f = effVol(), rms = Math.sqrt(sq / mt.buf.length);
+      return { peak: toDb(pk * f), rms: toDb(rms * f) };
+    }
+
     return {
       get mode() { return mode; },
+      level, levelStop: meterClose,
       /** Nhận lệnh từ bộ não. */
       command(c) {
         switch (c.type) {
@@ -246,7 +300,7 @@
             if (bgVideo && cover.style.display !== 'none') bgVideo.play().catch(() => {});
             break;
           case 'screen':
-            setScreen(c.mode, c.bg);
+            setScreen(c.mode, c.bg, c.tpl, c.test);
             break;
           case 'stop':
             stopAll();
@@ -270,4 +324,20 @@
     };
   }
   window.createPlayer = createPlayer;
+
+  /**
+   * Vòng gửi mức tiếng (GĐ15.3): chỉ chạy khi main bật 'level-watch' (popup Master đang mở), ~10 lần/giây, gửi kênh 'level' { peak, rms, ok }.
+   * ok=false: không đo được (khung YouTube nhúng, chưa phát) -> đồng hồ về sàn. Tắt thì đóng AudioContext để không tốn CPU.
+   */
+  window.createLevelFeed = function (player, send, every) {
+    let t = null;
+    const tick = () => { const l = player.level(); send(l ? { peak: l.peak, rms: l.rms, ok: true } : { peak: -90, rms: -90, ok: false }); };
+    return {
+      set(on) {
+        if (on && !t) { tick(); t = setInterval(tick, every || 100); }
+        else if (!on && t) { clearInterval(t); t = null; player.levelStop(); }
+      },
+      get on() { return !!t; }
+    };
+  };
 })();

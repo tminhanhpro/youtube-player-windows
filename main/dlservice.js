@@ -65,6 +65,14 @@ class DownloadService extends EventEmitter {
     const r = this.queue.enqueue(items.slice(0, MAX_BATCH));
     return { total: items.length, added: r.added.length, have: r.have.length, queued: r.queued.length, bad: r.bad };
   }
+  /**
+   * Tải MỘT bài làm clip LED (GĐ14.10): luôn lấy bản có hình. item: { videoId, title }.
+   * Trả về { added, have, queued, bad } như queue.enqueue (have = đã có file hình, dùng ngay).
+   */
+  startVideo(item) {
+    const id = item && item.videoId;
+    return this.queue.enqueue([{ videoId: id, title: item && item.title ? String(item.title).slice(0, 200) : '', video: true }]);
+  }
   cancel(id) { return this.queue.cancel(id); }
   cancelAll() { return this.queue.cancelAll(); }
   clear(id) { return this.queue.clear(id); }

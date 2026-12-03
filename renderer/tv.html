@@ -5,37 +5,49 @@
 <title>Youtube Player - TV</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
-#vbox{position:fixed;inset:0;background:#000}
+#stage{position:fixed;inset:0;overflow:hidden;background:#000}   /* GĐ17.3: khung LED. Tự động = cả cửa sổ; tuỳ chỉnh = đúng W×H, sát góc trên-trái (stage.js đặt kích thước) */
+#vbox{position:absolute;inset:0;background:#000}
 #vbox video{object-fit:cover!important}
 #idle{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#9a9ab0;font-size:2.2vw;font-weight:700;text-align:center;white-space:pre-line;transition:opacity .4s}
 #idle img{height:12vw;opacity:.9}
 #idle.off{opacity:0;pointer-events:none}
 #mixbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+#kmixbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}   /* GĐ18.4: các lớp KMIX, sau #mixbox trong DOM -> nằm trên hộp clip, dưới #ftb/#stinger/#fx */
 #ftb{position:absolute;inset:0;z-index:4;background:#000;opacity:0;pointer-events:none}
 #stinger{position:absolute;inset:0;z-index:4;pointer-events:none}   /* sau #ftb trong DOM, cùng tầng 4 -> nằm trên #mixbox và #ftb, dưới #fx (13.14). Bọc video trong div để `#vbox > video` vẫn chỉ là video karaoke */
 #stinger video{display:block;width:100%;height:100%;object-fit:cover;background:transparent}
 #fx{position:absolute;inset:0;z-index:5;pointer-events:none}
-#volbox{position:fixed;left:50%;bottom:15%;transform:translateX(-50%);z-index:50;background:#000b;border-radius:16px;padding:16px 32px 20px;text-align:center;font-size:2vw;font-weight:700}
+#volbox{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);z-index:50;background:#000b;border-radius:16px;padding:16px 32px 20px;text-align:center;font-size:2vw;font-weight:700}
 .vbar{width:20vw;height:10px;border-radius:5px;background:#fff6;margin-top:10px;overflow:hidden}.vbar i{display:block;height:100%;background:#ff1744}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="stage">
 <div id="vbox">
   <div id="idle"><img src="logo_mark.png" alt=""><div id="idleText"></div></div>
   <div id="mixbox"></div>
+  <div id="kmixbox"></div>
   <div id="ftb"></div>
   <div id="stinger"><video id="stingerVid" muted playsinline preload="auto" hidden></video></div>
   <div id="fx"></div>
 </div>
 <div id="volbox" hidden><div id="voltext"></div><div class="vbar"><i id="volfill"></i></div></div>
+</div>
 <script src="player.js"></script>
 <script src="reactions.js"></script>
 <script src="messages.js"></script>
 <script src="banner.js"></script>
+<script src="sinks.js"></script>
 <script src="sfx.js"></script>
+<script src="tpl.js"></script>
+<script src="fx-gen.js"></script>
 <script src="mixer.js"></script>
+<script src="kmixlayers.js"></script>
+<script src="fpsmeter.js"></script>
 <script src="ledout.js"></script>
+<script src="stage.js"></script>
+<script src="testpat.js"></script>
 <script src="tv.js"></script>
 </body>
 </html>

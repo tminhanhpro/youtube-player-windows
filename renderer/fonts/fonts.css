@@ -1,0 +1,32 @@
+/* GĐ16.4 — Font nhúng cho Template (app chạy offline, không gọi Google Fonts lúc chạy).
+   Mỗi khối nằm giữa cặp dấu BEGIN/END để scripts/fonts-fetch.js thay đúng khối đó, không đụng khối khác.
+   Tên family phải trùng chữ đầu tiên trong FONT_STACK của renderer/tpl.js (có test kiểm). Giấy phép: OFL (file OFL-*.txt cùng thư mục). */
+/* BEGIN Montserrat */
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 100 900; font-display: block; src: url("Montserrat-vi.woff") format("woff"); }
+/* END Montserrat */
+/* BEGIN Cormorant */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 300 700; font-display: block; src: url("Cormorant-vi.woff") format("woff"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 300 700; font-display: block; src: url("Cormorant-italic-vi.woff") format("woff"); }
+/* END Cormorant */
+/* BEGIN GreatVibes */
+@font-face { font-family: "Great Vibes"; font-style: normal; font-weight: 400; font-display: block; src: url("GreatVibes-vi.woff") format("woff"); }
+/* END GreatVibes */
+/* BEGIN PlayfairDisplay */
+@font-face { font-family: "Playfair Display"; font-style: normal; font-weight: 400 900; font-display: block; src: url("PlayfairDisplay-vi.woff") format("woff"); }
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 900; font-display: block; src: url("PlayfairDisplay-italic-vi.woff") format("woff"); }
+/* END PlayfairDisplay */
+/* BEGIN DancingScript */
+@font-face { font-family: "Dancing Script"; font-style: normal; font-weight: 400 700; font-display: block; src: url("DancingScript-vi.woff") format("woff"); }
+/* END DancingScript */
+/* BEGIN Pacifico */
+@font-face { font-family: "Pacifico"; font-style: normal; font-weight: 400; font-display: block; src: url("Pacifico-vi.woff") format("woff"); }
+/* END Pacifico */
+/* BEGIN Lobster */
+@font-face { font-family: "Lobster"; font-style: normal; font-weight: 400; font-display: block; src: url("Lobster-vi.woff") format("woff"); }
+/* END Lobster */
+/* BEGIN BeVietnamPro */
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: block; src: url("BeVietnamPro-400-vi.woff") format("woff"); }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: block; src: url("BeVietnamPro-600-vi.woff") format("woff"); }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: block; src: url("BeVietnamPro-700-vi.woff") format("woff"); }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: block; src: url("BeVietnamPro-400-italic-vi.woff") format("woff"); }
+/* END BeVietnamPro */

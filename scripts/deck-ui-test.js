@@ -230,7 +230,7 @@ const MOCK = () => {
   await page.click('button[data-k="cpick"]'); await wait(300);
   assert.equal(await page.locator('.kpickl').count(), 1, 'mở bảng chọn');
   assert.ok((await page.textContent('.kptitle')).includes('Thêm lá bài vào bộ'));
-  assert.deepEqual(await page.$$eval('.ktab', els => els.map(e => e.textContent)), ['Hiệu ứng', 'Nhạc trong máy', 'Yêu thích', 'Chữ chào mừng']);
+  assert.deepEqual(await page.$$eval('.ktab', els => els.map(e => e.textContent)), ['Hiệu ứng', 'Nhạc trong máy', 'Yêu thích', 'Chữ chào mừng', 'Clip LED', 'Mẫu Template']);   // GĐ14.9: thẻ thứ 5 "Clip LED"
   assert.equal(await page.locator('.kprow').count(), 3, 'tab hiệu ứng: 3 dòng');
   assert.ok(await page.locator('.kprow.miss input').isDisabled(), 'hiệu ứng mất file không chọn được');
   assert.ok(await page.locator('[data-k="pgo"]').isDisabled(), 'chưa chọn gì thì nút Thêm bị khoá');

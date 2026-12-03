@@ -2,6 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const { newToken } = require('./util');
+const outputs = require('./outputs');
+const autorun = require('./autorun');
+const { normRecent } = require('./projectrecent');
 
 /** Lưu cài đặt/thể loại/yêu thích/hàng đợi vào một file JSON (thay SharedPreferences của Android). */
 class Store {
@@ -13,6 +16,8 @@ class Store {
   }
   get(k, d) { return this.data[k] === undefined ? d : this.data[k]; }
   set(k, v) { this.data[k] = v; this._saveSoon(); }
+  /** Bỏ hẳn một khoá (đọc lại ra giá trị mặc định). GĐ20.6: Về mặc định. */
+  remove(k) { delete this.data[k]; this._saveSoon(); }
   _saveSoon() {
     if (this._t) return;
     this._t = setTimeout(() => { this._t = null; this.flush(); }, 400);
@@ -32,7 +37,7 @@ const UI_MODES = ['KARAOKE', 'FULL', 'KMIX'];
 const normMode = v => (typeof v === 'string' && UI_MODES.includes(v) ? v : 'KARAOKE');
 
 /** Chuyển cảnh Bàn LED (GĐ13.11). Kiểu Quick Play: 'tbar' = theo ô đang gán cho T-Bar; còn lại là kiểu cố định. Giá trị lạ luôn về 'tbar'. */
-const QUICK_FX = ['tbar', 'cut', 'fade', 'merge', 'wipe', 'stinger1', 'stinger2'];
+const QUICK_FX = ['tbar', 'cut', 'fade', 'merge', 'wipe', 'cubezoom', 'stinger1', 'stinger2'];
 const normQuickFx = v => (typeof v === 'string' && QUICK_FX.includes(v) ? v : 'tbar');
 /** Số giây: chỉ nhận số hữu hạn (hoặc chuỗi số), ép vào [min,max], làm tròn 0,1 giây; null/rỗng/chữ/NaN/mảng -> mặc định (không ép null thành 0). */
 function normSec(v, def, min, max) {
@@ -54,6 +59,34 @@ function normStinger(s) {
   return { file: typeof s.file === 'string' ? s.file.slice(0, 1024) : '', cutMs: Number.isFinite(n) ? Math.min(STINGER_CUT_MAX, Math.max(0, Math.round(n))) : STINGER_CUT_DEF };
 }
 const normStingers = v => { const a = Array.isArray(v) ? v : []; return [normStinger(a[0]), normStinger(a[1])]; };
+
+/**
+ * 4 ô T-Bar (GĐ13.16): mỗi ô nhớ một kiểu chuyển cảnh { fx:'fade'|'merge'|'wipe'|'cubezoom', ms (200–5000), dir:'left'|'right'|'up'|'down' }.
+ * `tbarActive` (0–3) là ô đang gán cho cần T-Bar và cho Quick Play "Theo T-Bar". Giá trị lạ luôn về mặc định (kiểu lạ -> fade); luôn đủ 4 ô.
+ * Mặc định để 4 nút khác nhau thấy ngay: 1 Fade · 2 Merge · 3 Wipe ← · 4 Wipe → (cùng 0,8 giây như nút FADE).
+ */
+const TBAR_FX = ['fade', 'merge', 'wipe', 'cubezoom'], TBAR_DIRS = ['left', 'right', 'up', 'down'];
+const TBAR_MS_DEF = 800, TBAR_MS_MIN = 200, TBAR_MS_MAX = 5000;
+const TBAR_DEFAULTS = [{ fx: 'fade', ms: TBAR_MS_DEF, dir: 'left' }, { fx: 'merge', ms: TBAR_MS_DEF, dir: 'left' }, { fx: 'wipe', ms: TBAR_MS_DEF, dir: 'left' }, { fx: 'wipe', ms: TBAR_MS_DEF, dir: 'right' }];
+function normTbarSlot(s, i) {
+  const d = TBAR_DEFAULTS[i] || TBAR_DEFAULTS[0];
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return { ...d };
+  const fx = TBAR_FX.includes(s.fx) ? s.fx : 'fade';
+  const ok = typeof s.ms === 'number' || (typeof s.ms === 'string' && s.ms.trim() !== '');
+  const n = ok ? Number(s.ms) : NaN;
+  return { fx, ms: Number.isFinite(n) ? Math.min(TBAR_MS_MAX, Math.max(TBAR_MS_MIN, Math.round(n))) : TBAR_MS_DEF, dir: TBAR_DIRS.includes(s.dir) ? s.dir : 'left' };
+}
+const normTbarSlots = v => { const a = Array.isArray(v) ? v : []; return [0, 1, 2, 3].map(i => normTbarSlot(a[i], i)); };
+/** Chỉ số ô T-Bar hợp lệ (0–3) hoặc -1. Chỉ nhận số/chuỗi số: null, '', true, [] KHÔNG bị ép thành ô 1. */
+const tbarIndex = v => { const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN; return Number.isInteger(n) && n >= 0 && n <= 3 ? n : -1; };
+const normTbarActive = v => Math.max(0, tbarIndex(v));
+
+/**
+ * Thiết bị âm thanh ra (GĐ15.6): lưu theo `deviceId`, không theo tên. 'default' = Tự động (HDMI nếu có, không thì mặc định Windows).
+ * Chỉ nhận chuỗi không rỗng (tối đa 300 ký tự); null/số/mảng/chuỗi rỗng -> 'default'. Chuỗi 'communications' cũng về 'default' (không phải thiết bị thật).
+ */
+const SINK_DEFAULT = 'default';
+const normSink = v => (typeof v === 'string' && v.trim() !== '' && v.length <= 300 && v.trim() !== 'communications' ? v.trim() : SINK_DEFAULT);
 
 /** Các cài đặt có giá trị mặc định giống bản Android. */
 class Settings {
@@ -107,6 +140,15 @@ class Settings {
   // "Tự về Karaoke khi có bài mới" (GĐ13.8): bài mới bắt đầu thì Bàn LED tự cắt/chuyển về Karaoke để ca sĩ thấy lời. Mặc định BẬT; chỉ đúng `false` mới tắt.
   get ledAutoK() { return this.s.get('ledAutoK', true) !== false; }
   set ledAutoK(v) { this.s.set('ledAutoK', v !== false); }
+  // "Gói file vào thư mục dự án" (GĐ20.3): khi Lưu dự án, chép nhạc/clip được dùng vào <thư mục file dự án>/media. Mặc định TẮT (chép file tốn ổ đĩa); chỉ đúng `true` mới bật.
+  // Long View (GĐ21L.3): 30 giây cuối đổi cam, 10 giây cuối đỏ. Mặc định BẬT; chỉ đúng `false` mới tắt. Là tuỳ chọn hiển thị nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
+  get longViewWarn() { return this.s.get('longViewWarn', true) !== false; }
+  set longViewWarn(v) { this.s.set('longViewWarn', v !== false); }
+  get projectPack() { return this.s.get('projectPack', false) === true; }
+  set projectPack(v) { this.s.set('projectPack', v === true); }
+  // "Dự án gần đây" (GĐ20.5): tối đa 5 đường dẫn file .ytp.json, mới nhất ở đầu; dữ liệu lạ -> bỏ.
+  get projectRecent() { return normRecent(this.s.get('projectRecent', [])); }
+  set projectRecent(v) { this.s.set('projectRecent', normRecent(v)); }
   // Quick Play (GĐ13): đưa clip đang soi trước lên LED bằng hiệu ứng/thời gian đã chọn. Kiểu mặc định 'tbar' (theo ô T-Bar); 0,2–5 giây, mặc định 1.
   get quickPlayFx() { return normQuickFx(this.s.get('quickPlayFx', 'tbar')); }
   set quickPlayFx(v) { this.s.set('quickPlayFx', normQuickFx(v)); }
@@ -118,6 +160,35 @@ class Settings {
   // Stinger (GĐ13.14): 2 ô video chạy che màn LED lúc chuyển cảnh; đọc không ghi, giá trị lạ ép về mặc định.
   get stingers() { return normStingers(this.s.get('stingers', null)); }
   set stingers(v) { this.s.set('stingers', normStingers(v)); }
+  // 4 ô T-Bar (GĐ13.16): đọc không ghi, giá trị lạ ép về mặc định (ô thiếu -> mặc định của ô đó; kiểu lạ -> fade).
+  get tbarSlots() { return normTbarSlots(this.s.get('tbarSlots', null)); }
+  set tbarSlots(v) { this.s.set('tbarSlots', normTbarSlots(v)); }
+  get tbarActive() { return normTbarActive(this.s.get('tbarActive', 0)); }
+  set tbarActive(v) { this.s.set('tbarActive', normTbarActive(v)); }
+  // Khoá âm lượng Master (GĐ15.1): khoá thì phím +/-/=, thanh gạt và điện thoại không đổi được âm lượng (lỗi LOCKED). Mặc định MỞ; chỉ đúng `true` mới khoá.
+  get masterLock() { return this.s.get('masterLock', false) === true; }
+  set masterLock(v) { this.s.set('masterLock', v === true); }
+  // Loa ra (GĐ15.6): deviceId thiết bị âm thanh cho nhạc + clip LED + hiệu ứng riêng; 'default' = Tự động. Chọn tay thì thắng chọn tự động.
+  get audioSink() { return normSink(this.s.get('audioSink', SINK_DEFAULT)); }
+  set audioSink(v) { this.s.set('audioSink', normSink(v)); }
+  // Tai nghe nghe trước (GĐ15.7): thiết bị cho clip trong Preview + công tắc. Mặc định TẮT; chỉ đúng `true` mới bật.
+  get previewSink() { return normSink(this.s.get('previewSink', SINK_DEFAULT)); }
+  set previewSink(v) { this.s.set('previewSink', normSink(v)); }
+  get previewMonitor() { return this.s.get('previewMonitor', false) === true; }
+  set previewMonitor(v) { this.s.set('previewMonitor', v === true); }
+  // Output LED (GĐ17.2): canvas xuất ra LED ({mode:'auto'} | {mode:'custom',w,h}), danh sách Map LED có tên và Map đang dùng ('' = không dùng Map). Đọc không ghi; dữ liệu lạ luôn ép về an toàn.
+  get ledCanvas() { return outputs.normCanvas(this.s.get('ledCanvas', null)); }
+  set ledCanvas(v) { this.s.set('ledCanvas', outputs.normCanvas(v)); }
+  get ledMaps() { return outputs.normMaps(this.s.get('ledMaps', null)); }
+  set ledMaps(v) { this.s.set('ledMaps', outputs.normMaps(v)); }
+  get ledMapActive() { const id = this.s.get('ledMapActive', ''); return typeof id === 'string' && outputs.activeMap(this.ledMaps, id) ? id : ''; }
+  set ledMapActive(v) { this.s.set('ledMapActive', typeof v === 'string' ? v : ''); }
+  // Test pattern (GĐ17.5): kích thước một cabinet (điểm ảnh) để vẽ lưới đánh số ô. Mẫu đang chọn không lưu (màn TEST là chế độ tạm, mở lại app về LIVE).
+  // Tự chạy (GĐ21A.1): danh sách ô clip lần lượt lên LED { items:[{clipId,sec}], fx, loop, shuffle }. Đọc không tự ghi; giá trị lạ ép về mặc định. Dữ liệu của người dùng nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
+  get autoRun() { return autorun.normConfig(this.s.get('autoRun', null), normQuickFx); }
+  set autoRun(v) { this.s.set('autoRun', autorun.normConfig(v, normQuickFx)); }
+  get ledTestCab() { return outputs.normCab(this.s.get('ledTestCab', null)); }
+  set ledTestCab(v) { this.s.set('ledTestCab', outputs.normCab(v)); }
   get token() {
     let t = this.s.get('token', null);
     if (!t) { t = newToken(); this.s.set('token', t); }
@@ -126,4 +197,4 @@ class Settings {
   set token(v) { this.s.set('token', v); }
 }
 
-module.exports = { Store, Settings, UI_MODES, normMode, QUICK_FX, normQuickFx, normSec, normStinger, normStingers, STINGER_CUT_DEF, STINGER_CUT_MAX };
+module.exports = { Store, Settings, SINK_DEFAULT, normSink, UI_MODES, normMode, QUICK_FX, normQuickFx, normSec, normStinger, normStingers, STINGER_CUT_DEF, STINGER_CUT_MAX, TBAR_FX, TBAR_DIRS, TBAR_DEFAULTS, TBAR_MS_DEF, TBAR_MS_MIN, TBAR_MS_MAX, normTbarSlot, normTbarSlots, normTbarActive, tbarIndex };

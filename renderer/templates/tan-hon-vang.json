@@ -1,0 +1,411 @@
+{
+ "id": "tan-hon-vang",
+ "name": "Lễ Tân Hôn · Vàng",
+ "group": "Tân Hôn",
+ "bg": {
+  "type": "gradient",
+  "colors": [
+   "#f3d98b",
+   "#e0b24d",
+   "#c8922a"
+  ],
+  "angle": 150,
+  "pattern": "diamonds",
+  "overlay": "sparkle-white"
+ },
+ "scenes": [
+  {
+   "ms": 10000,
+   "layers": [
+    {
+     "id": "f1",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 94,
+     "h": 90,
+     "stroke": "#6b1220",
+     "strokeW": 0.4
+    },
+    {
+     "id": "f2",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 91.5,
+     "h": 86,
+     "stroke": "#6b1220",
+     "strokeW": 0.15,
+     "opacity": 0.75
+    },
+    {
+     "id": "c1",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 3,
+     "y": 5,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c2",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 97,
+     "y": 5,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c3",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 3,
+     "y": 95,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c4",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 97,
+     "y": 95,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "t1",
+     "type": "text",
+     "text": "LỄ TÂN HÔN",
+     "font": "PlayfairDisplay",
+     "size": 4.6,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 17,
+     "w": 80,
+     "align": "center",
+     "bold": true,
+     "spacing": 0.2
+    },
+    {
+     "id": "d1",
+     "type": "shape",
+     "shape": "line",
+     "x": 45,
+     "y": 25,
+     "w": 14,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.2
+    },
+    {
+     "id": "d2",
+     "type": "shape",
+     "shape": "ellipse",
+     "x": 50,
+     "y": 25,
+     "w": 1.2,
+     "h": 2.1,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "d3",
+     "type": "shape",
+     "shape": "line",
+     "x": 55,
+     "y": 25,
+     "w": 14,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.2
+    },
+    {
+     "id": "t2",
+     "type": "text",
+     "text": "Chúc mừng hạnh phúc",
+     "font": "DancingScript",
+     "size": 4,
+     "color": "#8a1d2e",
+     "x": 50,
+     "y": 32,
+     "w": 70,
+     "align": "center"
+    },
+    {
+     "id": "t3",
+     "type": "text",
+     "text": "{chuRe} & {coDau}",
+     "font": "GreatVibes",
+     "size": 10.5,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 46.5,
+     "w": 92,
+     "align": "center",
+     "hideIfEmpty": true,
+     "spacing": 0.03
+    },
+    {
+     "id": "d4",
+     "type": "shape",
+     "shape": "line",
+     "x": 50,
+     "y": 57.5,
+     "w": 34,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.2
+    },
+    {
+     "id": "t4",
+     "type": "text",
+     "text": "{thu} · {gio}",
+     "font": "PlayfairDisplay",
+     "size": 3.6,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 64,
+     "w": 70,
+     "align": "center",
+     "spacing": 0.06,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t5",
+     "type": "text",
+     "text": "{ngayDL}",
+     "font": "PlayfairDisplay",
+     "size": 3.3,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 70.5,
+     "w": 70,
+     "align": "center",
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t6",
+     "type": "text",
+     "text": "(Tức {amLich})",
+     "font": "Cormorant",
+     "size": 3,
+     "color": "#8a1d2e",
+     "x": 50,
+     "y": 76.5,
+     "w": 70,
+     "align": "center",
+     "italic": true,
+     "bold": true,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t7",
+     "type": "text",
+     "text": "{diaDiem}",
+     "font": "Cormorant",
+     "size": 3,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 86,
+     "w": 78,
+     "align": "center",
+     "bold": true,
+     "hideIfEmpty": true
+    }
+   ]
+  },
+  {
+   "ms": 7000,
+   "layers": [
+    {
+     "id": "f1",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 94,
+     "h": 90,
+     "stroke": "#6b1220",
+     "strokeW": 0.4
+    },
+    {
+     "id": "f2",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 91.5,
+     "h": 86,
+     "stroke": "#6b1220",
+     "strokeW": 0.15,
+     "opacity": 0.75
+    },
+    {
+     "id": "c1",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 3,
+     "y": 5,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c2",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 97,
+     "y": 5,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c3",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 3,
+     "y": 95,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "c4",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 97,
+     "y": 95,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "u1",
+     "type": "text",
+     "text": "Gia đình hai họ",
+     "font": "PlayfairDisplay",
+     "size": 4.2,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 17,
+     "w": 80,
+     "align": "center",
+     "bold": true,
+     "spacing": 0.14
+    },
+    {
+     "id": "e1",
+     "type": "shape",
+     "shape": "line",
+     "x": 45,
+     "y": 24,
+     "w": 14,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.2
+    },
+    {
+     "id": "e2",
+     "type": "shape",
+     "shape": "ellipse",
+     "x": 50,
+     "y": 24,
+     "w": 1.2,
+     "h": 2.1,
+     "fill": "#6b1220"
+    },
+    {
+     "id": "e3",
+     "type": "shape",
+     "shape": "line",
+     "x": 55,
+     "y": 24,
+     "w": 14,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.2
+    },
+    {
+     "id": "u2",
+     "type": "text",
+     "text": "NHÀ TRAI\n{nhaTrai}\n{boNhaTrai}\n{meNhaTrai}",
+     "font": "Cormorant",
+     "size": 3.5,
+     "color": "#6b1220",
+     "x": 28,
+     "y": 45,
+     "w": 38,
+     "align": "center",
+     "bold": true,
+     "lineHeight": 1.5,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "e4",
+     "type": "shape",
+     "shape": "line",
+     "x": 50,
+     "y": 45,
+     "w": 13.5,
+     "h": 0.2,
+     "stroke": "#6b1220",
+     "strokeW": 0.15,
+     "opacity": 0.6,
+     "rotate": 90
+    },
+    {
+     "id": "u3",
+     "type": "text",
+     "text": "NHÀ GÁI\n{nhaGai}\n{boNhaGai}\n{meNhaGai}",
+     "font": "Cormorant",
+     "size": 3.5,
+     "color": "#6b1220",
+     "x": 72,
+     "y": 45,
+     "w": 38,
+     "align": "center",
+     "bold": true,
+     "lineHeight": 1.5,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "u4",
+     "type": "text",
+     "text": "{loiChuc}",
+     "font": "DancingScript",
+     "size": 4.6,
+     "color": "#8a1d2e",
+     "x": 50,
+     "y": 75,
+     "w": 86,
+     "align": "center",
+     "hideIfEmpty": true,
+     "lineHeight": 1.25
+    },
+    {
+     "id": "u5",
+     "type": "text",
+     "text": "Trân trọng cảm ơn",
+     "font": "Cormorant",
+     "size": 3.1,
+     "color": "#6b1220",
+     "x": 50,
+     "y": 89,
+     "w": 60,
+     "align": "center",
+     "italic": true,
+     "bold": true,
+     "spacing": 0.08
+    }
+   ]
+  }
+ ]
+}

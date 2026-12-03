@@ -14,6 +14,7 @@ let snap = null, info = null, cfg = { gridCols: 3, fullscreenSec: 5, qrHidden: f
 let cats = [], favs = [], search = { version: 0, query: '', source: '', results: [], hasMore: false, page: 0, loading: false, error: null };
 let selCat = -1, favMode = false, favSearchQuery = '', startedSearch = false;
 let fullscreen = false, fsAt = 0, lastControlAt = Date.now(), dialogs = 0, savedFocus = null;
+let arDlg = null;   // 21A.3: hộp Tự chạy đang mở { setView(v), setClips(), setDecks(l) } — khai báo sớm vì clipsNew (kênh clips-list) có thể chạy trước khối hộp thoại
 let dlSet = new Set(), dlVerSeen = null;   // mã các bài đã tải sẵn về máy (lấy lại khi snap.dlVer đổi)
 let shown = { q: '', n: 0, first: null, cols: 0 }, lastQueueSig = '', lastQr = null, shiftHeld = false;
 let voiceWasPlaying = false, tvActive = false, winFsByUs = false, voiceT = null;
@@ -22,8 +23,12 @@ let ledOn = 'K', ledFtbOn = false, ledProg = null, ledPrevClip = null, ledTrans 
 // ------------------------------------------------------------------ trình phát
 const player = window.createPlayer($('vbox'), (kind, key, a, b) => bridge.send('player-event', { kind, key, a, b }));
 // Bàn LED (GĐ13): hộp clip #mixbox nằm trong khung phát nhỏ (cùng thứ tự lớp như màn TV). Cửa sổ này chỉ có tiếng khi KHÔNG có màn hình lớn.
-const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), player, role: 'program' });
+const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), player, role: 'program', onEnded: clip => { if (clip && typeof clip.id === 'string') bridge.send('mixer-ended', { clipId: clip.id }); } });   // 21A.2: khi không có màn LED thì cửa sổ này là cửa sổ chủ; main bỏ qua nếu không phải chủ
 bridge.on('player', c => player.command(led.onPlayer(c)));
+// Đồng hồ mức tiếng (GĐ15.3): khi không có TV thì cửa sổ này là cửa sổ chủ (main chỉ nhận 'level' từ cửa sổ chủ)
+const levelFeed = window.createLevelFeed(player, d => bridge.send('level', d));
+let levelWant = false;
+bridge.on('level-watch', on => { levelWant = !!on; levelFeed.set(levelWant && !tvActive); });
 
 // ------------------------------------------------------------------ hiệu ứng cổ vũ + tin nhắn từ điện thoại
 // Khi đã xuất ra màn hình lớn thì hiệu ứng chỉ chạy trên màn lớn (tránh chạy trùng ở cả hai nơi)
@@ -35,6 +40,15 @@ const sfx = window.createSfx({ onChange: n => bridge.send('sfx-playing', { n }) 
 const previewSfx = window.createSfx(); // nghe thử trong cửa sổ quản lý: luôn phát trên máy tính này, kể cả khi đang xuất ra TV
 bridge.on('sfx', m => { if (!tvActive) sfx.play(m); });
 bridge.on('sfx-stop', () => { sfx.stopAll(); previewSfx.stopAll(); });
+
+// Loa ra (GĐ15.6): nhạc + hiệu ứng riêng + video Bàn LED đi theo thiết bị đã chọn ('default' = Tự động). previewSfx (nghe thử) giữ loa máy tính.
+let audioSinkId = 'default';
+let pvOn = false, pvSink = 'default', pvApply = null;   // tai nghe nghe trước (15.7): bản sao trạng thái ở main; pvApply tạo ở chỗ ledPrevMx
+const sinkApply = window.ytpSinks.createSinkApplier([player, sfx, led], { allowHdmi: false, onMissing: id => bridge.send('audio-sink-missing', { id }),
+  onApplied: r => { if (pvOn && r.id === pvSink) { bridge.call('setPreviewMonitor', [{ on: false }]).catch(() => {}); toast('Tai nghe nghe trước trùng loa ra: đã tắt nghe trước'); } } });   // loa ra tự chọn trúng tai nghe (vd. rút HDMI): tắt nghe trước
+bridge.on('audio-sink', id => { audioSinkId = typeof id === 'string' ? id : 'default'; sinkApply.apply(audioSinkId); });
+bridge.on('audio-sink-lost', () => { audioSinkId = 'default'; toast('Thiết bị âm thanh đã bị rút, về Tự động'); });
+bridge.call('getAudioSink').then(id => { audioSinkId = typeof id === 'string' ? id : 'default'; return sinkApply.apply(audioSinkId); }).catch(() => {});
 
 // ------------------------------------------------------------------ tiện ích
 let toastT = null;
@@ -53,12 +67,12 @@ function modal(o) {
   d.innerHTML = html;
   if (o.pre != null) { const pre = document.createElement('pre'); pre.className = 'logpre'; pre.textContent = o.pre; d.appendChild(pre); setTimeout(() => { pre.scrollTop = pre.scrollHeight; }, 0); }
   let input = null;
-  if (o.input) { input = document.createElement('input'); input.placeholder = o.input.placeholder || ''; d.appendChild(input); }
+  if (o.input) { input = document.createElement('input'); input.placeholder = o.input.placeholder || ''; if (o.input.value != null) input.value = String(o.input.value); if (o.input.id) input.id = o.input.id; d.appendChild(input); }
   const close = () => { root.hidden = true; root.innerHTML = ''; dialogs = Math.max(0, dialogs - 1); document.removeEventListener('keydown', onKey, true); lastControlAt = Date.now(); if (prevFocus && prevFocus.isConnected) prevFocus.focus(); };
   const prevFocus = document.activeElement;
   if (o.list) {
-    const l = document.createElement('div'); l.className = 'dlist';
-    o.list.forEach(it => { const b = document.createElement('button'); b.textContent = it.label; b.onclick = () => { close(); it.run && it.run(); }; l.appendChild(b); });
+    const l = document.createElement('div'); l.className = 'dlist' + (o.listCls ? ' ' + o.listCls : '');
+    o.list.forEach(it => { if (it.head) { const h = document.createElement('div'); h.className = 'tg'; h.textContent = it.head; l.appendChild(h); return; } const b = document.createElement('button'); b.textContent = it.label; b.onclick = () => { close(); it.run && it.run(); }; l.appendChild(b); });
     d.appendChild(l);
   }
   const btns = document.createElement('div'); btns.className = 'dbtns';
@@ -93,8 +107,9 @@ bridge.on('search', s => { search = s; renderSearch(); });
 bridge.on('cats', l => { const q = cats[selCat] && cats[selCat].q; cats = l; selCat = q == null ? -1 : cats.findIndex(c => c.q === q); renderCats(); });
 bridge.on('favs', l => { favs = l; if (favMode) { renderFavs(favFocus); favFocus = 0; } else refreshHearts(); });
 bridge.on('volume', showVolume);
+bridge.on('volume-locked', () => toast('Âm lượng đang khoá 🔒'));
 // Có màn hình lớn: tiếng ra màn lớn, khung nhỏ ở đây chỉ chạy hình (tắt tiếng) và không tự phóng to
-bridge.on('tv-state', t => { tvActive = !!t.active; player.setMuted(tvActive); led.setMuted(tvActive); renderState(); });
+bridge.on('tv-state', t => { tvActive = !!t.active; levelFeed.set(levelWant && !tvActive); player.setMuted(tvActive); led.setMuted(tvActive); renderState(); });
 
 // Nhãn "Đã tải": giữ một tập mã; số phiên bản trong trạng thái đổi thì hỏi lại danh sách, rồi vẽ lại nhãn tại chỗ.
 function syncDl() {
@@ -141,6 +156,7 @@ function renderState() {
   $('b-mc').classList.toggle('on', !!snap.duck);
   $('b-repeat').classList.toggle('on', !!snap.repeat); $('repLbl').textContent = snap.repeat ? 'Đang lặp lại bài này (bấm để tắt)' : 'Lặp lại';
   if (!volDrag && typeof snap.volume === 'number') $('volRange').value = snap.volume;
+  renderMaster();
   $('mcLbl').textContent = snap.duck ? 'MC đang nói · bấm: nhạc lại (M)' : 'MC nói · hạ nhạc (M)';
   $('b-fade').classList.toggle('on', !!snap.fading);
   $('fadeLbl').textContent = snap.fading ? 'Đang tắt dần… bấm để huỷ' : 'Fade out (O)';
@@ -149,6 +165,7 @@ function renderState() {
   $('sub').textContent = np ? np.channel : '';
   $('tl').textContent = mmss(snap.positionMs); $('tr').textContent = mmss(snap.durationMs);
   $('barFill').style.width = (snap.durationMs > 0 ? Math.min(100, snap.positionMs * 100 / snap.durationMs) : 0) + '%';
+  if (!$('lvPop').hidden) renderLongView();   // 21L.1: Long View đang mở thì vẽ lại theo snap mỗi lần main gửi
   const h = player.height(); $('res').textContent = h ? h + 'p' : '';
   if (st === 'IDLE') exitFullscreen();
   // karaoke
@@ -321,11 +338,12 @@ function openCardMenu(h, ev, anchor) {
       { icon: 'queueadd', label: 'Thêm vào hàng đợi', run: () => addHit(h, false) }
     ],
     [{ icon: 'heart', cls: 'fav', label: fav ? 'Xoá khỏi Yêu thích' : 'Thêm vào Yêu thích', run: () => (fav ? removeFav(h) : addFav(h)) }],
+    uiMode !== 'KARAOKE' ? [{ icon: 'download', label: 'Tải về làm clip LED', run: () => clipFromHit(h) }] : null,
     [
       h.channel ? { icon: 'chanvid', label: 'Xem bài của kênh này', run: () => searchChannel(h.channel, h.videoId) } : null,
       { icon: 'ext', label: 'Mở trang kênh trên YouTube', run: () => openChannelPage(h) }
     ].filter(Boolean)
-  ];
+  ].filter(Boolean);
   const el = document.createElement('div');
   el.className = 'ctxm'; el.setAttribute('role', 'menu'); el.tabIndex = -1; el.style.visibility = 'hidden';
   el.innerHTML = '<div class="ctxh"><div class="t">' + esc(h.title) + '</div>' + (h.channel ? '<div class="c">' + esc(h.channel) + '</div>' : '') + '</div>';
@@ -535,6 +553,8 @@ for (const b of $('modeMenu').querySelectorAll('.mitem')) {
   b.onclick = async () => { closeModeMenu(); try { drawMode(await bridge.call('setMode', [b.dataset.mode])); } catch (e) { /* giữ nguyên chế độ cũ */ } $('modeBtn').focus(); };
 }
 document.addEventListener('mousedown', e => { if (!$('modeMenu').hidden && !e.target.closest('.modewrap')) closeModeMenu(); }, true);
+// Nút "Mở KMIX" (GĐ18.3): chỉ hiện ở chế độ KMIX (class kmix-only). Mở cửa sổ riêng (R3); không đụng nhạc, hàng đợi, Bàn LED (R11).
+$('kmixOpen').onclick = async () => { try { if ((await bridge.call('kmixOpen')) === false) toast('Chỉ mở được KMIX khi đang ở chế độ KMIX'); } catch (e) { toast('Không mở được cửa sổ KMIX: ' + (e && e.message || e)); } };
 // bàn phím khi menu đang mở: Escape đóng (trả focus về nút) · ↑/↓ chạy vòng trong 3 mục · Home/End · ←/→ không làm focus lạc ra ngoài · Enter/Space chọn mục đang focus
 document.addEventListener('keydown', e => {
   if ($('modeMenu').hidden || dialogs > 0) return;
@@ -551,11 +571,31 @@ document.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ Bàn LED (GĐ13.6–13.7): ngăn kéo đóng sẵn (chỉ chế độ FULL) + Preview nhỏ + CUT / FADE·MERGE·WIPE / T-BAR / FTB / Karaoke ↔ LED
 // Trạng thái thật nằm ở main (main/mixer.js); đây chỉ gửi lệnh và vẽ lại theo lệnh `mixer` nhận được. KHÔNG đụng nhạc, hàng đợi, trình phát (R11).
 const ledPrevMx = window.createMixer($('ledPrev'), { role: 'preview' });
+// Vùng LED (GĐ17.4): khung Program nhỏ và Preview đặt clip có `zoneId` đúng vùng như màn LED thật. Chỉ vẽ; không gửi lệnh.
+// Tỉ lệ khung (GĐ17.9): ô Program và Preview đúng tỉ lệ canvas LED để vùng không bị méo. Chỉ đổi CSS của hai ô; canvas Tự động -> bỏ lớp .ar, về 16:9 như cũ.
+function applyLedAspect(e) {
+  const f = window.ytpMonitor.fit(e && e.aspect), slot = $('slot'), pv = $('ledPrev');
+  for (const el of [slot, pv]) el.classList.toggle('ar', !!f);
+  for (const k of ['--slot-ar', '--vb-w', '--vb-h']) slot.style.removeProperty(k);
+  pv.style.removeProperty('--prev-ar');
+  if (!f) return;
+  slot.style.setProperty('--slot-ar', String(f.slotAr)); slot.style.setProperty('--vb-w', f.vbW + '%'); slot.style.setProperty('--vb-h', f.vbH + '%'); pv.style.setProperty('--prev-ar', String(f.prevAr));
+}
+function applyLedZones(i) { const e = i && i.effective; led.mixer().setZones(e); ledPrevMx.setZones(e); applyLedAspect(e); }
+bridge.on('led-output', applyLedZones);
+(async () => { try { applyLedZones(await bridge.call('getLedOutput')); } catch (e) { /* giữ toàn khung */ } })();
+// Nghe trước (GĐ15.7): chỉ clip trong Preview, KHÔNG phải tiếng karaoke. Tắt = Preview câm như cũ; bật = clip có tiếng ra thiết bị tai nghe.
+pvApply = window.ytpSinks.createSinkApplier([ledPrevMx], { allowHdmi: false, onMissing: id => bridge.send('preview-sink-missing', { id }) });
+function applyPreviewMonitor(st) { st = st || {}; pvOn = st.on === true; pvSink = typeof st.sink === 'string' ? st.sink : 'default'; ledPrevMx.setMonitor(pvOn); pvApply.apply(pvSink); }
+bridge.on('preview-monitor', applyPreviewMonitor);
+bridge.on('preview-sink-lost', () => toast('Tai nghe nghe trước đã bị rút: đã tắt nghe trước'));
+bridge.on('preview-sink-blocked', () => toast('Loa ra đổi sang đúng tai nghe: đã tắt nghe trước'));
+bridge.call('getPreviewMonitor').then(applyPreviewMonitor).catch(() => {});
 const secTxt = ms => String(ms / 1000).replace('.', ',') + ' s';
 let ledTbP = 0, ledTbDrag = false, ledTbLast = 0, ledTbTimer = 0, ledTbWant = null;   // T-bar: tiến độ đang kéo dở (0..1, bản sao từ lệnh `tbar` của main), đang kéo chuột, gửi tối đa 30 lần/giây
-const LED_FX = { fade: 'FADE', merge: 'MERGE', wipe: 'WIPE' }, LED_ARR = { left: '←', right: '→', up: '↑', down: '↓' };
+const LED_FX = { fade: 'FADE', merge: 'MERGE', wipe: 'WIPE', cubezoom: 'CUBEZOOM' }, LED_ARR = { left: '←', right: '→', up: '↑', down: '↓' };
 const ledFxLabel = t => { const k = t && LED_FX[t.type] ? t.type : 'fade'; return LED_FX[k] + (k === 'wipe' ? ' ' + (LED_ARR[t.dir] || '←') : ''); };
-const ledFxWord = t => ({ fade: 'mờ dần', merge: 'chồng sáng', wipe: 'quét ' + ({ left: 'sang trái', right: 'sang phải', up: 'lên trên', down: 'xuống dưới' }[(t && t.dir) || 'left']) })[t && LED_FX[t.type] ? t.type : 'fade'];
+const ledFxWord = t => ({ fade: 'mờ dần', merge: 'chồng sáng', wipe: 'quét ' + ({ left: 'sang trái', right: 'sang phải', up: 'lên trên', down: 'xuống dưới' }[(t && t.dir) || 'left']), cubezoom: 'khối lập phương xoay + zoom' })[t && LED_FX[t.type] ? t.type : 'fade'];
 function drawLed() {
   const has = !!ledPrevClip;
   $('ledStat').textContent = ledFtbOn ? 'ĐEN (FTB)' : ledTbP > 0 && ledTbP < 1 ? 'T-BAR ' + Math.round(ledTbP * 100) + '%' : ledOn === 'CLIP' ? 'LED: ' + (ledProg && ledProg.name ? ledProg.name : 'clip') : 'KARAOKE';
@@ -575,6 +615,7 @@ function drawLed() {
   const same = ledOn === 'CLIP' && !!ledProg && has && ledProg.id === ledPrevClip.id;
   $('ledTbar').disabled = !has || same;
   if (ledTbP === 0 && !ledTbDrag && Number($('ledTbar').value) !== 0) $('ledTbar').value = '0';
+  try { markClipCells(); } catch (e) { /* lưới chưa khởi tạo */ }   // 14.5: tô ô clip đang chiếu / đang soi trước
 }
 // Về KARAOKE khi LED đang chiếu clip: cắt về Karaoke để ca sĩ thấy lời bài hát (nhạc KHÔNG bị ngắt; setMode ở main vẫn chỉ ghi chế độ — R11).
 // Gọi từ drawMode (một chỗ duy nhất), nên chế độ nào đổi từ đâu (máy tính, điện thoại) cũng đi qua đây.
@@ -601,21 +642,27 @@ function onMixerCmd(c) {
 }
 bridge.on('mixer', onMixerCmd);
 function setLedOpen(open, save) {
-  ledOpen = !!open; $('ledPanel').hidden = !ledOpen; $('ledToggle').setAttribute('aria-expanded', String(ledOpen));
+  ledOpen = !!open; $('ledPanel').hidden = !ledOpen; $('clipBox').hidden = !ledOpen; $('ledToggle').setAttribute('aria-expanded', String(ledOpen));
   if (save) bridge.call('setLedDrawer', [ledOpen]).catch(() => {});
 }
-function closeLedMenu() { $('ledMenu').hidden = true; $('ledFadeMore').setAttribute('aria-expanded', 'false'); $('ledOpts').hidden = true; $('ledGear').setAttribute('aria-expanded', 'false'); }
+function closeLedMenu() { closeClipMenu(); resetDisarm(); $('ledSysMenu').hidden = true; $('ledSys').setAttribute('aria-expanded', 'false'); $('ledMenu').hidden = true; $('ledFadeMore').setAttribute('aria-expanded', 'false'); $('ledOpts').hidden = true; $('ledGear').setAttribute('aria-expanded', 'false'); $('ledTbMenu').hidden = true; $('ledTbSlot').setAttribute('aria-expanded', 'false'); closeClipTabMenu(); }
 // ⚙ tuỳ chọn Bàn LED (13.8): "Tự về Karaoke khi có bài mới". Một mục dạng công tắc (button role=menuitemcheckbox: Space/Enter bấm được mà không kích hoạt "tạm dừng nhạc" của phím Space chung)
 let ledAutoK = true, ledQuick = { fx: 'tbar', sec: 1, ftb: 1 };   // ledQuick: bản sao cài đặt Quick Play ở main
-const QFX_WORD = { tbar: 'theo T-Bar', cut: 'Cut', fade: 'Fade', merge: 'Merge', wipe: 'Wipe', stinger1: 'Stinger 1', stinger2: 'Stinger 2' };
+const QFX_WORD = { tbar: 'theo T-Bar', cut: 'Cut', fade: 'Fade', merge: 'Merge', wipe: 'Wipe', cubezoom: 'CubeZoom', stinger1: 'Stinger 1', stinger2: 'Stinger 2' };
 let ledSt = [];   // bản sao 2 ô Stinger ở main: [{slot, file, name, cutMs, ok, warn}]
+let resetArmed = false, resetT = 0, resetRunning = false;   // GĐ20.6: nút Về mặc định (khai báo sớm vì closeLedMenu gọi resetDisarm)
+let lvWarn = true;   // GĐ21L.3: bản sao tuỳ chọn "Long View đổi màu" ở main (mặc định bật)
+let projPack = false;   // GĐ20.3: bản sao tuỳ chọn "Lưu kèm file nhạc/clip vào thư mục dự án" ở main
 const drawLedOpts = () => {
   $('ledAutoK').setAttribute('aria-checked', String(ledAutoK));
+  $('ledLvWarn').setAttribute('aria-checked', String(lvWarn));
+  $('ledProjPack').setAttribute('aria-checked', String(projPack));
   for (const b of $('ledOpts').querySelectorAll('[data-qfx]')) b.setAttribute('aria-checked', String(b.dataset.qfx === ledQuick.fx));
   for (const b of $('ledOpts').querySelectorAll('[data-qsec]')) b.setAttribute('aria-checked', String(Number(b.dataset.qsec) === ledQuick.sec));
   for (const b of $('ledOpts').querySelectorAll('[data-ftbsec]')) b.setAttribute('aria-checked', String(Number(b.dataset.ftbsec) === ledQuick.ftb));
   $('ledFtb').title = 'Fade To Black: màn LED tối dần trong ' + String(ledQuick.ftb).replace('.', ',') + ' giây, nhạc nhỏ dần. Bấm lại để sáng lại. Đổi thời gian trong ⚙';
-  $('ledQuick').title = 'Quick Play: đưa clip đang soi trước lên LED (' + (QFX_WORD[ledQuick.fx] || 'theo T-Bar') + (ledQuick.fx === 'cut' || /^stinger/.test(ledQuick.fx) ? '' : ', ' + String(ledQuick.sec).replace('.', ',') + ' giây') + '). Đổi trong ⚙';
+  { const tb = ledQuick.fx === 'tbar' ? ledTbs.slots[ledTbs.active] : null;   // 13.16: "theo T-Bar" = ô T-Bar đang chọn (kiểu + thời gian của ô, không dùng thời gian Quick Play)
+    $('ledQuick').title = 'Quick Play: đưa clip đang soi trước lên LED (' + (tb ? 'theo T-Bar ' + (ledTbs.active + 1) + ' · ' + tsWord(tb) + ', ' + String(tb.ms / 1000).replace('.', ',') + ' giây' : (QFX_WORD[ledQuick.fx] || 'theo T-Bar') + (ledQuick.fx === 'cut' || /^stinger/.test(ledQuick.fx) ? '' : ', ' + String(ledQuick.sec).replace('.', ',') + ' giây')) + '). Đổi trong ⚙'; }
 };
 function drawLedSt() {
   const root = $('ledOpts'); let warn = '';
@@ -643,10 +690,169 @@ for (const b of $('ledOpts').querySelectorAll('[data-stclr]')) b.onclick = async
 for (const i of $('ledOpts').querySelectorAll('[data-stcut]')) {
   i.addEventListener('change', async () => { stNew(await ledCall('setLedStinger', [Number(i.dataset.stcut), { cutMs: i.value === '' ? undefined : Number(i.value) }])); const d = ledSt.find(x => x.slot === Number(i.dataset.stcut)); if (d) i.value = String(d.cutMs); });   // hiện lại số đã ép khoảng (vd gõ 99999 -> 10000)
 }
+// 4 ô T-Bar (13.16): bản sao ở main. Nút "T-BAR n · kiểu ▾" trong Bàn LED chọn ô đang dùng; 4 ô cấu hình (kiểu + thời gian) nằm trong ⚙. Mặc định khớp Settings.tbarSlots ở main.
+let ledTbs = { active: 0, slots: [{ fx: 'fade', ms: 800, dir: 'left' }, { fx: 'merge', ms: 800, dir: 'left' }, { fx: 'wipe', ms: 800, dir: 'left' }, { fx: 'wipe', ms: 800, dir: 'right' }] };
+const TS_CYCLE = ['fade', 'merge', 'wipe:left', 'wipe:right', 'wipe:up', 'wipe:down', 'cubezoom'];
+const tsKey = t => t.fx === 'wipe' ? 'wipe:' + (t.dir || 'left') : t.fx === 'merge' || t.fx === 'cubezoom' ? t.fx : 'fade';
+const tsWord = t => ({ fade: 'Fade', merge: 'Merge', wipe: 'Wipe ' + (LED_ARR[t.dir] || '←'), cubezoom: 'CubeZoom' })[t.fx === 'wipe' || t.fx === 'merge' || t.fx === 'cubezoom' ? t.fx : 'fade'];
+function drawLedTbs() {
+  const cur = ledTbs.slots[ledTbs.active] || ledTbs.slots[0];
+  $('ledTbSlot').textContent = 'T-BAR ' + (ledTbs.active + 1) + ' · ' + tsWord(cur);
+  $('ledTbSlot').title = 'Ô T-Bar đang dùng: ' + (ledTbs.active + 1) + ' · ' + tsWord(cur) + ', ' + secTxt(cur.ms) + '. Bấm để chọn ô khác (cấu hình 4 ô trong ⚙)';
+  $('ledTbar').title = 'T-Bar: kéo để chuyển dần từ hình đang chiếu sang clip đang soi trước (ô ' + (ledTbs.active + 1) + ' · ' + tsWord(cur) + '). Kéo hết cỡ = lên LED, kéo về 0 = huỷ';
+  for (const b of $('ledTbMenu').querySelectorAll('[data-tbslot]')) {
+    const i = Number(b.dataset.tbslot), t = ledTbs.slots[i];
+    b.firstElementChild.textContent = (i + 1) + ' · ' + tsWord(t) + ' · ' + secTxt(t.ms); b.setAttribute('aria-checked', String(i === ledTbs.active));
+  }
+  for (const row of $('ledOpts').querySelectorAll('.tsrow')) {
+    const i = Number(row.dataset.ts), t = ledTbs.slots[i], btn = row.querySelector('[data-tsfx]'), inp = row.querySelector('[data-tsms]');
+    btn.textContent = tsWord(t); row.classList.toggle('on', i === ledTbs.active); row.querySelector('.tsn').title = i === ledTbs.active ? 'Ô đang dùng' : '';
+    if (document.activeElement !== inp) inp.value = String(t.ms / 1000);
+  }
+  drawLedOpts();   // tooltip Quick Play "Theo T-Bar" nói theo ô đang chọn
+}
+const tbsNew = r => { if (r && typeof r === 'object' && Array.isArray(r.slots) && r.slots.length === 4 && Number.isInteger(r.active)) { ledTbs = { active: r.active, slots: r.slots }; drawLedTbs(); return true; } return false; };
+$('ledTbSlot').onclick = () => {
+  const open = $('ledTbMenu').hidden; closeLedMenu();
+  if (open) { $('ledTbMenu').hidden = false; $('ledTbSlot').setAttribute('aria-expanded', 'true'); const f = $('ledTbMenu').querySelector('[aria-checked=true]') || $('ledTbMenu').querySelector('.mitem'); if (f) f.focus({ preventScroll: true }); }
+};
+for (const b of $('ledTbMenu').querySelectorAll('[data-tbslot]')) b.onclick = async () => { closeLedMenu(); tbsNew(await ledCall('setTbarActive', [Number(b.dataset.tbslot)])); $('ledTbSlot').focus({ preventScroll: true }); };
+for (const b of $('ledOpts').querySelectorAll('[data-tsfx]')) {
+  b.onclick = async () => {
+    const i = Number(b.dataset.tsfx), next = TS_CYCLE[(TS_CYCLE.indexOf(tsKey(ledTbs.slots[i])) + 1) % TS_CYCLE.length].split(':');
+    tbsNew(await ledCall('setTbarSlot', [i, next[0] === 'wipe' ? { fx: 'wipe', dir: next[1] } : { fx: next[0] }]));
+  };
+}
+for (const inp of $('ledOpts').querySelectorAll('[data-tsms]')) {
+  inp.addEventListener('change', async () => {
+    const i = Number(inp.dataset.tsms), v = inp.value.trim() === '' ? undefined : Math.round(Number(String(inp.value).replace(',', '.')) * 1000);
+    tbsNew(await ledCall('setTbarSlot', [i, v === undefined || !Number.isFinite(v) ? {} : { ms: v }])); inp.value = String((ledTbs.slots[i] || {}).ms / 1000);   // hiện lại số đã ép khoảng (gõ 99 -> 5)
+  });
+}
 $('ledGear').onclick = () => {
   const open = $('ledOpts').hidden; closeLedMenu();
-  if (open) { $('ledOpts').hidden = false; $('ledGear').setAttribute('aria-expanded', 'true'); $('ledAutoK').focus({ preventScroll: true }); }
+  if (open) { $('ledOpts').hidden = false; $('ledGear').setAttribute('aria-expanded', 'true'); ledOptsFit(); $('ledAutoK').focus({ preventScroll: true }); }
 };
+$('ledTplEvent').onclick = () => { closeLedMenu(); openTplEventDialog(); };   // GĐ16.6
+$('ledTplEdit').onclick = () => { closeLedMenu(); bridge.call('tplEditorOpen').catch(e => toast('Không mở được cửa sổ soạn mẫu: ' + (e && e.message || e))); };   // GĐ16.7: cửa sổ riêng, không đụng dashboard (R3)
+// GĐ20.2: Lưu / Mở dự án (hộp chọn file và hộp xác nhận do tiến trình chính mở; ở đây chỉ báo kết quả). Không có lệnh nào đi lên trình phát.
+// GĐ20.3: Lưu kèm file (gói media): main gửi 'project-progress' từng đoạn; hộp tiến độ hiện ở đây, có nút Huỷ (và phím Escape).
+const fmtBytes = n => { n = Math.max(0, Number(n) || 0); return n >= 1073741824 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' GB' : n >= 1048576 ? Math.round(n / 1048576) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+function projectMsg(r, kind) {
+  if (!r || typeof r !== 'object') return 'Không thực hiện được, thử lại';
+  if (r.ok) {
+    if (kind === 'save') {
+      const base = 'Đã lưu dự án «' + r.name + '» (' + Math.max(1, Math.round(r.bytes / 1024)) + ' KB)', k = r.packed;
+      if (!k) return base;
+      return base + ', kèm ' + (k.copied + k.reused) + ' file media' + (k.copied > 0 ? ' (chép ' + fmtBytes(k.bytes) + ')' : ' (đã có sẵn)') + (k.missing > 0 ? '; ' + k.missing + ' file không còn nên giữ đường dẫn cũ' : '');
+    }
+    if (kind === 'undo') return 'Đã hoàn tác: về như trước khi mở dự án «' + r.name + '»';
+    const miss = r.missing && Number.isInteger(r.missing.total) && r.missing.total > 0 ? r.missing.total : 0;   // 20.7: ô thiếu file được giữ lại, hiện "Bị mất"
+    return 'Đã mở dự án «' + r.name + '»' + (r.droppedTotal > 0 ? ', bỏ ' + r.droppedTotal + ' mục sai' : '') + (miss ? ', ' + miss + ' ô đang thiếu file (giữ lại, hiện «Bị mất» để gán lại)' : '') + (r.undo ? '. Hoàn tác được trong ⚙ → Dự án' : '');
+  }
+  switch (r.reason) {
+    case 'CANCEL': return r.stage === 'pack' ? 'Đã huỷ gói file: chưa ghi dự án, phần chép dở đã xoá' : '';
+    case 'BUSY': return 'Đang lưu/mở dự án, đợi một chút';
+    case 'TOO_BIG': return kind === 'save' ? 'Dự án lớn hơn 5 MB, không lưu được' : 'File lớn hơn 5 MB, không mở';
+    case 'NO_SPACE': return 'Ổ đĩa không đủ chỗ để chép file media, chưa ghi dự án';
+    case 'MISSING': return 'File dự án không còn ở chỗ cũ, đã bỏ khỏi danh sách gần đây';
+    case 'NOT_RECENT': return 'Dự án này không còn trong danh sách gần đây';
+    case 'BACKUP': return 'Không tạo được bản sao lưu để hoàn tác nên chưa mở dự án (kiểm tra quyền ghi, ổ đĩa đầy)';
+    case 'NO_BACKUP': return 'Không có gì để hoàn tác';
+    case 'BAD_BACKUP': return 'Bản sao lưu bị hỏng, không hoàn tác được';
+    case 'COPY': return 'Không chép được file media (kiểm tra quyền ghi, ổ đĩa), chưa ghi dự án';
+    case 'WRITE': return 'Không ghi được file (kiểm tra thư mục, quyền ghi, ổ đĩa đầy)';
+    case 'READ': return 'Không đọc được file';
+    case 'BAD_JSON': return 'File hỏng, không đọc được';
+    case 'NOT_PROJECT': return 'Đây không phải file dự án Youtube Player';
+    case 'VERSION': return 'File dự án của phiên bản khác, bản này chưa đọc được';
+    default: return 'Không thực hiện được, thử lại';
+  }
+}
+let projProgOpen = false, projProgPrev = null;
+function projProgKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); projProgCancel(); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('projProgCancel') ? $('projProgDlg') : $('projProgCancel')).focus({ preventScroll: true }); } }   // khoá Tab trong hộp (chỉ 2 chỗ: hộp và nút Huỷ)
+function projProgShow(on) {
+  if (on === projProgOpen) return; projProgOpen = on;
+  const root = $('projProg');
+  if (on) { projProgPrev = document.activeElement; root.hidden = false; dialogs++; document.addEventListener('keydown', projProgKey, true); $('projProgCancel').disabled = false; $('projProgDlg').focus({ preventScroll: true }); }   // focus ở hộp, KHÔNG ở nút Huỷ: lỡ bấm Space/Enter không huỷ nhầm việc đang chép; Tab tới nút Huỷ, Escape huỷ
+  else { root.hidden = true; dialogs = Math.max(0, dialogs - 1); document.removeEventListener('keydown', projProgKey, true); lastControlAt = Date.now(); if (projProgPrev && projProgPrev.isConnected) projProgPrev.focus({ preventScroll: true }); projProgPrev = null; }
+}
+function projProgCancel() { $('projProgCancel').disabled = true; $('projProgTxt').textContent = 'Đang huỷ…'; bridge.call('projectCancel').catch(() => {}); }
+function projProgDraw(p) {
+  if (!p || typeof p !== 'object') return;
+  const total = Math.max(0, Number(p.total) || 0), done = Math.min(total, Math.max(0, Number(p.done) || 0)), tb = Math.max(0, Number(p.totalBytes) || 0), by = Math.min(tb, Math.max(0, Number(p.bytes) || 0));
+  const pct = tb > 0 ? Math.round(by * 100 / tb) : (total > 0 ? Math.round(done * 100 / total) : 100);
+  projProgShow(true);
+  if (!$('projProgCancel').disabled) $('projProgTxt').textContent = 'File ' + Math.min(total, done + 1) + '/' + total + (p.file ? ' · ' + p.file : '') + (tb > 0 ? '\n' + fmtBytes(by) + ' / ' + fmtBytes(tb) : '');
+  $('projProgBar').style.width = pct + '%'; $('projProgBox').setAttribute('aria-valuenow', String(pct));
+}
+let projRunning = false;   // chỉ vẽ tiến độ khi lệnh Lưu/Mở đang chạy (sự kiện đến muộn sau khi xong thì bỏ, không để hộp mắc kẹt)
+$('projProgCancel').onclick = projProgCancel;
+bridge.on('project-progress', p => { if (!projRunning || (p && p.phase === 'done')) return; projProgDraw(p); });   // 'done' chỉ báo xong phần chép; hộp đóng khi lệnh Lưu trả kết quả
+async function projectRun(kind, arg) {
+  if (projRunning) return;   // 20.5: Ctrl+S/Ctrl+O bấm dồn khi đang lưu/mở thì bỏ qua (main cũng chặn bằng BUSY)
+  closeLedMenu();
+  let r; projRunning = true;
+  try { r = await ledCall(kind === 'save' ? 'projectSave' : kind === 'undo' ? 'projectUndo' : 'projectOpen', typeof arg === 'string' && arg ? [arg] : []); } finally { projRunning = false; projProgShow(false); }
+  const m = projectMsg(r, kind); if (m) toast(m);
+  projRecentRefresh();   // Lưu/Mở đều đổi danh sách gần đây
+  if (kind !== 'save') projUndoRefresh();   // mở/hoàn tác xong (hoặc báo không có gì để hoàn tác): nút Hoàn tác hiện/ẩn theo bản sao lưu thật ở main
+}
+// GĐ20.4: nút "Hoàn tác mở dự án" chỉ hiện khi main có bản sao lưu (sau một lần Mở dự án, còn qua lần mở app sau). Hỏi main, không tự đoán.
+let projUndo = null;   // { name, savedAt, counts } | null
+const projWhen = iso => { const d = new Date(iso); if (typeof iso !== 'string' || !iso || Number.isNaN(d.getTime())) return ''; const z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+function drawProjUndo() {
+  $('ledProjUndo').hidden = !projUndo;
+  $('ledProjUndoSub').textContent = projUndo ? '«' + projUndo.name + '»' + (projWhen(projUndo.savedAt) ? ' · mở lúc ' + projWhen(projUndo.savedAt) : '') : '';
+}
+async function projUndoRefresh() { let r = null; try { r = await bridge.call('projectUndoInfo'); } catch (e) { /* giữ như cũ */ } projUndo = r && r.has === true && typeof r.name === 'string' ? r : null; drawProjUndo(); }
+$('ledProjUndo').onclick = () => projectRun('undo');
+// GĐ20.5: "Dự án gần đây" (tối đa 5, mới nhất trước) ngay dưới Lưu/Mở trong ⚙ → Dự án; trống thì ẩn cả nhóm. Tên và đường dẫn vẽ bằng textContent (không chèn HTML).
+let projRecent = [];
+function drawProjRecent() {
+  const box = $('ledProjRecent'); box.textContent = '';
+  box.hidden = projRecent.length === 0; if (!projRecent.length) return;
+  const h = document.createElement('span'); h.className = 'mhead'; h.textContent = 'DỰ ÁN GẦN ĐÂY'; box.appendChild(h);
+  for (const it of projRecent) {
+    const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span');
+    b.className = 'mitem nav'; b.setAttribute('role', 'menuitem'); b.dataset.path = it.path; b.title = 'Mở lại dự án này (hỏi xác nhận trước): ' + it.path;
+    n.textContent = it.name; p.textContent = it.path; b.append(n, p); b.onclick = () => projectRun('open', it.path); box.appendChild(b);
+  }
+}
+async function projRecentRefresh() {
+  let r = null; try { r = await bridge.call('projectRecent'); } catch (e) { /* giữ danh sách cũ */ }
+  projRecent = Array.isArray(r) ? r.filter(x => x && typeof x.path === 'string' && typeof x.name === 'string').slice(0, 5) : []; drawProjRecent();
+}
+$('ledProjSave').onclick = () => projectRun('save');
+$('ledProjOpen').onclick = () => projectRun('open');
+// GĐ20.6: Về mặc định — bấm 2 lần như xoá bộ bài (lần 1 đổi nút đỏ \"Bấm lần nữa\", 3 giây tự bỏ), sau đó main hỏi hộp xác nhận và tự sao lưu. Không đụng bộ bài/clip/mẫu/KMIX/Map LED, không đụng nhạc (R11).
+function drawReset() {
+  const b = $('ledReset'); b.classList.toggle('warn', resetArmed);
+  b.querySelector('b').textContent = resetArmed ? 'Về mặc định? Bấm lần nữa' : 'Về mặc định';
+  $('ledResetSub').textContent = resetArmed ? 'Bấm lần nữa để mở hộp xác nhận' : 'Không đụng bộ bài, clip, mẫu, KMIX, Map LED';
+}
+function resetDisarm() { resetArmed = false; clearTimeout(resetT); drawReset(); }
+function resetMsg(r) {
+  if (!r || typeof r !== 'object') return 'Không thực hiện được, thử lại';
+  if (r.ok) return r.nothing ? 'Cài đặt đang là mặc định, không có gì để đặt lại' : 'Đã đưa ' + r.changed + ' cài đặt về mặc định' + (r.backup ? ' (cài đặt cũ lưu ở settings.backup.json)' : '');
+  switch (r.reason) {
+    case 'CANCEL': return '';
+    case 'BUSY': return 'Đang đặt lại, đợi một chút';
+    case 'BACKUP': return 'Không tạo được bản sao lưu nên chưa đặt lại (kiểm tra quyền ghi, ổ đĩa đầy)';
+    default: return 'Không thực hiện được, thử lại';
+  }
+}
+$('ledReset').onclick = async () => {
+  if (resetRunning) return;
+  if (!resetArmed) { resetArmed = true; clearTimeout(resetT); resetT = setTimeout(resetDisarm, 3000); drawReset(); return; }
+  resetDisarm(); resetRunning = true; closeLedMenu();
+  let r = null; try { r = await ledCall('settingsReset', []); } finally { resetRunning = false; }
+  const m = resetMsg(r); if (m) toast(m);
+};
+bridge.on('settings-reset', () => { ledOptsLoad(); });   // main đã bỏ khoá: đọc lại ⚙ (chuyển cảnh, T-Bar, Stinger, gói file)
+$('ledLvWarn').onclick = async () => { const v = await ledCall('setLongViewWarn', [!lvWarn]); if (typeof v === 'boolean') lvWarn = v; drawLedOpts(); if (!$('lvPop').hidden) renderLongView(); };   // 21L.3
+$('ledProjPack').onclick = async () => { const v = await ledCall('setProjectPack', [!projPack]); if (typeof v === 'boolean') projPack = v; drawLedOpts(); };   // 20.3: chỉ ghi tuỳ chọn, không đụng nhạc
+bridge.on('project-applied', async () => { projUndoRefresh(); projRecentRefresh(); try { const r = await bridge.call('tplEventGet'); tplEventCache = r && r.event ? r.event : null; drawTplEventSub(); } catch (e) { /* giữ dòng cũ */ } });   // mở dự án xong: dòng phụ "Thông tin lễ cưới" đọc lại
 $('ledAutoK').onclick = async () => { const v = await ledCall('setLedAutoK', [!ledAutoK]); if (typeof v === 'boolean') ledAutoK = v; drawLedOpts(); };
 for (const b of $('ledOpts').querySelectorAll('[data-qfx],[data-qsec],[data-ftbsec]')) {
   b.onclick = async () => {
@@ -657,6 +863,95 @@ for (const b of $('ledOpts').querySelectorAll('[data-qfx],[data-qsec],[data-ftbs
 $('ledToggle').onclick = () => { closeLedMenu(); setLedOpen(!ledOpen, true); };
 $('ledPick').onclick = async () => { try { await bridge.call('ledPickClip'); } catch (e) { toast('Không mở được clip này'); } };
 const ledCall = (m, a) => bridge.call(m, a || []).catch(() => null);
+// MENU LED (GĐ17.7): 5 mục — Mở Map LED · Test pattern ▸ · Blackout · Màn chờ · Tắt LED. Chỉ gọi lệnh có sẵn (ledMapOpen, getLedTest, setScreen, setLedTestCab, getSettings, setSetting);
+// Blackout và Màn chờ bấm đúng nút TẮT MÀN HÌNH / MÀN HÌNH CHỜ ở cột trái (một chỗ xử lý, R5). Không đụng nhạc, hàng đợi, mixer (R11).
+let ledTest = { patterns: [], pattern: '', cab: { w: 128, h: 128 }, cabMin: 16, cabMax: 1024 }, ledSysOff = false, ledSysBuilt = '';
+function ledSysBuild() {
+  const key = ledTest.patterns.map(p => p.id).join(',') + '|' + ledTest.cabMin + '|' + ledTest.cabMax;
+  if (!ledTest.patterns.length || key === ledSysBuilt) return;
+  ledSysBuilt = key;
+  const box = $('ledSysTestBox'); box.textContent = '';
+  for (const p of ledTest.patterns) {
+    const b = document.createElement('button'); b.className = 'mitem nav'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', 'false'); b.dataset.tp = p.id; b.title = 'Hiện mẫu "' + p.name + '" trên màn LED';
+    const t = document.createElement('b'); t.textContent = p.name; b.appendChild(t);
+    b.onclick = async () => {
+      const m = await ledCall('setScreen', ['TEST', p.id]);
+      if (m == null) { toast('Không bật được mẫu test'); return; }
+      ledTest.pattern = p.id; drawScreen(m);
+    };
+    box.appendChild(b);
+  }
+  const row = document.createElement('div'); row.className = 'syscab';
+  const lab = document.createElement('label'); lab.className = 'stcut'; lab.title = 'Cỡ một tấm LED (cabinet) cho mẫu Lưới cabinet, điểm ảnh (' + ledTest.cabMin + '–' + ledTest.cabMax + ')';
+  const mk = (cls, name) => { const i = document.createElement('input'); i.className = 'nav'; i.type = 'number'; i.min = String(ledTest.cabMin); i.max = String(ledTest.cabMax); i.step = '1'; i.dataset[cls] = '1'; i.setAttribute('aria-label', name); return i; };
+  const iw = mk('cabw', 'Cabinet rộng (điểm ảnh)'), ih = mk('cabh', 'Cabinet cao (điểm ảnh)');
+  const sp = s => { const e = document.createElement('span'); e.textContent = s; return e; };
+  lab.append(sp('Cabinet'), iw, sp('×'), ih, sp('px')); row.appendChild(lab); box.appendChild(row);
+  const apply = async src => {
+    const num = i => (i.value.trim() === '' ? undefined : Number(String(i.value).replace(',', '.')));
+    const v = await ledCall('setLedTestCab', [{ w: num(iw), h: num(ih) }]);
+    if (v && typeof v === 'object') ledTest.cab = { w: v.w, h: v.h };
+    drawLedSys();
+    // hiện lại số đã ép khoảng (gõ 5 -> 16): ô vừa sửa luôn được ghi lại; ô còn lại chỉ khi người dùng chưa đặt con trỏ vào (không ghi đè chữ đang gõ)
+    for (const [i, k] of [[iw, 'w'], [ih, 'h']]) if (i === src || document.activeElement !== i) i.value = String(ledTest.cab[k]);
+  };
+  iw.onchange = () => apply(iw); ih.onchange = () => apply(ih);
+  const stop = document.createElement('button'); stop.className = 'mitem nav sysstop'; stop.setAttribute('role', 'menuitem'); stop.dataset.tpStop = '1'; stop.title = 'Tắt mẫu test, màn LED hiện lại hình đang phát';
+  const sb = document.createElement('b'); sb.textContent = 'Dừng test'; stop.appendChild(sb);
+  stop.onclick = async () => {
+    if (screenMode !== 'TEST') return;
+    const m = await ledCall('setScreen', ['LIVE']); if (m == null) return;
+    drawScreen(m); closeLedMenu(); $('ledSys').focus({ preventScroll: true }); toast('Đã dừng test: màn LED hiện lại hình đang phát');
+  };
+  box.appendChild(stop);
+}
+function drawLedSys() {
+  ledSysBuild();
+  const sm = typeof screenMode === 'string' ? screenMode : 'LIVE', on = sm === 'TEST';
+  const box = $('ledSysTestBox'), cur = ledTest.patterns.find(p => p.id === ledTest.pattern);
+  for (const b of box.querySelectorAll('[data-tp]')) b.setAttribute('aria-checked', String(on && b.dataset.tp === ledTest.pattern));
+  const stop = box.querySelector('[data-tp-stop]'); if (stop) stop.disabled = !on;
+  const iw = box.querySelector('[data-cabw]'), ih = box.querySelector('[data-cabh]');
+  if (iw && document.activeElement !== iw) iw.value = String(ledTest.cab.w);
+  if (ih && document.activeElement !== ih) ih.value = String(ledTest.cab.h);
+  $('ledSysTest').classList.toggle('on', on);
+  $('ledSysTestSub').textContent = on && cur ? 'Đang hiện: ' + cur.name : 'Kiểm tra điểm ảnh, cabinet và màu của màn LED.';
+  $('ledSysBlack').classList.toggle('on', sm === 'BLACK');
+  $('ledSysStandby').classList.toggle('on', sm === 'STANDBY');
+  $('ledSysOff').classList.toggle('on', ledSysOff);
+  $('ledSysOffSub').textContent = ledSysOff ? 'Đang tắt. Bấm MỞ TV/LED để bật lại.' : 'Đóng cửa sổ LED. Bấm MỞ TV/LED để bật lại.';
+}
+async function ledSysRefresh() {
+  const t = await ledCall('getLedTest'); if (t && typeof t === 'object' && Array.isArray(t.patterns)) ledTest = { ...ledTest, ...t };
+  const s = await ledCall('getSettings'); if (s && typeof s === 'object') ledSysOff = s.tvOutput === 'OFF';
+  drawLedSys();
+}
+// menu bật lên phía trên nút: chiều cao tối đa = chỗ còn trống phía trên (cửa sổ thấp thì menu cuộn bên trong, không bị cắt mất mục)
+function ledOptsFit() { const m = $('ledOpts'); if (m.hidden) return; m.style.maxHeight = Math.max(160, Math.floor($('ledGear').getBoundingClientRect().top - 20)) + 'px'; }   // 21L.4: menu ⚙ dài hơn khoảng trống phía trên thì cuộn bên trong, không tràn khỏi cửa sổ (công tắc Long View ở đầu menu)
+window.addEventListener('resize', ledOptsFit);
+function ledSysFit() { const m = $('ledSysMenu'); if (m.hidden) return; m.style.maxHeight = Math.max(160, Math.floor($('ledSys').getBoundingClientRect().top - 20)) + 'px'; }
+window.addEventListener('resize', ledSysFit);
+function ledSysTestOpen(open) {
+  $('ledSysTestBox').hidden = !open; $('ledSysTest').setAttribute('aria-expanded', String(open));
+  $('ledSysTest').querySelector('b').textContent = open ? 'Test pattern ▾' : 'Test pattern ▸';
+  ledSysFit();
+}
+$('ledSys').onclick = () => {
+  const open = $('ledSysMenu').hidden; closeLedMenu();
+  if (open) { $('ledSysMenu').hidden = false; $('ledSys').setAttribute('aria-expanded', 'true'); ledSysFit(); $('ledSysMap').focus({ preventScroll: true }); ledSysRefresh(); }
+};
+$('ledSysMap').onclick = () => { closeLedMenu(); bridge.call('ledMapOpen').catch(e => toast('Không mở được cửa sổ Map LED: ' + (e && e.message || e))); };   // cửa sổ riêng (R3)
+$('ledSysTest').onclick = () => {
+  const open = $('ledSysTestBox').hidden; ledSysTestOpen(open);
+  if (open) { ledSysRefresh(); const f = $('ledSysTestBox').querySelector('[data-tp]'); f && f.focus({ preventScroll: true }); }
+};
+$('ledSysBlack').onclick = () => { closeLedMenu(); $('scrOff').click(); };
+$('ledSysStandby').onclick = () => { closeLedMenu(); $('scrStandby').click(); };
+$('ledSysOff').onclick = async () => {
+  closeLedMenu();
+  if ((await ledCall('setSetting', ['tvOutput', 'OFF'])) == null) { toast('Không tắt được xuất ra màn LED'); return; }
+  ledSysOff = true; drawLedSys(); toast('Đã tắt xuất ra màn LED/TV (nhạc vẫn phát). Bấm MỞ TV/LED để bật lại');
+};
 $('ledCut').onclick = async () => { if ((await ledCall('mixerCut', [null])) == null) toast('Không phát được clip này (file bị mất hoặc sai định dạng)'); };
 $('ledFade').onclick = async () => { if ((await ledCall('mixerTake', [null])) == null) toast('Không phát được clip này (file bị mất hoặc sai định dạng)'); };
 $('ledQuick').onclick = async () => { if ((await ledCall('mixerQuickPlay', [null])) == null) toast('Không phát được clip này (file bị mất hoặc sai định dạng)'); };
@@ -708,13 +1003,14 @@ function ledTbSend(v, now) {
     v = Math.max(0, Math.min(100, v)); tbEl.value = String(v); ledTbP = v / 100; drawLed(); ledTbSend(v, true);
   });
 }
-document.addEventListener('mousedown', e => { if ((!$('ledMenu').hidden || !$('ledOpts').hidden) && !e.target.closest('.ledfw, .ledgw')) closeLedMenu(); }, true);
+document.addEventListener('mousedown', e => { if ((!$('ledMenu').hidden || !$('ledOpts').hidden || !$('ledTbMenu').hidden || !$('ledSysMenu').hidden) && !e.target.closest('.ledfw, .ledgw, .ledtbs, .ledsw')) closeLedMenu(); }, true);
 // bàn phím khi menu thời gian đang mở: Escape đóng · ↑/↓ chạy vòng · Home/End · ←/→ không làm focus lạc ra ngoài
 document.addEventListener('keydown', e => {
-  const menu = !$('ledMenu').hidden ? $('ledMenu') : !$('ledOpts').hidden ? $('ledOpts') : null;   // menu Kiểu/Thời gian hoặc menu ⚙ (không bao giờ mở cả hai)
+  const menu = !$('ledMenu').hidden ? $('ledMenu') : !$('ledOpts').hidden ? $('ledOpts') : !$('ledTbMenu').hidden ? $('ledTbMenu') : !$('ledSysMenu').hidden ? $('ledSysMenu') : null;   // menu Kiểu/Thời gian, menu ⚙ hoặc menu chọn ô T-Bar (không bao giờ mở hai cái cùng lúc)
   if (!menu || dialogs > 0) return;
-  const opener = menu === $('ledMenu') ? $('ledFadeMore') : $('ledGear');
-  const items = [...menu.querySelectorAll('.mitem:not(:disabled)')], i = items.indexOf(document.activeElement);   // bỏ nút đang khoá (vd ✕ của Stinger chưa có file) để mũi tên không kẹt
+  const opener = menu === $('ledMenu') ? $('ledFadeMore') : menu === $('ledTbMenu') ? $('ledTbSlot') : menu === $('ledSysMenu') ? $('ledSys') : $('ledGear');
+  if (menu === $('ledSysMenu') && e.target && e.target.tagName === 'INPUT' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;   // ô nhập cỡ cabinet: để con trỏ chữ tự di chuyển
+  const items = [...menu.querySelectorAll('.mitem:not(:disabled)')].filter(b => !b.closest('[hidden]')), i = items.indexOf(document.activeElement);   // bỏ nút đang khoá (vd ✕ của Stinger chưa có file) để mũi tên không kẹt
   const go = k => { e.preventDefault(); e.stopPropagation(); items[(k + items.length) % items.length].focus({ preventScroll: true }); };
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLedMenu(); opener.focus(); }
   else if (e.key === 'ArrowDown') go(i + 1);
@@ -723,14 +1019,408 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'End') go(items.length - 1);
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); }
 }, true);
+// 20.6: đọc lại các tuỳ chọn trong ⚙ Bàn LED (lúc mở cửa sổ và sau khi Về mặc định). Không đụng ngăn kéo, cảnh đang chiếu hay nhạc.
+async function ledOptsLoad() {
+  try { const v = await bridge.call('getLedAutoK'); if (typeof v === 'boolean') { ledAutoK = v; drawLedOpts(); } } catch (e) { /* giữ mặc định: bật */ }
+  try { const v = await bridge.call('getLongViewWarn'); if (typeof v === 'boolean') { lvWarn = v; drawLedOpts(); if (!$('lvPop').hidden) renderLongView(); } } catch (e) { /* giữ mặc định: bật */ }
+  try { const v = await bridge.call('getProjectPack'); if (typeof v === 'boolean') { projPack = v; drawLedOpts(); } } catch (e) { /* giữ mặc định: tắt */ }
+  projRecentRefresh();   // 20.5
+  projUndoRefresh();   // 20.4: có bản sao lưu từ lần mở trước (kể cả sau khi tắt/mở app) thì hiện nút Hoàn tác
+  try { stNew(await bridge.call('getLedStingers')); } catch (e) { /* giữ mặc định: chưa chọn file */ }
+  try { tbsNew(await bridge.call('getTbarSlots')); } catch (e) { /* giữ mặc định: ô 1 Fade */ }
+  try { const q = await bridge.call('getLedQuick'); if (q && typeof q === 'object') { ledQuick = { fx: q.fx, sec: q.sec, ftb: q.ftb }; drawLedOpts(); } } catch (e) { /* giữ mặc định: theo T-Bar, 1 giây */ }
+}
 // mở cửa sổ: lấy cảnh đang chiếu + clip đang soi trước + ngăn kéo mở hay đóng lần trước
 (async () => {
   try { onMixerCmd(await bridge.call('mixerSync')); } catch (e) { /* chưa có: giữ mặc định */ }
   try { setLedOpen((await bridge.call('getLedDrawer')) === true, false); } catch (e) { /* giữ đóng */ }
-  try { const v = await bridge.call('getLedAutoK'); if (typeof v === 'boolean') { ledAutoK = v; drawLedOpts(); } } catch (e) { /* giữ mặc định: bật */ }
-  try { stNew(await bridge.call('getLedStingers')); } catch (e) { /* giữ mặc định: chưa chọn file */ }
-  try { const q = await bridge.call('getLedQuick'); if (q && typeof q === 'object') { ledQuick = { fx: q.fx, sec: q.sec, ftb: q.ftb }; drawLedOpts(); } } catch (e) { /* giữ mặc định: theo T-Bar, 1 giây */ }
+  ledOptsLoad();
 })();
+
+// ------------------------------------------------------------------ Lưới clip 12 ô + tab (GĐ14.3): nằm trong ngăn Bàn LED (hiện khi ngăn mở)
+// Dữ liệu thật ở main (main/clips.js); đây chỉ vẽ lại theo kênh `clips-list` và gửi lệnh. Chưa đưa clip lên sóng (GO / menu ⋯ ở 14.5). KHÔNG đụng nhạc (R11).
+let clipsData = { tabs: [], max: { tabs: 8, slots: 12 } }, clipTabId = '', clipDelArmed = false, clipDelT = 0, clipDragFrom = -1;
+let clipThumbUrl = {}, clipThumbQ = [], clipThumbBusy = false, clipMenuId = '';   // clipMenuId: clip đang mở menu ⋯ ('' = đóng)
+const clipThumbTried = new Set();   // clip đã thử vẽ ảnh (hỏng thì không thử lại liên tục; clip bị mất file được thử lại khi file quay về)
+const CLIP_ICON = { local: '🎞', image: '🖼', fx: '✨', tpl: '💍' };
+const CLIP_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#fdd835', '#6d4c41'];
+const clipTab = () => clipsData.tabs.find(t => t.id === clipTabId) || clipsData.tabs[0] || null;
+const clipCall = (m, a) => bridge.call(m, a || []).catch(() => null);
+function closeClipTabMenu() {
+  const m = $('clipTabMenu'); if (!m) return;
+  m.hidden = true; $('clipTabMore').setAttribute('aria-expanded', 'false'); clipDelArmed = false; clearTimeout(clipDelT); drawClipTabMenu();
+}
+function clipsNew(d) {
+  if (!d || !Array.isArray(d.tabs)) return;
+  clipsData = d;
+  if (!clipsData.tabs.some(t => t.id === clipTabId)) clipTabId = clipsData.tabs[0] ? clipsData.tabs[0].id : '';
+  drawClips();
+  if (arDlg) arDlg.setClips();   // 21A.3: hộp Tự chạy đang mở thì vẽ lại ô chọn clip + tên các mục
+}
+function drawClips() {
+  const t = clipTab(), tabsEl = $('clipTabs'), act = document.activeElement;
+  const keepCell = act && act.closest ? act.closest('#clipGrid .ledcell') : null;
+  const keep = keepCell ? keepCell.dataset.slot + '|' + (act.dataset.role || '') : null;   // nhớ ô và nút con (mặt ô / GO / ⋯) để vẽ lại không làm mất focus
+  tabsEl.textContent = '';
+  for (const tb of clipsData.tabs) {
+    const b = document.createElement('button');
+    b.className = 'cliptab nav'; b.setAttribute('role', 'tab'); b.dataset.tab = tb.id; b.setAttribute('aria-selected', String(t && tb.id === t.id));
+    b.style.setProperty('--tc', tb.color); b.title = tb.name + ' · ' + tb.count + '/12 clip' + (tb.missingCount ? ' · ' + tb.missingCount + ' bị mất' : '');
+    const dot = document.createElement('span'); dot.className = 'dot'; const nm = document.createElement('span'); nm.className = 'tn'; nm.textContent = tb.name;
+    b.append(dot, nm);
+    b.onclick = () => { clipTabId = tb.id; closeClipTabMenu(); drawClips(); };
+    tabsEl.appendChild(b);
+  }
+  $('clipTabAdd').hidden = clipsData.tabs.length >= clipsData.max.tabs;
+  const g = $('clipGrid'); g.textContent = '';
+  if (t) t.slots.forEach((c, i) => {
+    const b = document.createElement(c ? 'div' : 'button');   // ô trống là một nút "+"; ô có clip là khung chứa nút (tránh nút lồng nút)
+    b.dataset.slot = String(i); b.style.setProperty('--tc', t.color);
+    if (!c) {
+      b.className = 'ledcell empty nav'; b.textContent = '+'; b.title = 'Ô trống: bấm để chọn video / hình, hoặc kéo file từ Explorer thả vào đây'; b.setAttribute('aria-label', 'Ô ' + (i + 1) + ' trống, thêm clip');
+      b.onclick = () => clipPickInto(t.id, i);
+    } else {
+      b.className = 'ledcell full' + (c.missing ? ' miss' : ''); b.draggable = true;   // ô có clip là một khung chứa 3 nút: mặt ô (soi trước) · GO · ⋯ (tránh nút lồng nút)
+      const face = document.createElement('button'); face.className = 'cface nav'; face.dataset.role = 'face';
+      const ic = document.createElement('span'); ic.className = 'ci'; ic.textContent = CLIP_ICON[c.type] || '🎞';
+      const cn = document.createElement('span'); cn.className = 'cn'; cn.textContent = c.name; face.append(ic, cn);
+      if (clipThumbUrl[c.id] && !c.missing) { b.classList.add('th'); b.style.backgroundImage = 'linear-gradient(90deg,#000c,#0003),url("' + clipThumbUrl[c.id] + '")'; }
+      if (c.type === 'fx' && !c.missing) { const fc = c.params && /^#[0-9a-fA-F]{6}$/.test(c.params.color) ? c.params.color : '#18a0ff'; b.classList.add('fx', 'th'); b.style.backgroundImage = 'linear-gradient(90deg,#000c,#0003),linear-gradient(135deg,' + fc + ',#10101a)'; }   // 19.4: nền động không có ảnh thu nhỏ, tô theo màu chủ đạo
+      if (c.missing) { const m = document.createElement('span'); m.className = 'cm'; m.textContent = 'Bị mất'; b.appendChild(m); }
+      b.title = c.name + (c.file ? '\n' + c.file : '') + (c.type === 'tpl' ? '\nMẫu Template cưới (chữ điền theo Thông tin lễ lúc bấm GO)' : '') + (c.type === 'fx' ? '\nNền động LED FX (vẽ bằng code, không cần file)' : '') + (c.missing ? (c.type === 'tpl' ? '\nMẫu đã bị xoá: bấm ⋯ → Đổi mẫu' : c.type === 'fx' ? '\nHiệu ứng này không còn trong app: bấm ⋯ → Đổi hiệu ứng' : '\nFile bị mất hoặc đã đổi chỗ') : '');
+      face.setAttribute('aria-label', 'Ô ' + (i + 1) + ': ' + c.name + (c.missing ? (c.type === 'tpl' ? ', mẫu đã bị xoá' : c.type === 'fx' ? ', hiệu ứng không còn' : ', file bị mất') : '') + ' — soi trước');
+      face.title = 'Soi trước: đưa clip này vào khung Preview (chưa lên LED)'; face.onclick = () => clipGo(c, 'preview');
+      const go = document.createElement('button'); go.className = 'cgo nav'; go.dataset.role = 'go'; go.textContent = 'GO'; go.setAttribute('aria-label', 'Đưa ' + c.name + ' lên LED');
+      go.title = 'GO: đưa clip này lên LED bằng hiệu ứng đang chọn ở nút FADE'; go.onclick = () => clipGo(c, 'take');
+      const more = document.createElement('button'); more.className = 'cmore nav'; more.dataset.role = 'more'; more.textContent = '⋯'; more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', String(clipMenuId === c.id));
+      more.setAttribute('aria-label', 'Tuỳ chọn clip ' + c.name); more.title = c.type === 'tpl' ? 'Cut, đổi mẫu, đổi tên, xoá' : c.type === 'fx' ? 'Cut, đổi hiệu ứng, đổi tên, xoá' : 'Cut, lặp, tiếng, đổi tên, xoá'; more.onclick = () => openClipMenu(t, i, more);
+      const kk = CLIP_KEYS[i]; go.setAttribute('aria-keyshortcuts', 'Alt+' + kk); go.title += ' · phím Alt+' + kk;
+      const kb = document.createElement('span'); kb.className = 'ck'; kb.textContent = kk; kb.setAttribute('aria-hidden', 'true'); b.appendChild(kb);
+      b.append(face, go, more);
+      b.addEventListener('dragstart', e => { clipDragFrom = i; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/x-clip-slot', String(i)); } catch (x) { /* bỏ qua */ } });
+      b.addEventListener('dragend', () => { clipDragFrom = -1; b.classList.remove('dragging'); });
+    }
+    b.addEventListener('dragover', e => { if (clipDragFrom >= 0 || hasFiles(e)) { e.preventDefault(); b.classList.add('drop'); } });
+    b.addEventListener('dragleave', () => b.classList.remove('drop'));
+    b.addEventListener('drop', e => { b.classList.remove('drop'); if (clipDragFrom >= 0 && !hasFiles(e)) { e.preventDefault(); e.stopPropagation(); const from = clipDragFrom; clipDragFrom = -1; if (from !== i) clipCall('clipMove', [t.id, from, t.id, i]); } });
+    g.appendChild(b);
+  });
+  if (keep !== null) { const [ks, kr0] = keep.split('|'), kc = g.querySelector('[data-slot="' + ks + '"]'), kr = kr0 || (kc && kc.classList.contains('full') ? 'face' : ''); const k = kc && (kr ? kc.querySelector('[data-role="' + kr + '"]') : kc); if (k) k.focus({ preventScroll: true }); }   // ô trống vừa có clip: focus chuyển sang mặt ô
+  markClipCells();
+  drawClipTabMenu();
+  clipThumbWant();
+}
+// Phím tắt lưới clip (14.6): Alt+1…9, Alt+0, Alt+Q, Alt+W = GO ô 1…12 của tab đang mở. Pha capture + stopPropagation để không lọt vào phím 1–9 (hiệu ứng riêng), W (chữ chào mừng)...
+// Chỉ chạy khi đang ở FULL, ngăn Bàn LED mở và không có hộp thoại; ô trống thì bỏ qua. Dùng e.code nên không phụ thuộc bộ gõ.
+const CLIP_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Q', 'W'];
+const CLIP_KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyQ', 'KeyW'];
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const idx = CLIP_KEY_CODES.indexOf(e.code); if (idx < 0) return;
+  if (!document.body.classList.contains('m-full') || !ledOpen || dialogs > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.repeat) return;
+  const t = clipTab(), c = t && t.slots[idx];
+  if (!c) { toast('Ô ' + CLIP_KEYS[idx] + ' còn trống'); return; }
+  closeClipMenu(); clipGo(c, 'take');
+}, true);
+// GO / soi trước / menu ⋯ (14.5): giao diện chỉ gửi clipId, main tự tra clip rồi kiểm file (không tin đường dẫn). Không đụng nhạc (R11).
+async function clipGo(c, how) {
+  if (c.missing) { toast(c.type === 'tpl' ? 'Mẫu của clip này đã bị xoá: bấm ⋯ → Đổi mẫu để chọn mẫu khác' : c.type === 'fx' ? 'Hiệu ứng này không còn trong app: bấm ⋯ → Đổi hiệu ứng để chọn cái khác' : 'File của clip này bị mất hoặc đã đổi chỗ'); return; }
+  if (how !== 'preview' && c.type !== 'tpl' && ledOn === 'CLIP' && ledProg && clipIsClip(c, ledProg) && !ledFtbOn) { toast('Clip này đang chiếu trên LED'); return; }
+  const r = await clipCall('clipTake', [c.id, how]);
+  if (!r) toast(c.type === 'tpl' ? 'Không đưa được mẫu này lên LED' : c.type === 'fx' ? 'Không đưa được nền động này lên LED' : 'Không phát được clip này (file bị mất hoặc sai định dạng)');
+}
+// tô ô đang chiếu trên LED (đỏ) và ô đang soi trước (xanh) mà không vẽ lại lưới
+/** Clip đang chiếu / soi trước (theo id của mixer) có phải clip này của lưới không? Clip tpl: id mixer = 'tpl:<id mẫu>:<hash chữ>' nên so theo id mẫu (clip fx: 'fx:<id clip>:<hash>') (chữ điền lúc bấm GO nên hash đổi theo Thông tin lễ). */
+function clipIsClip(c, mc) { return !!c && !!mc && typeof mc.id === 'string' && (c.type === 'tpl' ? mc.id.startsWith('tpl:' + c.tplId + ':') : c.type === 'fx' ? mc.id.startsWith('fx:' + c.id + ':') : mc.id === c.id); }   // fx: id mixer = 'fx:<id clip lưới>:<hash màu/tốc độ>' nên đổi tuỳ chọn vẫn nhận ra đúng ô
+function markClipCells() {
+  const t = clipTab(); if (!t) return;
+  $('clipGrid').querySelectorAll('.ledcell.full').forEach(el => {
+    const c = t.slots[Number(el.dataset.slot)], live = !!c && ledOn === 'CLIP' && !!ledProg && clipIsClip(c, ledProg), prev = !!c && !!ledPrevClip && clipIsClip(c, ledPrevClip);
+    el.classList.toggle('live', live); el.classList.toggle('prev', prev && !live);
+    const g = el.querySelector('.cgo'); if (g) g.classList.toggle('on', live);
+  });
+}
+function closeClipMenu() {
+  const m = $('clipMenu'); if (!m || m.hidden) { clipMenuId = ''; return; }
+  if (typeof fxSpeedFlush === 'function') fxSpeedFlush();   // 19.5: tốc độ đang chờ gửi thì gửi nốt trước khi đóng
+  m.hidden = true; $('clipMRow').hidden = true; $('clipMFxRow').hidden = true; $('clipMFxOpt').setAttribute('aria-expanded', 'false'); clipMenuId = '';
+  $('clipGrid').querySelectorAll('.cmore[aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+function drawClipMenu(c) {
+  const tp = c.type === 'tpl', fxc = c.type === 'fx';
+  $('clipMLoop').hidden = tp || fxc; $('clipMAudio').hidden = tp || fxc; $('clipMTpl').hidden = !tp; $('clipMFx').hidden = !fxc;   // mẫu Template / nền động không có lặp/tiếng; thay bằng "Đổi mẫu…" / "Đổi hiệu ứng…"
+  $('clipMLoop').setAttribute('aria-checked', String(!!c.loop)); $('clipMAudio').setAttribute('aria-checked', String(!!c.audio));
+  $('clipMCut').disabled = !!c.missing;   // 19.4: nền động cũng Cut được (trước đó chưa phát được)
+  $('clipMFxOpt').hidden = !fxc || !!c.missing; if (!fxc || c.missing) { $('clipMFxRow').hidden = true; $('clipMFxOpt').setAttribute('aria-expanded', 'false'); }   // 19.5: ⚙ Tuỳ chọn nền (màu · tốc độ · theo nhịp) chỉ có ở nền động còn dùng được
+  if (fxc) {
+    const p = c.params || {};
+    $('clipMFxColor').value = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#18a0ff';
+    $('clipMFxSpeed').value = String(typeof p.speed === 'number' ? p.speed : 1); $('clipMFxSpeedV').textContent = fxSpeedText(p.speed);
+    $('clipMFxBeat').setAttribute('aria-checked', String(p.beat === true));
+  }
+}
+const fxSpeedText = v => (Math.round((typeof v === 'number' && isFinite(v) ? v : 1) * 10) / 10).toString().replace('.', ',') + '×';
+function openClipMenu(t, i, btn) {
+  const c = t.slots[i]; if (!c) return;
+  if (clipMenuId === c.id) { closeClipMenu(); return; }
+  closeLedMenu(); closeClipMenu();
+  clipMenuId = c.id; btn.setAttribute('aria-expanded', 'true');
+  const m = $('clipMenu'); m.dataset.tab = t.id; m.dataset.slot = String(i); m.hidden = false; $('clipMRow').hidden = true; $('clipMFxRow').hidden = true; $('clipMFxOpt').setAttribute('aria-expanded', 'false'); drawClipMenu(c);
+  // đặt menu ngay dưới nút ⋯, không tràn khỏi khung lưới
+  const box = $('clipBox').getBoundingClientRect(), r = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  let left = r.right - box.left - mw; left = Math.max(4, Math.min(left, box.width - mw - 4));
+  let vt = r.bottom + 6;   // toạ độ trên màn hình: ưu tiên dưới nút ⋯, không đủ chỗ thì lật lên trên, vẫn không đủ thì dán sát đáy màn hình (lấn lên trên khung lưới)
+  if (vt + mh > innerHeight - 4) vt = r.top - 6 - mh >= 4 ? r.top - 6 - mh : Math.max(4, innerHeight - 4 - mh);
+  const top = vt - box.top;
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+  const first = $('clipMCut').disabled ? [...m.querySelectorAll('.mitem:not(:disabled)')].find(el => !el.hidden) : $('clipMCut'); if (first) first.focus({ preventScroll: true });
+}
+const clipMenuClip = () => { const t = clipsData.tabs.find(x => x.id === $('clipMenu').dataset.tab); return t ? { tab: t, i: Number($('clipMenu').dataset.slot), c: t.slots[Number($('clipMenu').dataset.slot)] } : null; };
+$('clipMCut').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c) { clipGo(x.c, 'cut'); } };
+$('clipMLoop').onclick = async () => { const x = clipMenuClip(); if (!x || !x.c) return; const r = await clipCall('clipUpdate', [x.tab.id, x.i, { loop: !x.c.loop }]); if (r && r.clip) { const y = clipMenuClip(); if (y && y.c) drawClipMenu(y.c); } };
+$('clipMAudio').onclick = async () => { const x = clipMenuClip(); if (!x || !x.c) return; const r = await clipCall('clipUpdate', [x.tab.id, x.i, { audio: !x.c.audio }]); if (r && r.clip) { const y = clipMenuClip(); if (y && y.c) drawClipMenu(y.c); } };
+$('clipMTpl').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c) tplPickInto(x.tab.id, x.i, true); };
+$('clipMFx').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c) fxPickInto(x.tab.id, x.i, true); };
+// 19.5: ⚙ Tuỳ chọn nền động — màu chủ đạo · tốc độ · theo nhịp. Lưu TẠI CHỖ (clipUpdate + params, giữ id/tên clip); thiếu/hỏng thì main ép về mặc định.
+$('clipMFxOpt').onclick = () => { const row = $('clipMFxRow'); row.hidden = !row.hidden; $('clipMFxOpt').setAttribute('aria-expanded', String(!row.hidden)); if (!row.hidden) $('clipMFxColor').focus({ preventScroll: true }); const m = $('clipMenu'), r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 4) m.style.top = ((parseFloat(m.style.top) || 0) - (r.bottom - (innerHeight - 4))) + 'px'; };   // hàng mở ra làm menu cao thêm: kéo menu lên cho không tràn đáy màn hình
+async function clipFxSet(params) {
+  const x = clipMenuClip(); if (!x || !x.c || x.c.type !== 'fx') return null;
+  const r = await clipCall('clipUpdate', [x.tab.id, x.i, { params }]);
+  if (!(r && r.clip)) toast('Không đổi được tuỳ chọn nền động');
+  return r;
+}
+// Tốc độ: mỗi lần nhấn ←/→ trình duyệt bắn cả `input` lẫn `change`, nên KHÔNG gửi theo từng bước; chỉ gửi giá trị cuối sau 250 ms ngừng chỉnh (hoặc ngay khi menu đóng, để không mất).
+let fxSpeedT = 0, fxSpeedV = null;
+function fxSpeedFlush() { clearTimeout(fxSpeedT); fxSpeedT = 0; if (fxSpeedV == null) return; const v = fxSpeedV; fxSpeedV = null; clipFxSet({ speed: v }); }
+$('clipMFxColor').addEventListener('change', () => { clipFxSet({ color: $('clipMFxColor').value }); });
+$('clipMFxSpeed').addEventListener('input', () => { fxSpeedV = Number($('clipMFxSpeed').value); $('clipMFxSpeedV').textContent = fxSpeedText(fxSpeedV); clearTimeout(fxSpeedT); fxSpeedT = setTimeout(fxSpeedFlush, 250); });
+$('clipMFxBeat').onclick = async () => {
+  const x = clipMenuClip(); if (!x || !x.c || x.c.type !== 'fx') return;
+  const r = await clipFxSet({ beat: !(x.c.params && x.c.params.beat === true) });
+  if (r && r.clip) { const y = clipMenuClip(); if (y && y.c) drawClipMenu(y.c); }
+};
+$('clipMFxReset').onclick = async () => {
+  const x = clipMenuClip(); if (!x || !x.c || x.c.type !== 'fx') return;
+  let l = null; try { l = await bridge.call('fxList'); } catch (e) { l = null; }
+  const f = Array.isArray(l) ? l.find(q => q.id === x.c.fxId) : null;
+  const r = await clipFxSet({ color: f ? f.color : '#18a0ff', speed: 1 });
+  if (r && r.clip) { const y = clipMenuClip(); if (y && y.c) drawClipMenu(y.c); }
+};
+$('clipMRename').onclick = () => { const x = clipMenuClip(); if (!x || !x.c) return; $('clipMRow').hidden = false; $('clipMName').value = x.c.name; $('clipMName').focus({ preventScroll: true }); $('clipMName').select(); };
+async function clipMenuRename() {
+  const x = clipMenuClip(); if (!x || !x.c) return;
+  const name = $('clipMName').value.trim(); if (!name) { toast('Tên clip không được để trống'); return; }
+  const r = await clipCall('clipUpdate', [x.tab.id, x.i, { name }]);
+  if (r && r.clip) { closeClipMenu(); const b = $('clipGrid').querySelector('[data-slot="' + x.i + '"] .cmore'); if (b) b.focus({ preventScroll: true }); } else toast('Không đổi được tên clip');
+}
+$('clipMOk').onclick = clipMenuRename;
+$('clipMName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); clipMenuRename(); } });
+$('clipMDel').onclick = async () => {
+  const x = clipMenuClip(); if (!x || !x.c) return;
+  const name = x.c.name, r = await clipCall('clipClear', [x.tab.id, x.i]);
+  if (r && r.ok) { closeClipMenu(); toast('Đã bỏ clip ' + name + ' khỏi lưới (file vẫn còn trên máy)'); } else toast('Không xoá được clip');
+};
+document.addEventListener('mousedown', e => { if (!$('clipMenu').hidden && !e.target.closest('#clipMenu') && !e.target.closest('.cmore')) closeClipMenu(); }, true);
+// bàn phím khi menu clip mở: Escape đóng (focus về nút ⋯) · ↑/↓ chạy vòng · ←/→ không làm focus lạc (trừ lúc gõ tên)
+document.addEventListener('keydown', e => {
+  if ($('clipMenu').hidden || dialogs > 0) return;
+  const back = () => { const x = clipMenuClip(); closeClipMenu(); const b = x && $('clipGrid').querySelector('[data-slot="' + x.i + '"] .cmore'); if (b) b.focus({ preventScroll: true }); };
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); return; }
+  if (document.activeElement === $('clipMFxSpeed') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) { e.stopPropagation(); return; }   // 19.5: ←/→ chỉnh tốc độ, không bị chặn
+  if (document.activeElement === $('clipMName') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) { e.stopPropagation(); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); } return; }
+  const items = [...$('clipMenu').querySelectorAll('.mitem:not(:disabled), #clipMName:not([hidden]), #clipMFxColor, #clipMFxSpeed')].filter(el => !el.closest('[hidden]')), i = items.indexOf(document.activeElement);
+  e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus({ preventScroll: true });
+}, true);
+// Ảnh thu nhỏ (14.4): vẽ lần lượt từng clip chưa có ảnh (video tua tới 0,5 giây → canvas 160×90 → JPEG) rồi gửi main lưu; ô hiện ảnh khi main báo `clip-thumb`
+function clipThumbWant() {
+  for (const t of clipsData.tabs) for (const c of t.slots) {
+    if (!c) continue;
+    if (c.missing) { clipThumbTried.delete(c.id); continue; }
+    if ((c.type === 'local' || c.type === 'image') && !clipThumbUrl[c.id] && !clipThumbTried.has(c.id) && !clipThumbQ.includes(c.id)) clipThumbQ.push(c.id);
+  }
+  if (clipThumbQ.length && !clipThumbBusy) clipThumbRun();
+}
+async function clipThumbRun() {
+  clipThumbBusy = true;
+  while (clipThumbQ.length) {
+    const id = clipThumbQ.shift(); clipThumbTried.add(id);
+    try {
+      const m = await clipCall('clipMedia', [id]);
+      const data = m && await clipMakeThumb(m.url, m.kind);
+      if (data) await clipCall('saveThumb', [id, data]);
+    } catch (e) { /* clip này không vẽ được: bỏ qua */ }
+  }
+  clipThumbBusy = false;
+}
+function clipMakeThumb(url, kind) {
+  return new Promise(resolve => {
+    let el = null, tm = 0;
+    const done = v => { clearTimeout(tm); if (el) { try { if (el.pause) el.pause(); el.onerror = el.onload = el.onloadeddata = el.onseeked = null; el.removeAttribute('src'); if (el.load) el.load(); } catch (x) { /* bỏ qua */ } } resolve(v); };   // gỡ src để không giữ bộ nhớ/bộ giải mã
+    const draw = () => {
+      try {
+        const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight; if (!w || !h) return done(null);
+        const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, 160, 90);
+        const sc = Math.max(160 / w, 90 / h), dw = w * sc, dh = h * sc;   // phủ kín khung (cắt phần thừa), như background-size: cover
+        cx.drawImage(el, (160 - dw) / 2, (90 - dh) / 2, dw, dh);
+        done(cv.toDataURL('image/jpeg', 0.7));
+      } catch (x) { done(null); }
+    };
+    tm = setTimeout(() => done(null), 10000);
+    if (kind === 'image') { el = new Image(); el.crossOrigin = 'anonymous'; el.onload = draw; el.onerror = () => done(null); el.src = url; }
+    else {
+      el = document.createElement('video'); el.muted = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.onerror = () => done(null);
+      el.onloadeddata = () => { const d = el.duration, t = isFinite(d) && d > 0 ? Math.min(0.5, d / 2) : 0; if (t > 0.01) { el.onseeked = draw; el.currentTime = t; } else draw(); };
+      el.src = url;
+    }
+  });
+}
+// Đặt mẫu Template cưới vào lưới (GĐ16.10b): hộp chọn mẫu (có sẵn + của tôi) -> clipSetTpl. Chỉ lưu id mẫu; không lên sóng, không đụng nhạc (R11).
+async function tplPickInto(tabId, index, replace) {
+  let l = null; try { l = await bridge.call('tplList'); } catch (e) { l = null; }
+  const all = l ? [...(l.builtin || []), ...(l.user || [])] : [];
+  if (!all.length) { toast('Chưa có mẫu Template nào'); return; }
+  const list = [], put = (head, arr) => { if (!arr.length) return; list.push({ head }); arr.forEach(t => list.push({ label: t.name + (t.builtin ? '' : '  ★'), run: () => tplPlace(tabId, index, t) })); };
+  const groups = []; for (const t of (l.builtin || [])) { let g = groups.find(x => x.name === t.group); if (!g) groups.push(g = { name: t.group, arr: [] }); g.arr.push(t); }
+  groups.forEach(g => put(g.name, g.arr)); put('MẪU CỦA TÔI', l.user || []);
+  modal({ title: replace ? 'Đổi sang mẫu nào?' : 'Chọn mẫu đặt vào lưới clip', lines: [{ text: 'Chữ trong mẫu tự điền theo Thông tin lễ cưới mỗi lần bấm GO.', style: 'font-size:1rem' }], list, listCls: 'tplpick', buttons: [{ label: 'Đóng' }] });
+}
+async function tplPlace(tabId, index, t) {
+  const r = await clipCall('clipSetTpl', [tabId, index, t.id]);
+  if (r && r.clip) toast('Đã đặt mẫu \"' + t.name + '\" vào ô ' + (index + 1));
+  else toast(r && r.reason === 'NO_TPL' ? 'Mẫu này không còn nữa' : 'Không đặt được mẫu vào ô này');
+}
+$('clipTplAdd').onclick = () => { const t = clipTab(); if (!t) return; const i = t.slots.findIndex(c => !c); if (i < 0) { toast('Tab ' + t.name + ' đã đầy: xoá bớt một ô rồi thêm mẫu'); return; } tplPickInto(t.id, i, false); };
+// Đặt nền động LED FX vào lưới (GĐ19.4): hộp chọn có hình xem trước CHẠY THẬT (canvas nhỏ của renderer/fx-gen.js) -> clipSetFx. Chỉ lưu id hiệu ứng (+ màu/tốc độ mặc định); không lên sóng, không đụng nhạc (R11).
+// Hình xem trước: tối đa FX_THUMB_MAX cái chạy cùng lúc (cái ra khỏi vùng nhìn thì gỡ), đang cuộn thì tạm dừng, đóng hộp thì gỡ hết.
+const FX_THUMB_MAX = 6;
+async function fxPickInto(tabId, index, replace) {
+  let l = null; try { l = await bridge.call('fxList'); } catch (e) { l = null; }
+  const all = Array.isArray(l) ? l : [];
+  if (!all.length || !window.ytpFx) { toast('Chưa có nền động nào'); return; }
+  const list = [], groups = [];
+  for (const f of all) { let g = groups.find(x => x.name === f.group); if (!g) groups.push(g = { name: f.group, arr: [] }); g.arr.push(f); }
+  const order = [];
+  for (const g of groups) { list.push({ head: g.name.toUpperCase() }); for (const f of g.arr) { order.push(f); list.push({ label: f.name, run: () => fxPlace(tabId, index, f) }); } }
+  modal({ title: replace ? 'Đổi sang nền động nào?' : 'Chọn nền động đặt vào lưới clip', lines: [{ text: 'Nền động tự vẽ bằng code, không cần file. Màu và tốc độ chỉnh được sau ở menu ⋯.', style: 'font-size:1rem' }], list, listCls: 'fxpick', buttons: [{ label: 'Đóng' }] });
+  const dlg = $('modal').querySelector('.dlg'), box = dlg && dlg.querySelector('.dlist.fxpick'); if (!box) return;
+  const btns = [...box.querySelectorAll('button')], live = new Map();   // nút -> bộ vẽ đang chạy
+  btns.forEach((b, i) => {
+    const f = order[i]; if (!f) return;
+    const th = document.createElement('span'); th.className = 'fxth'; th.setAttribute('aria-hidden', 'true');
+    const nm = document.createElement('span'); nm.className = 'fxn'; nm.textContent = f.name; b.textContent = ''; b.append(th, nm); b.dataset.fx = f.id; b.title = f.group + ' · ' + f.name;
+    b.setAttribute('aria-label', f.name + ', nhóm ' + f.group);
+  });
+  const mountThumb = b => {
+    if (live.has(b) || live.size >= FX_THUMB_MAX) return;
+    const th = b.querySelector('.fxth'), f = order[btns.indexOf(b)]; if (!th || !f) return;
+    const m = window.ytpFx.mount(th, f.id, { color: f.color }); if (m) live.set(b, m);
+  };
+  const dropThumb = b => { const m = live.get(b); if (m) { try { m.destroy(); } catch (e) { /* bỏ qua */ } live.delete(b); } };
+  const visible = new Set();
+  const fill = () => { for (const b of btns) { if (live.size >= FX_THUMB_MAX) break; if (visible.has(b)) mountThumb(b); } };
+  const io = new IntersectionObserver(es => { for (const e of es) { if (e.isIntersecting) visible.add(e.target); else { visible.delete(e.target); dropThumb(e.target); } } fill(); }, { root: box, threshold: 0.2 });
+  btns.forEach(b => io.observe(b));
+  let st = 0;   // cuộn thì tạm dừng mọi hình xem trước, dừng cuộn 150 ms sau thì chạy lại
+  box.addEventListener('scroll', () => { live.forEach(m => m.pause()); clearTimeout(st); st = setTimeout(() => live.forEach(m => m.resume()), 150); }, { passive: true });
+  const cleanup = () => { clearTimeout(st); io.disconnect(); [...live.keys()].forEach(dropThumb); visible.clear(); mo.disconnect(); };
+  const mo = new MutationObserver(() => { if (!dlg.isConnected) cleanup(); });   // hộp đóng bằng cách nào (chọn, Đóng, Escape) cũng gỡ hết hình xem trước
+  mo.observe($('modal'), { childList: true, subtree: false, attributes: true });
+}
+async function fxPlace(tabId, index, f) {
+  const r = await clipCall('clipSetFx', [tabId, index, f.id]);
+  if (r && r.clip) toast('Đã đặt nền động \"' + f.name + '\" vào ô ' + (index + 1));
+  else toast(r && r.reason === 'NO_FX' ? 'Hiệu ứng này không còn nữa' : 'Không đặt được nền động vào ô này');
+}
+$('clipFxAdd').onclick = () => { const t = clipTab(); if (!t) return; const i = t.slots.findIndex(c => !c); if (i < 0) { toast('Tab ' + t.name + ' đã đầy: xoá bớt một ô rồi thêm nền động'); return; } fxPickInto(t.id, i, false); };
+async function clipPickInto(tabId, index) {
+  const r = await clipCall('clipPick', [tabId, index]);
+  if (!r) return;
+  const n = r.added.length;
+  if (n) toast('Đã thêm ' + n + ' clip' + (r.skipped ? ' · bỏ ' + r.skipped + ' file sai định dạng' : '') + (r.full ? ' · ' + r.full + ' file không còn chỗ trong tab' : ''));
+  else toast('Không thêm được: chọn video hoặc hình ảnh');
+}
+async function clipDropInto(tabId, index, paths) {
+  const r = await clipCall('clipFill', [tabId, index, paths]);
+  if (!r) { toast('Không thêm được clip'); return; }
+  const n = r.added.length;
+  toast(n ? 'Đã thêm ' + n + ' clip' + (r.skipped ? ' · bỏ ' + r.skipped + ' file sai định dạng' : '') + (r.full ? ' · ' + r.full + ' file không còn chỗ trong tab' : '') : 'Chỉ nhận video hoặc hình ảnh');
+}
+// menu ⋯ của tab đang chọn: đổi tên, màu, dời trái/phải, xoá (bấm 2 lần như bộ bài)
+function drawClipTabMenu() {
+  const t = clipTab(); if (!t) return;
+  const nm = $('clipTabName'); if (document.activeElement !== nm) nm.value = t.name;
+  const box = $('clipTabColors');
+  if (box.childElementCount !== CLIP_COLORS.length) {
+    box.textContent = '';
+    for (const c of CLIP_COLORS) { const b = document.createElement('button'); b.className = 'tsw nav'; b.dataset.color = c; b.setAttribute('role', 'menuitemradio'); b.style.setProperty('--tc', c); b.title = 'Màu ' + c; b.setAttribute('aria-label', 'Màu ' + c); b.onclick = () => { const cur = clipTab(); if (cur) clipCall('tabUpdate', [cur.id, { color: c }]); }; box.appendChild(b); }
+  }
+  for (const b of box.children) b.setAttribute('aria-checked', String(b.dataset.color === t.color));
+  const i = clipsData.tabs.findIndex(x => x.id === t.id);
+  $('clipTabL').disabled = i <= 0; $('clipTabR').disabled = i >= clipsData.tabs.length - 1;
+  const del = $('clipTabDel'); del.disabled = clipsData.tabs.length <= 1; del.classList.toggle('warn', clipDelArmed);
+  del.querySelector('b').textContent = clipDelArmed ? 'Xoá? Bấm lần nữa' : 'Xoá tab';
+  del.title = clipsData.tabs.length <= 1 ? 'Phải còn ít nhất 1 tab' : clipDelArmed ? 'Bấm lần nữa để xoá tab này và ' + t.count + ' clip trong đó (không xoá file trên máy)' : 'Xoá tab đang chọn cùng các clip trong đó (không xoá file trên máy)';
+}
+$('clipTabAdd').onclick = async () => { const r = await clipCall('tabAdd', ['']); if (r && r.tab) { clipTabId = r.tab.id; drawClips(); } else if (r && r.reason === 'FULL') toast('Tối đa 8 tab'); };
+$('clipTabMore').onclick = () => {
+  const open = $('clipTabMenu').hidden; closeLedMenu();
+  if (open) { $('clipTabMenu').hidden = false; $('clipTabMore').setAttribute('aria-expanded', 'true'); drawClipTabMenu(); $('clipTabName').focus({ preventScroll: true }); $('clipTabName').select(); }
+};
+async function clipTabRename() {
+  const t = clipTab(); if (!t) return;
+  const r = await clipCall('tabRename', [t.id, $('clipTabName').value]);
+  if (r && r.reason === 'DUP_NAME') { toast('Đã có tab tên này'); return; }
+  if (r && r.tab) { closeClipTabMenu(); $('clipTabMore').focus({ preventScroll: true }); }
+}
+$('clipTabOk').onclick = clipTabRename;
+$('clipTabName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); clipTabRename(); } });
+$('clipTabL').onclick = () => { const t = clipTab(), i = clipsData.tabs.findIndex(x => x.id === (t && t.id)); if (t && i > 0) clipCall('tabMove', [t.id, i - 1]); };
+$('clipTabR').onclick = () => { const t = clipTab(), i = clipsData.tabs.findIndex(x => x.id === (t && t.id)); if (t && i >= 0 && i < clipsData.tabs.length - 1) clipCall('tabMove', [t.id, i + 1]); };
+$('clipTabDel').onclick = async () => {
+  const t = clipTab(); if (!t) return;
+  if (!clipDelArmed) { clipDelArmed = true; clearTimeout(clipDelT); clipDelT = setTimeout(() => { clipDelArmed = false; drawClipTabMenu(); }, 3000); drawClipTabMenu(); return; }
+  clipDelArmed = false; clearTimeout(clipDelT);
+  const r = await clipCall('tabRemove', [t.id]);
+  if (r && r.ok) { closeClipTabMenu(); $('clipTabMore').focus({ preventScroll: true }); toast('Đã xoá tab ' + t.name); } else drawClipTabMenu();
+};
+document.addEventListener('mousedown', e => { if (!$('clipTabMenu').hidden && !e.target.closest('.cliptw')) closeClipTabMenu(); }, true);
+// bàn phím khi menu tab đang mở: Escape đóng · ↑/↓ chạy vòng trong các mục · ←/→ không làm focus lạc ra ngoài (trừ lúc đang gõ tên)
+document.addEventListener('keydown', e => {
+  if ($('clipTabMenu').hidden || dialogs > 0) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeClipTabMenu(); $('clipTabMore').focus(); return; }
+  if (document.activeElement === $('clipTabName') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) { e.stopPropagation(); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); } return; }
+  const items = [$('clipTabName'), ...$('clipTabMenu').querySelectorAll('.mitem:not(:disabled), .tsw')], i = items.indexOf(document.activeElement);
+  e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus({ preventScroll: true });
+}, true);
+bridge.on('clips-list', clipsNew);
+// Tải bài YouTube làm clip LED (GĐ14.10): menu chuột phải thẻ kết quả -> hàng tải -> tải xong tự vào ô trống đầu tiên của tab đang mở (toast, không hộp thoại)
+async function clipFromHit(h) {
+  const t = clipTab();
+  const r = await clipCall('clipFromYoutube', [{ videoId: h.videoId, title: h.title }, t ? t.id : '']);
+  if (!r) { toast('Không tải được clip LED'); return; }
+  if (!r.ok) { toast(r.reason === 'NOMODE' ? 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL' : r.reason === 'BUSY' ? 'Đang chờ tải quá nhiều clip, thử lại sau' : 'Không tải được clip LED'); return; }
+  if (r.state === 'queued') toast('Đang tải về làm clip LED' + (t ? ' (vào tab ' + t.name + ')' : '') + ': ' + h.title);
+  else if (r.state === 'already') toast('Bài này đang chờ tải làm clip LED');
+}
+function clipDlMsg(r) {
+  if (r.ok) return 'Đã thêm clip "' + r.name + '" vào tab ' + r.tabName + ', ô ' + (r.index + 1);
+  const nm = r.name ? '"' + r.name + '"' : 'bài này';
+  switch (r.reason) {
+    case 'FULL': return 'Tab ' + r.tabName + ' đã đầy: xoá bớt một ô rồi bấm lại "Tải về làm clip LED" cho ' + nm + ' (không phải tải lại)';
+    case 'NO_TAB': return 'Mọi tab clip đều đã đầy: xoá bớt một ô rồi bấm lại "Tải về làm clip LED" cho ' + nm;
+    case 'AUDIO': return nm + ' chỉ có tiếng, không dùng làm clip LED được';
+    case 'NOFILE': return 'Tải xong nhưng không thấy file của ' + nm;
+    default: return 'Không tải được ' + nm + ' làm clip LED';
+  }
+}
+bridge.on('clip-dl', r => { if (r && typeof r === 'object') toast(clipDlMsg(r)); });
+bridge.on('clip-thumb', d => { if (d && typeof d.id === 'string' && typeof d.url === 'string') { clipThumbUrl[d.id] = d.url; drawClips(); } });
+(async () => { try { const m = await bridge.call('clipThumbs'); if (m && typeof m === 'object') clipThumbUrl = m; } catch (e) { /* chưa có ảnh nào */ } try { clipsNew(await bridge.call('clipsList')); } catch (e) { /* giữ trống */ } })();
 bridge.on('mode', drawMode);
 bridge.call('getMode').then(drawMode).catch(() => {});
 
@@ -839,7 +1529,11 @@ $('b-repeat').onclick = () => bridge.call('setRepeat', [!(snap && snap.repeat)])
 let volDrag = false;
 $('volRange').addEventListener('pointerdown', () => { volDrag = true; });
 window.addEventListener('pointerup', () => { volDrag = false; });
-$('volRange').addEventListener('input', () => bridge.call('setVolume', [Number($('volRange').value)]));
+$('volRange').addEventListener('input', () => {
+  if (snap && snap.masterLock) { $('volRange').value = snap.volume; toast('Âm lượng đang khoá 🔒'); return; }
+  bridge.call('setVolume', [Number($('volRange').value)]);
+});
+$('volRange').title = 'Âm lượng · chuột phải (hoặc phím V): mở Master âm thanh';
 $('b-voldn').onclick = () => bridge.call('changeVolume', [-5]);
 $('b-volup').onclick = () => bridge.call('changeVolume', [5]);
 $('bar').onclick = e => {
@@ -856,8 +1550,93 @@ function showVolume(v) {
 }
 
 // ------------------------------------------------------------------ cài đặt
+// Loa ra (GĐ15.6): chọn thiết bị âm thanh cho nhạc + clip LED + hiệu ứng riêng. Chỉ hiện ở FULL/KMIX (R9); KARAOKE giữ nguyên menu cũ.
+async function sinkDevices() { try { return window.ytpSinks.outputs(await navigator.mediaDevices.enumerateDevices()); } catch (e) { return []; } }
+const inKaraoke = () => document.body.classList.contains('m-karaoke');   // R6: ẩn/hiện theo class của <body>
+const SINK_AUTO_LABEL = 'Tự động (HDMI nếu có, không thì mặc định Windows)';
+function sinkName(id, devs) { if (!id || id === 'default') return 'Tự động'; const d = devs.find(x => x.id === id); return d ? d.label : 'Thiết bị đã chọn'; }
+async function showPreviewSink() {
+  const pv = (await bridge.call('getPreviewMonitor')) || { on: false, sink: 'default' }, devs = await sinkDevices();
+  const list = devs.map(d => ({ label: (pv.sink === d.id ? '✓ ' : '') + d.label, run: async () => { const r = await bridge.call('setPreviewMonitor', [{ sink: d.id, programId: (sinkApply.applied() || {}).id }]); applyPreviewMonitor(r); toast(r.block ? 'Thiết bị này trùng loa ra, không bật nghe trước' : 'Tai nghe: ' + d.label); showAudioOut(); } }));
+  list.push({ label: 'Quay lại', run: showAudioOut });
+  modal({ title: 'Thiết bị tai nghe nghe trước', lines: [{ text: 'Chỉ nghe clip trong Preview. Không chọn thiết bị đang là loa ra.', style: 'font-size:1rem' }], list });
+}
+// 15.8: xin quyền micro đúng một lần chỉ để thấy tên thiết bị (dừng track ngay, không ghi âm), rồi áp lại loa ra + tai nghe và vẽ lại hộp thoại.
+const REVEAL_MSG = { UNSUPPORTED: 'Máy này không hỗ trợ đọc tên thiết bị.', DENIED: 'Quyền bị từ chối nên chưa thấy được tên thiết bị.', NO_MIC: 'Máy không có micro nên Windows không cho biết tên thiết bị. Vẫn chọn được theo tên tạm.', TIMEOUT: 'Hết thời gian chờ, thử lại sau.', FAIL: 'Không đọc được tên thiết bị.' };
+async function revealSinkNames() {
+  toast('Đang đọc tên thiết bị…');
+  const r = await window.ytpSinks.revealNames(navigator.mediaDevices);
+  if (r.ok) { try { await sinkApply.apply(); await pvApply.apply(); } catch (e) { /* ignore */ } toast('Đã hiện tên thiết bị âm thanh'); }
+  else toast(REVEAL_MSG[r.reason] || REVEAL_MSG.FAIL);
+  showAudioOut();
+}
+async function showAudioOut() {
+  const cur = await bridge.call('getAudioSink'), devs = await sinkDevices();
+  const pick = (id, label) => async () => { const r = await bridge.call('setAudioSink', [id]); audioSinkId = r; toast('Loa ra: ' + label); showAudioOut(); };
+  const mark = on => (on ? '✓ ' : '') ;
+  const list = [{ label: mark(cur === 'default') + SINK_AUTO_LABEL, run: pick('default', 'Tự động') }];
+  for (const d of devs) list.push({ label: mark(cur === d.id) + d.label, run: pick(d.id, d.label) });
+  // 15.8: nút xin quyền một lần để Windows/Chromium cho thấy tên thiết bị; chỉ hiện khi còn thiếu tên (đủ tên thì không bày nút thừa)
+  const needNames = window.ytpSinks.needNames(await navigator.mediaDevices.enumerateDevices().catch(() => []));
+  if (needNames) list.push({ label: 'Hiện tên thiết bị âm thanh', run: revealSinkNames });
+  const lines = [{ text: 'Áp cho nhạc, clip Bàn LED và hiệu ứng âm thanh riêng. Chọn tay thì thắng chọn tự động.', style: 'font-size:1rem' }];
+  if (snap && snap.backend === 'iframe') lines.push({ text: 'Đang dùng khung YouTube nhúng: tiếng YouTube không đổi được loa (chỉ clip LED và hiệu ứng riêng đổi được).', style: 'font-size:1rem' });
+  if (devs.length === 0) lines.push({ text: 'Chưa liệt kê được thiết bị nào. Bấm "Hiện tên thiết bị âm thanh" để cho phép app đọc danh sách.', style: 'font-size:1rem' });
+  else if (devs.some(d => !d.named)) lines.push({ text: 'Windows chưa cho biết tên thiết bị nên đang hiện tên tạm. Bấm "Hiện tên thiết bị âm thanh" để thấy tên thật.', style: 'font-size:1rem' });
+  // Tai nghe nghe trước (15.7): chỉ nghe clip trong Preview; chặn nếu trùng loa ra
+  const pv = (await bridge.call('getPreviewMonitor')) || { on: false, sink: 'default' };
+  const BLOCK = { NO_DEVICE: 'Chưa chọn tai nghe: hãy chọn thiết bị tai nghe trước.', SAME_AS_PROGRAM: 'Tai nghe trùng loa ra: nghe trước sẽ lọt ra loa sân khấu. Hãy chọn thiết bị khác.' };
+  const setPv = async o => { const r = await bridge.call('setPreviewMonitor', [{ ...o, programId: (sinkApply.applied() || {}).id }]); applyPreviewMonitor(r); if (r.block) { modal({ title: 'Chưa bật được nghe trước', lines: [BLOCK[r.block] || 'Không bật được.'], list: [{ label: 'Chọn tai nghe', run: showPreviewSink }, { label: 'Đóng' }] }); return; } showAudioOut(); };
+  list.splice(list.length, 0, { label: 'Tai nghe nghe trước (Preview): ' + (pv.on ? 'BẬT' : 'TẮT'), run: () => setPv({ on: !pv.on }) });
+  list.push({ label: 'Thiết bị tai nghe: ' + (pv.sink === 'default' ? 'chưa chọn' : sinkName(pv.sink, devs)), run: showPreviewSink });
+  list.push({ label: 'Xong' });
+  modal({ title: 'Loa ra', lines, list });
+}
+// Kích thước xuất ra LED (GĐ17.8): Tự động (lấp đầy cửa sổ LED) hoặc nhập Rộng × Cao (điểm ảnh, sát góc trên-trái). Chỉ hiện ở FULL/KMIX (R9); KARAOKE giữ nguyên Cài đặt cũ.
+// Logic ở main (setLedSize / outputs.parseSizeText); đây chỉ là vỏ giao diện. Map LED đang dùng thì cỡ theo Map đó, cỡ chọn ở đây áp dụng khi bỏ Map.
+async function ledSizeInfo() { try { return (await bridge.call('getLedOutput')) || null; } catch (e) { return null; } }
+async function applyLedSize(text) {
+  const r = await bridge.call('setLedSize', [text]);
+  if (!r || r.error) return { ok: false };
+  return { ok: true, label: r.size ? r.size.label : '', clamped: !!r.clamped, auto: !!(r.canvas && r.canvas.mode === 'auto'), crop: !!(r.crop && r.crop.over) };
+}
+function showLedSizeCustom(prefill, bad) {
+  modal({
+    title: 'Nhập kích thước xuất ra LED',
+    lines: [{ text: bad ? 'Chưa đúng dạng. Nhập Rộng × Cao, ví dụ 1280 × 384 (từ 16 đến 16384 × 8192 điểm ảnh).' : 'Nhập đúng số điểm ảnh của màn LED, ví dụ 10 × 3 tấm P3 = 1280 × 384.', style: 'font-size:1rem' + (bad ? ';color:#ff8a80' : '') }],
+    input: { placeholder: 'Rộng × Cao, ví dụ 1280 × 384', value: prefill || '', id: 'ledSizeIn' },
+    buttons: [
+      { label: 'Áp dụng', primary: true, run: async v => {
+        const r = await applyLedSize(v);
+        if (!r.ok) { showLedSizeCustom(v, true); return; }
+        toast('Xuất ra LED: ' + r.label + (r.clamped ? ' (đã chỉnh về cỡ cho phép)' : '') + (r.crop ? ' — lớn hơn màn LED, hình bị cắt' : '')); showLedSize();
+      } },
+      { label: 'Hủy', run: showLedSize }
+    ]
+  });
+}
+async function showLedSize() {
+  const info = await ledSizeInfo();
+  const cv = info && info.canvas && info.canvas.mode === 'custom' ? info.canvas : null;
+  const presetId = info ? info.presetId : null;
+  const mark = on => (on ? '✓ ' : '');
+  const pick = (text, label) => async () => { const r = await applyLedSize(text); toast(r.ok ? 'Xuất ra LED: ' + (label || r.label) : 'Không đặt được kích thước này'); showLedSize(); };
+  const lines = [{ text: 'Nhập đúng số điểm ảnh của màn LED. Hình xuất ở góc trên bên trái cửa sổ LED, đúng vùng bộ xử lý LED lấy hình; phần còn lại của cửa sổ để đen.', style: 'font-size:1rem' }];
+  if (info && info.size && info.size.source === 'MAP') lines.push({ text: 'Đang dùng cấu hình Map LED "' + info.size.name + '" (' + info.size.label + ') nên kích thước theo cấu hình đó. Cỡ chọn ở đây áp dụng khi bỏ cấu hình trong Map LED.', style: 'font-size:1rem;color:#e6c675' });
+  if (info && info.scale && info.scale.warn) lines.push({ text: info.scale.warn, style: 'font-size:1rem;color:#ffcc80' });
+  if (info && info.crop && info.crop.text) lines.push({ text: '⚠ ' + info.crop.text, style: 'font-size:1rem;color:#ffcc80' });   // 17.10: canvas lớn hơn màn LED
+  const list = [{ label: mark(!cv) + 'Tự động (lấp đầy cửa sổ LED)', run: pick('auto', 'Tự động') }];
+  for (const p of (info && info.presets) || []) list.push({ label: mark(presetId === p.id) + p.name, run: pick(p.w + 'x' + p.h, p.w + ' × ' + p.h) });
+  const custom = !!cv && !presetId;
+  list.push({ label: mark(custom) + 'Nhập Rộng × Cao…' + (custom ? ' (đang là ' + cv.w + ' × ' + cv.h + ')' : ''), run: () => showLedSizeCustom(cv ? cv.w + ' x ' + cv.h : '', false) });
+  list.push({ label: 'Xong' });
+  modal({ title: 'Kích thước xuất ra LED', lines, list });
+}
 async function showSettings() {
   const s = await bridge.call('getSettings');
+  const sinkLbl = !inKaraoke() ? sinkName(s.audioSink, await sinkDevices()) : '';
+  const ledInfo = !inKaraoke() ? await ledSizeInfo() : null;   // 17.8: chỉ hỏi main khi FULL/KMIX
+  const ledSizeLbl = ledInfo && ledInfo.size ? ledInfo.size.label + (ledInfo.size.source === 'MAP' ? ' (theo Map LED)' : '') : 'Tự động';
   const again = fn => async () => { await fn(); showSettings(); };
   const nextOf = (arr, v) => arr[(arr.indexOf(v) + 1) % arr.length];
   modal({
@@ -873,6 +1652,8 @@ async function showSettings() {
       { label: 'Số bài mỗi hàng kết quả: ' + s.gridCols, run: again(() => bridge.call('setSetting', ['gridCols', s.gridCols === 3 ? 2 : s.gridCols === 2 ? 1 : 3])) },
       { label: 'Tự phóng lớn video sau: ' + (s.fullscreenSec === 0 ? 'TẮT' : s.fullscreenSec + ' giây'), run: again(() => { lastControlAt = Date.now(); return bridge.call('setSetting', ['fullscreenSec', nextOf([3, 5, 10, 15, 30, 60, 0], s.fullscreenSec)]); }) },
       { label: 'Xuất ra màn hình ngoài (HDMI): ' + (s.tvOutput === 'OFF' ? 'TẮT' : 'TỰ ĐỘNG') + (tvActive ? ' · đang xuất' : ''), run: again(() => bridge.call('setSetting', ['tvOutput', s.tvOutput === 'OFF' ? 'AUTO' : 'OFF'])) },
+      ...(!inKaraoke() ? [{ label: 'Loa ra: ' + sinkLbl, run: showAudioOut }] : []),
+      ...(!inKaraoke() ? [{ label: 'Kích thước xuất ra LED: ' + ledSizeLbl, run: showLedSize }] : []),
       { label: 'Báo cáo lỗi / nhật ký phát video', run: showReport },
       { label: 'Khôi phục thể loại mặc định', run: async () => { await bridge.call('catsReset'); selCat = -1; toast('Đã khôi phục các thể loại mặc định'); } },
       { label: 'Đặt lại ghép nối (ngắt mọi điện thoại)', run: () => modal({
@@ -992,8 +1773,10 @@ document.addEventListener('keydown', e => {
   if (e.key === 'MediaPlayPause') { bridge.call(snap && snap.state === 'PAUSED' ? 'resume' : 'pause'); if (fullscreen) exitFullscreen(); return; }
   if (e.key === 'MediaTrackNext') { bridge.call('skip'); return; }
   { const t = e.target; if (t !== $('q') && ((t instanceof HTMLInputElement && ['text', 'number', 'search', 'email', 'url', 'tel', 'password'].includes(t.type)) || t instanceof HTMLTextAreaElement)) return; }   // đang gõ vào ô nhập khác (vd. "Cắt … ms" của Stinger, 13.14): số/chữ không được thành phím tắt (1–9 hiệu ứng, M, O, W, F, +/-…)
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.key === 'o' || e.key === 'O') && (document.body.classList.contains('m-full') || document.body.classList.contains('m-kmix'))) { e.preventDefault(); if (!e.repeat) projectRun(e.key === 's' || e.key === 'S' ? 'save' : 'open'); return; }   // GĐ20.5: Ctrl+S Lưu dự án, Ctrl+O Mở dự án — chỉ ở FULL/KMIX (KARAOKE giữ nguyên như cũ); không hoạt động khi đang có hộp thoại (dòng dialogs ở đầu)
   if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); mcKeyDown(e); return; }
   if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); if (!e.repeat) doFadeOut(); return; }
+  if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (!e.repeat) toggleLongView(); return; }   // GĐ21L.2: phím L mở/đóng Long View (cả 3 chế độ)
   if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'w' || e.key === 'W')) { e.preventDefault(); if (!e.repeat) toggleBannerKey(); return; }
   if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key.length === 1 && e.key >= '1' && e.key <= '9') { e.preventDefault(); if (!e.repeat) sfxKey(Number(e.key)); return; } // chạy cả khi đang phóng lớn, không thoát phóng lớn
   if (fullscreen) { e.preventDefault(); if (Date.now() - fsAt > 150) exitFullscreen(); return; }
@@ -1202,6 +1985,143 @@ function openBannerDialog() {
   setTimeout(() => ta.focus(), 0);
 }
 
+// ------------------------------------------------------------------ Thông tin lễ cưới (GĐ16.6): nhập một lần, mọi mẫu Template tự điền
+// Số ô và giới hạn chữ khớp main/templates.js (EVENT_TEXT / EVENT_MULTI); scripts/tpl-event-test.js kiểm hai bên luôn bằng nhau.
+const TPL_EVENT_FIELDS = [
+  ['loaiLe', 'Loại lễ', 40, 'Lễ Vu Quy, Lễ Tân Hôn, Sinh nhật…', 'wide'],
+  ['chuRe', 'Chú rể (hoặc tên người chính)', 40, 'Nguyễn Minh Tuấn'],
+  ['coDau', 'Cô dâu', 40, 'Trần Thị Thu Hà'],
+  ['ngay', 'Ngày dương lịch', 0, '', 'date'],
+  ['gio', 'Giờ', 20, '10:30 hoặc 17h30'],
+  ['diaDiem', 'Địa điểm', 120, 'Nhà hàng tiệc cưới Hoa Sen, 25 Nguyễn Huệ', 'wide'],
+  ['nhaTrai', 'Nhà trai', 60, ''],
+  ['nhaGai', 'Nhà gái', 60, ''],
+  ['boNhaTrai', 'Ông (bố) nhà trai', 40, ''],
+  ['meNhaTrai', 'Bà (mẹ) nhà trai', 40, ''],
+  ['boNhaGai', 'Ông (bố) nhà gái', 40, ''],
+  ['meNhaGai', 'Bà (mẹ) nhà gái', 40, ''],
+  ['loiChuc', 'Lời chúc (tối đa 3 dòng)', 80, 'Trăm năm hạnh phúc', 'multi']
+];
+const TPL_LOAI_LE = ['Lễ Vu Quy', 'Lễ Tân Hôn', 'Lễ Thành Hôn', 'Lễ Ăn Hỏi', 'Lễ Đạm Ngõ', 'Lễ Đính Hôn', 'Lễ Gia Tiên', 'Sinh nhật', 'Thôi nôi', 'Tiệc cảm ơn'];
+const tplEventFilled = ev => !!ev && TPL_EVENT_FIELDS.some(f => String(ev[f[0]] || '').trim());
+let tplEventCache = null;   // bản sao thông tin lễ đã lưu (cho dòng phụ ở menu ⚙)
+function drawTplEventSub() {
+  const el = $('ledTplEventSub'); if (!el) return;
+  const e = tplEventCache;
+  el.textContent = tplEventFilled(e)
+    ? [e.chuRe && e.coDau ? e.chuRe + ' & ' + e.coDau : (e.chuRe || e.coDau || e.loaiLe), e.ngay ? e.ngay.split('-').reverse().join('/') : ''].filter(Boolean).join(' · ')
+    : 'Nhập một lần, mọi mẫu Template tự điền chữ và âm lịch.';
+}
+(async () => { try { const r = await bridge.call('tplEventGet'); if (r && r.event) { tplEventCache = r.event; drawTplEventSub(); } } catch (e) { /* chưa có: giữ dòng mặc định */ } })();
+
+async function openTplEventDialog() {
+  const root = $('modal');
+  if (!root.hidden) return;
+  const prevFocus = document.activeElement;
+  let saved = {}, armDel = false, armEsc = false, busy = false;
+  try { const r = await bridge.call('tplEventGet'); saved = (r && r.event) || {}; } catch (e) { saved = {}; }
+  if (!root.hidden) return;   // trong lúc chờ có hộp khác mở
+
+  const dlg = document.createElement('div');
+  dlg.className = 'dlg edlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Thông tin lễ cưới');
+  const h = document.createElement('h2'); h.textContent = 'Thông tin lễ cưới';
+  const note = document.createElement('p'); note.className = 'enote'; note.textContent = 'Nhập một lần: mọi mẫu Template tự điền chữ. Ô nào để trống thì dòng đó tự ẩn. Thứ và âm lịch tự tính từ ngày dương.';
+  const grid = document.createElement('div'); grid.className = 'egrid';
+  const inputs = {};
+  for (const [key, label, max, ph, kind] of TPL_EVENT_FIELDS) {
+    const lab = document.createElement('label'); lab.className = 'efield' + (kind === 'wide' || kind === 'multi' ? ' wide' : '');
+    const sp = document.createElement('span'); sp.className = 'blbl'; sp.textContent = label.toUpperCase();
+    let el;
+    if (kind === 'multi') { el = document.createElement('textarea'); el.rows = 3; }
+    else { el = document.createElement('input'); el.type = kind === 'date' ? 'date' : 'text'; }
+    if (kind === 'date') { el.min = '1900-01-01'; el.max = '2199-12-31'; }
+    else { el.maxLength = kind === 'multi' ? max * 3 + 2 : max; el.autocomplete = 'off'; el.spellcheck = false; }
+    el.placeholder = ph; el.dataset.k = key; el.value = saved[key] || '';
+    if (key === 'loiChuc') el.title = 'Mỗi dòng tối đa ' + max + ' chữ, tối đa 3 dòng';
+    if (key === 'loaiLe') el.setAttribute('list', 'tplLoaiLeList');
+    lab.append(sp, el); grid.appendChild(lab); inputs[key] = el;
+  }
+  const dl = document.createElement('datalist'); dl.id = 'tplLoaiLeList'; for (const v of TPL_LOAI_LE) { const o = document.createElement('option'); o.value = v; dl.appendChild(o); }
+  const derived = document.createElement('div'); derived.className = 'ederived'; derived.setAttribute('aria-live', 'polite');
+  const stat = document.createElement('div'); stat.className = 'bstat';
+  const btns = document.createElement('div'); btns.className = 'dbtns';
+  const mk = (cls, label, on) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = on; return b; };
+
+  const values = () => { const o = {}; for (const f of TPL_EVENT_FIELDS) o[f[0]] = inputs[f[0]].value; return o; };
+  const norm = v => String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim();
+  const dirty = () => TPL_EVENT_FIELDS.some(f => norm(inputs[f[0]].value) !== norm(saved[f[0]]));
+  const setStat = (t, cls) => { stat.className = 'bstat' + (cls ? ' ' + cls : ''); stat.textContent = t; };
+  const drawBtns = () => { saveBtn.disabled = busy; clearBtn.disabled = busy || !(tplEventFilled(saved) || tplEventFilled(values())); clearBtn.textContent = armDel ? 'BẤM LẠI ĐỂ XOÁ HẾT' : 'XOÁ HẾT'; };
+
+  let descSeq = 0;
+  async function drawDerived() {
+    const iso = inputs.ngay.value, my = ++descSeq;
+    if (!iso) { derived.className = 'ederived'; derived.textContent = 'Chưa chọn ngày: mẫu sẽ không hiện thứ, ngày và âm lịch.'; return; }
+    let d = null; try { d = await bridge.call('tplDescribe', [iso]); } catch (e) { d = null; }
+    if (my !== descSeq) return;   // đã đổi ngày tiếp
+    if (!d) { derived.className = 'ederived bad'; derived.textContent = 'Ngày này chưa dùng được (chỉ nhận ngày dương từ 1900 đến 2199).'; return; }
+    derived.className = 'ederived ok';
+    derived.textContent = d.thu + ', ' + d.ngayDL + '  ·  Âm lịch: ' + d.amLich;
+  }
+
+  const saveBtn = mk('dbtn primary', 'LƯU', save);
+  const clearBtn = mk('dbtn', 'XOÁ HẾT', async () => {
+    if (!armDel) { armDel = true; drawBtns(); return; }
+    armDel = false; busy = true; drawBtns();
+    try { const r = await bridge.call('tplEventClear'); saved = (r && r.event) || {}; tplEventCache = saved; drawTplEventSub(); } catch (e) { busy = false; setStat('Không xoá được: ' + e.message); drawBtns(); return; }
+    for (const f of TPL_EVENT_FIELDS) inputs[f[0]].value = saved[f[0]] || '';
+    busy = false; armEsc = false; drawDerived(); drawBtns(); setStat('Đã xoá thông tin lễ.');
+  });
+  const closeBtn = mk('dbtn', 'ĐÓNG', () => close());
+  btns.append(saveBtn, clearBtn, closeBtn);
+
+  async function save() {
+    if (busy) return;
+    busy = true; drawBtns();
+    try {
+      const r = await bridge.call('tplEventSet', [values()]);
+      if (!r || !r.event) throw new Error('không có phản hồi');
+      saved = r.event; tplEventCache = saved; drawTplEventSub();
+      // ô nào bị main làm sạch (cắt chữ dài, bỏ ngày sai, ép 3 dòng) thì hiện lại đúng giá trị đã lưu
+      for (const f of TPL_EVENT_FIELDS) if (norm(inputs[f[0]].value) !== norm(saved[f[0]])) inputs[f[0]].value = saved[f[0]] || '';
+      armEsc = false; armDel = false; drawDerived(); setStat('Đã lưu. Các mẫu Template sẽ dùng thông tin này.', 'live');
+    } catch (e) { setStat('Không lưu được: ' + e.message); }
+    busy = false; drawBtns();
+  }
+
+  dlg.append(h, note, grid, dl, derived, stat, btns);
+  const onKey = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      if (dirty() && !armEsc) { armEsc = true; setStat('Có thay đổi chưa lưu. Bấm Esc lần nữa để bỏ, hoặc bấm LƯU.'); return; }
+      close();
+    }
+    else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); e.stopPropagation(); save(); }
+    else if (e.key === 'Enter' && e.target === inputs.loiChuc && inputs.loiChuc.value.split('\n').length >= 3) { e.preventDefault(); e.stopPropagation(); setStat('Lời chúc tối đa 3 dòng.'); }   // không cho xuống dòng thứ 4 (kẻo chữ gõ tiếp bị dính vào dòng 3)
+    else if (e.key === 'Enter' && !e.repeat && e.target && e.target.tagName === 'INPUT' && dlg.contains(e.target)) {
+      e.preventDefault(); e.stopPropagation();   // Enter ở ô một dòng: xuống ô kế (nhập nhanh); ô cuối thì lưu
+      const els = TPL_EVENT_FIELDS.map(f => inputs[f[0]]), i = els.indexOf(e.target);
+      if (i >= 0 && i < els.length - 1) els[i + 1].focus(); else save();
+    }
+  };
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    root.hidden = true; root.innerHTML = ''; dialogs = Math.max(0, dialogs - 1); lastControlAt = Date.now();
+    if (prevFocus && prevFocus.isConnected) prevFocus.focus();
+  }
+  dlg.addEventListener('input', e => {
+    armEsc = false; armDel = false;
+    if (e.target === inputs.loiChuc) { const ls = inputs.loiChuc.value.split('\n'); if (ls.length > 3) inputs.loiChuc.value = ls.slice(0, 3).join('\n'); }
+    if (e.target === inputs.ngay) drawDerived();
+    if (stat.textContent) setStat('');
+    drawBtns();
+  });
+  document.addEventListener('keydown', onKey, true);
+  root.innerHTML = ''; root.appendChild(dlg); root.hidden = false; dialogs++;
+  drawDerived(); drawBtns();
+  setTimeout(() => inputs.loaiLe.focus(), 0);
+}
+
 // ------------------------------------------------------------------ nhạc / video có sẵn trong máy
 const L_EXTS = 'mp3, m4a, wav, flac, ogg, opus, aac · mp4, mkv, webm, mov, m4v';
 const lnorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/đ/g, 'd');
@@ -1238,8 +2158,8 @@ function openLibraryDialog() {
   const bgName = q('.lbgname'), bgOffBtn = q('[data-r="bgOff"]');
   let bg = null;
   function drawBg() {
-    bgName.textContent = bg ? (bg.type === 'video' ? '🎞 ' : '🖼 ') + bg.name : 'Chưa chọn (dùng nền tím có nốt nhạc)';
-    bgName.title = bg ? bg.file : '';
+    bgName.textContent = bg ? (bg.type === 'tpl' ? '💍 Template: ' : bg.type === 'video' ? '🎞 ' : '🖼 ') + bg.name : 'Chưa chọn (dùng nền tím có nốt nhạc)';
+    bgName.title = bg ? (bg.type === 'tpl' ? 'Màn chờ là mẫu Template' : bg.file) : '';
     bgOffBtn.disabled = !bg;
   }
   const setBgState = (b, note) => { bg = b || null; drawBg(); if (note) setMsg(note); };
@@ -1331,6 +2251,166 @@ function openLibraryDialog() {
   bridge.call('bgGet').then(b => { bg = b || null; drawBg(); }).catch(() => {});
 }
 $('libBtn').onclick = openLibraryDialog;
+
+// ------------------------------------------------------------------ GĐ21A.3 — TỰ CHẠY: hộp thoại riêng mở từ menu LED ▾ của Bàn LED (R3, không thêm nút lên thanh trên)
+// Danh sách ô clip (hoặc các lá clip/mẫu của một bộ bài, 21A.4) lần lượt lên LED. Dữ liệu thật + bộ hẹn giờ ở main (main/autorunctl.js); đây chỉ vẽ lại và gửi lệnh: getAutoRun / setAutoRun / autoRunStart / autoRunStop / autoRunNext.
+// Đóng hộp thoại KHÔNG dừng Tự chạy (chạy ở main). Sửa danh sách khi đang chạy chỉ áp dụng từ lần Bắt đầu sau (bộ chạy giữ bản chụp lúc bắt đầu).
+let arView = { running: false, total: 0, index: -1, clipId: '', waitingEnded: false, holding: false, mcLocked: false, cycle: 0, reason: '', source: 'list', deckId: '', deckName: '', cardId: '', ignored: 0 };
+let arSrcDeck = '';   // 21A.4: nguồn đã chọn ở hộp Tự chạy: '' = danh sách ô clip, còn lại = id bộ bài (nhớ giữa các lần mở hộp)
+function arMenuSub() { const st = window.AutoRunUI.statusText(arView); $('ledSysAutoSub').textContent = arView.running ? st.text : 'Cho các ô clip lần lượt lên LED, tự sang mục kế.'; }
+bridge.on('autorun', v => { if (!v || typeof v !== 'object') return; arView = v; arMenuSub(); if (arDlg) arDlg.setView(v); });
+bridge.on('autorun-skip', d => { toast(window.AutoRunUI.skipText(d && d.name, d && d.why, d && d.cardId ? 'deck' : 'list')); });
+function openAutoRunDialog() {
+  const root = $('modal');
+  if (!root.hidden) return;
+  const U = window.AutoRunUI, prevFocus = document.activeElement;
+  let cfg = { items: [], fx: 'tbar', loop: false, shuffle: false }, view = arView, msg = '', msgKind = '', msgT = 0, saveQ = Promise.resolve(), refocus = null, deckList = [], srcDeck = arSrcDeck;
+  if (view.running && view.source === 'deck' && view.deckId) srcDeck = view.deckId;   // đang chạy bộ bài thì hộp mở đúng bộ đó
+  const dlg = document.createElement('div');
+  dlg.className = 'dlg ardlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Tự chạy');
+  dlg.innerHTML =
+    '<div class="arhead"><h2>Tự chạy</h2><span class="arstate" data-r="state" aria-live="polite"></span></div>' +
+    '<div class="lhint arhint">Các ô clip lần lượt lên LED. Thời lượng <b>0</b>: video chạy hết rồi sang mục kế; ảnh, màu, nền động, web hiện 10 giây. Đóng hộp này không dừng Tự chạy. Chỉ chạy ở chế độ FULL / KMIX.</div>' +
+    '<div class="artool arsrc"><label class="arlbl">Chạy theo <select class="arsel" data-r="src" aria-label="Chạy theo danh sách hay bộ bài"></select></label></div>' +
+    '<div class="arlist" role="list" aria-label="Danh sách mục Tự chạy"></div>' +
+    '<div class="artool arpick"><select class="arsel" data-r="clip" aria-label="Chọn clip để thêm"></select>' +
+    '<button class="dbtn" data-r="add">+ Thêm ô</button><button class="dbtn" data-r="addAll" title="Thêm mọi clip trong lưới Clip theo thứ tự các tab">Thêm tất cả</button><button class="dbtn" data-r="clear">Xoá danh sách</button></div>' +
+    '<div class="artool aropts"><label class="arlbl">Chuyển cảnh <select class="arsel" data-r="fx" aria-label="Chuyển cảnh"></select></label>' +
+    '<label class="arck"><input type="checkbox" data-r="loop"><span>Lặp lại</span></label><label class="arck"><input type="checkbox" data-r="shuffle"><span>Trộn ngẫu nhiên</span></label></div>' +
+    '<div class="bstat arstat"></div><div class="dbtns"></div>';
+  const q = s => dlg.querySelector(s), mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const listEl = q('.arlist'), stat = q('.arstat'), stateEl = q('[data-r="state"]'), clipSel = q('[data-r="clip"]'), fxSel = q('[data-r="fx"]'), loopCk = q('[data-r="loop"]'), shufCk = q('[data-r="shuffle"]');
+  const addBtn = q('[data-r="add"]'), addAllBtn = q('[data-r="addAll"]'), clearBtn = q('[data-r="clear"]'), srcSel = q('[data-r="src"]'), pickBar = q('.arpick');
+  const curDeck = () => (srcDeck ? deckList.find(d => d.id === srcDeck) || null : null);
+  const goBtn = mk('button', 'dbtn primary', 'BẮT ĐẦU TỰ CHẠY'), nextBtn = mk('button', 'dbtn', 'SANG MỤC KẾ'), closeBtn = mk('button', 'dbtn', 'ĐÓNG');
+  goBtn.dataset.r = 'go'; nextBtn.dataset.r = 'next'; closeBtn.dataset.r = 'close'; nextBtn.title = 'Chuyển ngay sang mục kế tiếp (chỉ khi đang chạy)';
+  q('.dbtns').append(goBtn, nextBtn, closeBtn);
+  for (const [v, l] of U.FX_OPTIONS) fxSel.appendChild(Object.assign(mk('option', '', l), { value: v }));
+
+  const setMsg = (t, kind) => { clearTimeout(msgT); msg = t || ''; msgKind = kind || ''; drawStat(); if (msg) msgT = setTimeout(() => { msg = ''; msgKind = ''; drawStat(); }, 5000); };
+  function save() { const c = JSON.parse(JSON.stringify(cfg)); saveQ = saveQ.then(() => bridge.call('setAutoRun', [c])).catch(() => setMsg('Không lưu được danh sách Tự chạy', 'bad')); return saveQ; }
+  const flat = () => U.clipsFlat(clipsData);
+
+  function drawStat() {
+    const n = cfg.items.length, dk = srcDeck ? curDeck() : null;
+    if (srcDeck) { const sm = dk ? U.deckSummary(dk) : { runnable: 0, ignored: 0 }; stat.textContent = msg || (dk ? sm.runnable + ' lá sẽ chạy' + (sm.ignored ? ' · ' + sm.ignored + ' lá không tự chạy (nhạc, chữ, hiệu ứng, ô trống)' : '') + ' · số giây từng lá sửa ở cửa sổ Kịch Bản' : 'Bộ bài này không còn: chọn lại bộ bài'); }
+    else stat.textContent = msg || (n + ' / ' + U.MAX_ITEMS + ' mục' + (view.running ? ' · sửa danh sách sẽ áp dụng từ lần chạy sau' : ''));
+    stat.className = 'bstat arstat' + (msgKind === 'bad' ? ' lv-bad' : msgKind === 'ok' ? ' lv-ok' : '');
+    addBtn.disabled = n >= U.MAX_ITEMS || !clipSel.value; addAllBtn.disabled = n >= U.MAX_ITEMS || !flat().length; clearBtn.disabled = !n;
+  }
+  function drawPick() {
+    const keep = clipSel.value, tabs = [], groups = new Map(); clipSel.textContent = '';
+    for (const c of flat()) { if (!groups.has(c.tab)) { groups.set(c.tab, mk('optgroup')); groups.get(c.tab).label = c.tab || 'Clip'; tabs.push(groups.get(c.tab)); } groups.get(c.tab).appendChild(Object.assign(mk('option', '', c.name + (c.missing ? ' (bị mất)' : '')), { value: c.id })); }
+    if (!tabs.length) { clipSel.appendChild(Object.assign(mk('option', '', 'Chưa có clip nào trong lưới Clip'), { value: '' })); clipSel.disabled = true; }
+    else { for (const g of tabs) clipSel.appendChild(g); clipSel.disabled = false; if (keep && [...clipSel.options].some(o => o.value === keep)) clipSel.value = keep; }
+  }
+  function drawRun() {
+    const st = U.statusText(view); let text = st.text;
+    if (view.running && view.source === 'deck' && view.cardId && !view.holding && !view.waitingEnded) { const dk = deckList.find(d => d.id === view.deckId), cd = dk && dk.cards.find(x => x.id === view.cardId); if (cd) text += ' · ' + cd.label; }
+    else if (view.running && view.clipId && !view.holding && !view.waitingEnded) { const c = flat().find(x => x.id === view.clipId); if (c) text += ' · ' + c.name; }
+    stateEl.textContent = text; stateEl.dataset.kind = st.kind;
+    goBtn.textContent = view.running ? 'DỪNG' : 'BẮT ĐẦU TỰ CHẠY'; goBtn.classList.toggle('primary', !view.running); goBtn.setAttribute('aria-pressed', String(!!view.running));
+    goBtn.title = view.running ? 'Dừng Tự chạy (hình đang chiếu giữ nguyên)' : 'Bắt đầu chạy danh sách trên LED';
+    nextBtn.disabled = !view.running; drawStat();
+  }
+  function drawList() {
+    const act = document.activeElement, row = act && listEl.contains(act) && act.closest ? act.closest('.arrow') : null;
+    const keep = refocus || (row ? { k: act.dataset.k, i: Number(row.dataset.i) } : null); refocus = null;
+    listEl.textContent = '';
+    if (srcDeck) { drawDeckList(); return; }
+    if (!cfg.items.length) { listEl.appendChild(mk('div', 'arempty', 'Chưa có mục nào')); drawStat(); return; }
+    const by = {}; for (const c of flat()) by[c.id] = c;
+    cfg.items.forEach((it, i) => {
+      const info = U.rowInfo(it, by), r = mk('div', 'arrow' + (info.missing || info.gone ? ' miss' : '') + (view.running && view.clipId === it.clipId ? ' now' : ''));
+      r.dataset.i = String(i); r.setAttribute('role', 'listitem');
+      const nameBox = mk('div', 'arname'), nm = mk('b', 'ell', info.name), sub = mk('small', 'arsub', info.gone ? 'Clip đã bị xoá khỏi lưới: sẽ bị bỏ qua' : info.missing ? 'File bị mất: sẽ bị bỏ qua' : info.hold); nameBox.append(nm, sub);
+      const sec = mk('input', 'arsec'); sec.type = 'number'; sec.min = '0'; sec.max = String(U.SEC_MAX); sec.step = '1'; sec.value = String(it.sec); sec.dataset.k = 'sec';
+      sec.setAttribute('aria-label', 'Số giây của mục ' + (i + 1) + ' (0 = chạy hết video, ảnh hiện 10 giây)'); sec.title = 'Số giây giữ mục này. 0 = video chạy hết rồi sang mục kế; ảnh, màu, nền động, web hiện 10 giây. Tối đa ' + U.SEC_MAX;
+      sec.onchange = () => { const v = U.normSec(sec.value); sec.value = String(v); cfg.items = U.setSec(cfg.items, i, v); sub.textContent = (info.gone || info.missing) ? sub.textContent : U.rowInfo(cfg.items[i], by).hold; save(); };
+      const sb = (k, label, title, on, dis) => { const b = mk('button', 'sbtn', label); b.dataset.k = k; b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.disabled = !!dis; b.onclick = on; return b; };
+      r.append(mk('span', 'arn', String(i + 1)), mk('span', 'ari', CLIP_ICON[info.type] || '🎞'), nameBox, mk('span', 'arunit', 'giây'), sec,
+        sb('up', '▲', 'Đưa mục ' + (i + 1) + ' lên trên', () => { cfg.items = U.moveItem(cfg.items, i, -1); refocus = { k: 'up', i: Math.max(0, i - 1) }; save(); drawList(); }, i === 0),
+        sb('down', '▼', 'Đưa mục ' + (i + 1) + ' xuống dưới', () => { cfg.items = U.moveItem(cfg.items, i, 1); refocus = { k: 'down', i: Math.min(cfg.items.length - 1, i + 1) }; save(); drawList(); }, i === cfg.items.length - 1),
+        sb('del', '✕', 'Xoá mục ' + (i + 1), () => { cfg.items = U.removeAt(cfg.items, i); refocus = { k: 'del', i: Math.min(i, cfg.items.length - 1) }; save(); drawList(); }));
+      listEl.appendChild(r);
+    });
+    if (keep) { const r = listEl.querySelector('.arrow[data-i="' + keep.i + '"]'), t = r && r.querySelector('[data-k="' + keep.k + '"]'); if (t && !t.disabled) t.focus({ preventScroll: true }); else if (r) { const o = r.querySelector('[data-k="sec"]'); o && o.focus({ preventScroll: true }); } }
+    drawStat();
+  }
+  /** 21A.4: xem trước các lá của bộ bài đã chọn (chỉ đọc; số giây sửa ở cửa sổ Kịch Bản). Lá không tự chạy hiện mờ. */
+  function drawDeckList() {
+    const dk = curDeck();
+    if (!dk) { listEl.appendChild(mk('div', 'arempty', 'Bộ bài này không còn')); drawStat(); return; }
+    if (!dk.cards.length) { listEl.appendChild(mk('div', 'arempty', 'Bộ bài chưa có lá nào')); drawStat(); return; }
+    const by = {}; for (const c of flat()) by[c.id] = c;
+    const rows = U.deckRows(dk, by);
+    rows.forEach((rw, i) => {
+      const r = mk('div', 'arrow ardeck' + (rw.eligible ? '' : ' skip') + (rw.eligible && rw.missing ? ' miss' : '') + (view.running && view.source === 'deck' && view.cardId === rw.id ? ' now' : ''));
+      r.dataset.i = String(i); r.dataset.card = rw.id; r.setAttribute('role', 'listitem');
+      const nameBox = mk('div', 'arname'), sub = mk('small', 'arsub', rw.eligible && rw.missing ? 'Clip hoặc mẫu bị mất: sẽ bị bỏ qua' : rw.hold);
+      nameBox.append(mk('b', 'ell', rw.name), sub);
+      r.append(mk('span', 'arn', String(i + 1)), mk('span', 'ari', rw.icon || '🎞'), nameBox);
+      listEl.appendChild(r);
+    });
+    drawStat();
+  }
+  /** Ô chọn nguồn: danh sách ô clip hoặc một bộ bài. Chọn bộ bài thì ẩn phần thêm clip và tắt Trộn (kịch bản giữ đúng thứ tự). */
+  function drawSrc() {
+    const keep = srcDeck; srcSel.textContent = '';
+    srcSel.appendChild(Object.assign(mk('option', '', 'Danh sách ô clip (bên dưới)'), { value: '' }));
+    for (const d of deckList) srcSel.appendChild(Object.assign(mk('option', '', U.deckOptionText(d)), { value: d.id }));
+    if (keep && !deckList.some(d => d.id === keep)) srcSel.appendChild(Object.assign(mk('option', '', 'Bộ bài đã bị xoá'), { value: keep }));
+    srcSel.value = keep; if (srcSel.value !== keep) srcSel.value = '';
+    pickBar.hidden = !!srcDeck; shufCk.disabled = !!srcDeck; shufCk.title = srcDeck ? 'Chạy bộ bài luôn theo đúng thứ tự lá bài' : '';
+    drawStat();
+  }
+  function drawOpts() { fxSel.value = cfg.fx; loopCk.checked = !!cfg.loop; shufCk.checked = !!cfg.shuffle; }
+
+  addBtn.onclick = () => { const r = U.addOne(cfg.items, clipSel.value); if (!r.added) { setMsg('Đã đủ ' + U.MAX_ITEMS + ' mục', 'bad'); return; } cfg.items = r.items; save(); drawList(); setMsg('Đã thêm 1 ô', 'ok'); };
+  addAllBtn.onclick = () => { const r = U.addAll(cfg.items, flat()); cfg.items = r.items; save(); drawList(); setMsg(r.added ? 'Đã thêm ' + r.added + ' ô' + (r.left ? ' (' + r.left + ' ô không vừa vì tối đa ' + U.MAX_ITEMS + ' mục)' : '') : (r.left ? 'Đã đủ ' + U.MAX_ITEMS + ' mục' : 'Chưa có clip nào trong lưới Clip'), r.added ? 'ok' : 'bad'); };
+  clearBtn.onclick = () => { cfg.items = U.clearAll(); save(); drawList(); setMsg('Đã xoá danh sách', 'ok'); addBtn.focus(); };
+  fxSel.onchange = () => { cfg.fx = fxSel.value; save(); };
+  loopCk.onchange = () => { cfg.loop = loopCk.checked; save(); };
+  shufCk.onchange = () => { cfg.shuffle = shufCk.checked; save(); };
+  clipSel.onchange = drawStat;
+  srcSel.onchange = () => { srcDeck = srcSel.value; arSrcDeck = srcDeck; setMsg(''); drawSrc(); drawList(); };
+  goBtn.onclick = async () => {
+    setMsg('');   // thông báo cũ (vd. "Đã thêm 1 ô") không che nhãn trạng thái
+    try {
+      if (view.running) { const r = await bridge.call('autoRunStop'); if (r && r.ok === false) setMsg(U.startFailText(r.reason), 'bad'); return; }
+      await saveQ;   // danh sách vừa sửa phải tới main trước khi bắt đầu
+      const r = await bridge.call('autoRunStart', srcDeck ? [srcDeck] : []); if (r && r.ok === false) setMsg(U.startFailText(r.reason), 'bad');
+      else if (r && r.ok && r.ignored > 0) setMsg(r.ignored + ' lá không tự chạy (nhạc, chữ, hiệu ứng, ô trống) nên được bỏ qua', 'ok');
+    } catch (e) { setMsg('Không bắt đầu được', 'bad'); }
+  };
+  nextBtn.onclick = async () => { setMsg(''); try { const r = await bridge.call('autoRunNext'); if (r && r.ok === false) setMsg(U.startFailText(r.reason), 'bad'); } catch (e) { setMsg('Không sang mục kế được', 'bad'); } };
+
+  const onKey = e => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); const a = document.activeElement; if (a && dlg.contains(a) && a.blur) a.blur(); close(); };   // blur trước: chốt số giây đang gõ dở
+  function close() {
+    clearTimeout(msgT); arDlg = null; document.removeEventListener('keydown', onKey, true);
+    root.hidden = true; root.innerHTML = ''; dialogs = Math.max(0, dialogs - 1); lastControlAt = Date.now();
+    if (prevFocus && prevFocus.isConnected) prevFocus.focus();
+  }
+  closeBtn.onclick = close;
+  arDlg = {
+    setView(v) { view = v; const a = document.activeElement; if (a && listEl.contains(a) && a.tagName === 'INPUT') { drawRun(); return; } drawRun(); drawList(); },   // đang gõ số giây thì không vẽ lại danh sách (mất con trỏ)
+    setClips() { drawPick(); const a = document.activeElement; if (!(a && listEl.contains(a) && a.tagName === 'INPUT')) drawList(); drawStat(); },
+    setDecks(l) { deckList = Array.isArray(l) ? l : []; drawSrc(); drawList(); drawRun(); }   // 21A.4: bộ bài đổi lúc hộp mở thì ô chọn nguồn + danh sách lá vẽ lại
+  };
+  document.addEventListener('keydown', onKey, true);
+  root.innerHTML = ''; root.appendChild(dlg); root.hidden = false; dialogs++;
+  drawPick(); drawOpts(); drawSrc(); drawList(); drawRun();
+  setTimeout(() => (clipSel.disabled ? addBtn : clipSel).focus(), 0);
+  bridge.call('decksList').then(l => { if (arDlg) arDlg.setDecks(l); }).catch(() => {});
+  bridge.call('getAutoRun').then(r => {
+    if (!arDlg || !r || typeof r !== 'object') return;
+    if (r.config && Array.isArray(r.config.items)) { cfg = { items: r.config.items, fx: typeof r.config.fx === 'string' ? r.config.fx : 'tbar', loop: r.config.loop === true, shuffle: r.config.shuffle === true }; }
+    if (r.state && typeof r.state === 'object') { view = r.state; arView = r.state; arMenuSub(); if (view.running && view.source === 'deck' && view.deckId) { srcDeck = view.deckId; arSrcDeck = srcDeck; } }
+    drawOpts(); drawSrc(); drawList(); drawRun();
+  }).catch(() => {});
+}
+$('ledSysAuto').onclick = () => { closeLedMenu(); openAutoRunDialog(); };
+bridge.call('getAutoRun').then(r => { if (r && r.state && typeof r.state === 'object') { arView = r.state; arMenuSub(); } }).catch(() => { /* giữ nhãn mặc định */ });   // nhãn phụ của mục menu đúng ngay từ lúc mở app
 
 // ------------------------------------------------------------------ bảng hiệu ứng âm thanh riêng: cửa sổ quản lý
 // Thêm file (nút hoặc kéo thả), đổi tên, biểu tượng, âm lượng riêng, nghe thử, xoá, sắp xếp (kéo ≡ hoặc nút ▲▼).
@@ -1520,7 +2600,7 @@ $('sfxBtn').onclick = openSfxDialog;
 // Tạo bộ trống / từ mẫu, nhân bản, đổi tên, biểu tượng, xoá 2 bước, sắp xếp bằng nút hoặc kéo ≡ (cả bộ lẫn lá).
 const DECK_MAX = 30, CARD_MAX = 60; // phải khớp MAX_DECKS, MAX_CARDS trong main/decks.js
 const DECK_EMOJI = ['🎬', '💒', '🎂', '👶', '🎉', '🥂', '🎤', '🎄', '🎓', '💐', '🏆', '🎁', '👰', '🤵', '🍰', '🎵', '📣', '⭐'];
-const CARD_KIND = { empty: 'Ô trống', sfx: 'Hiệu ứng', local: 'Nhạc trong máy', yt: 'YouTube', banner: 'Chữ chào mừng' };
+const CARD_KIND = { empty: 'Ô trống', sfx: 'Hiệu ứng', local: 'Nhạc trong máy', yt: 'YouTube', banner: 'Chữ chào mừng', clip: 'Clip LED', tpl: 'Template' };
 let deckDlg = null; // đang mở cửa sổ Kịch Bản: { setList(list) }
 
 function openDeckDialog() {
@@ -1696,7 +2776,7 @@ function openDeckDialog() {
       ln.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ln.blur(); } };
       ln.onchange = async () => { const r = await bridge.call('cardUpdate', [d.id, c.id, { label: ln.value }]); if (r) ln.value = r.label; };
       const kind = mk('button', 'kkind' + (c.type === 'empty' ? ' none' : ''), c.type === 'empty' ? 'Gán nội dung…' : (c.missing ? 'Bị mất' : CARD_KIND[c.type] || c.type)); kind.dataset.k = 'assign';
-      kind.title = (c.type === 'empty' ? 'Bấm để gán nhạc, hiệu ứng hoặc chữ cho ô này' : 'Bấm để đổi nội dung · ' + (c.missing ? 'mất file hoặc hiệu ứng của lá bài này' : c.type === 'local' ? c.file : c.type === 'yt' ? c.title : c.type === 'banner' ? c.banner.text.replace(/\n/g, ' / ') : ''));
+      kind.title = (c.type === 'empty' ? 'Bấm để gán nhạc, hiệu ứng hoặc chữ cho ô này' : 'Bấm để đổi nội dung · ' + (c.missing ? 'mất file hoặc hiệu ứng của lá bài này' : c.type === 'local' ? c.file : c.type === 'yt' ? c.title : c.type === 'banner' ? c.banner.text.replace(/\n/g, ' / ') : c.type === 'clip' ? 'Clip trong lưới Bàn LED (chạy ở chế độ FULL/KMIX)' : c.type === 'tpl' ? 'Mẫu Template cưới (chữ điền theo Thông tin lễ lúc chạy; chạy ở chế độ FULL/KMIX)' : ''));
       kind.setAttribute('aria-label', (c.type === 'empty' ? 'Gán nội dung cho ' : 'Đổi nội dung của ') + c.label);
       kind.onclick = () => openPicker(c.id);
       row.append(num, grip, cb, ln, kind);
@@ -1704,6 +2784,13 @@ function openDeckDialog() {
         const md = mk('button', 'kmode' + (c.mode === 'queue' ? ' q' : ''), c.mode === 'queue' ? 'Vào hàng đợi' : 'Phát ngay'); md.dataset.k = 'mode'; md.title = 'Bấm để đổi: phát ngay hay chỉ thêm vào hàng đợi';
         md.onclick = async () => { await bridge.call('cardUpdate', [d.id, c.id, { mode: c.mode === 'queue' ? 'now' : 'queue' }]); };
         row.appendChild(md);
+      } else if (c.type === 'clip' || c.type === 'tpl') {   // 21A.4: số giây giữ trên LED khi Tự chạy cả bộ bài (0 / trống = tự: video chạy hết, ảnh và mẫu 10 giây)
+        const hd = mk('input', 'khold'); hd.type = 'number'; hd.min = '0'; hd.max = String(window.AutoRunUI.SEC_MAX); hd.step = '1'; hd.placeholder = 'Tự'; hd.dataset.k = 'hold';
+        hd.value = c.holdSec > 0 ? String(c.holdSec) : ''; hd.setAttribute('aria-label', 'Số giây giữ trên LED của ' + c.label + ' khi Tự chạy cả bộ bài (trống hoặc 0 = tự động)');
+        hd.title = 'Số giây giữ lá này trên LED khi Tự chạy cả bộ bài. Trống / 0 = tự động: video chạy hết rồi sang lá kế, ảnh và mẫu hiện 10 giây. Tối đa ' + window.AutoRunUI.SEC_MAX;
+        hd.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); hd.blur(); } };
+        hd.onchange = async () => { const r = await bridge.call('cardUpdate', [d.id, c.id, { holdSec: window.AutoRunUI.normSec(hd.value) }]); if (r) hd.value = r.holdSec > 0 ? String(r.holdSec) : ''; };
+        row.appendChild(hd);
       } else row.appendChild(mk('span', 'kmode none')); // giữ các cột thẳng hàng
       const pl = sbtn('play', '▶', 'Phát / chạy lá bài này ngay', async () => {
         try { const r = await bridge.call('deckRunCard', [d.id, c.id]); setMsg(r && r.msg ? r.msg : 'Đã chạy lá bài'); } catch (e) { setMsg('Không chạy được: ' + (e && e.message || 'lỗi không rõ')); }
@@ -1726,7 +2813,7 @@ function openDeckDialog() {
 
 
   // ---- bảng chọn nguồn: thêm nhiều lá một lúc, hoặc gán nội dung cho một ô (target)
-  const TABS = [['sfx', 'Hiệu ứng'], ['local', 'Nhạc trong máy'], ['fav', 'Yêu thích'], ['banner', 'Chữ chào mừng']];
+  const TABS = [['sfx', 'Hiệu ứng'], ['local', 'Nhạc trong máy'], ['fav', 'Yêu thích'], ['banner', 'Chữ chào mừng'], ['clip', 'Clip LED'], ['tpl', 'Mẫu Template']];
   const PICK_CAP = 200; // số dòng vẽ tối đa (thư viện nhạc có thể có hàng nghìn bài, gõ để lọc)
   const firstLine = t => String(t || '').split('\n')[0];
   function openPicker(target) {
@@ -1742,6 +2829,18 @@ function openDeckDialog() {
     try {
       if (tab === 'sfx') items = (await bridge.call('sfxList')).map(x => ({ key: 's:' + x.id, name: x.name, sub: x.missing ? 'Không tìm thấy file' : 'Hiệu ứng', icon: x.icon, missing: !!x.missing, src: { type: 'sfx', sfxId: x.id, label: x.name, icon: x.icon } }));
       else if (tab === 'local') items = (await bridge.call('localList')).items.map(x => ({ key: 'l:' + x.path, name: x.name, sub: (x.kind === 'video' ? 'Video' : 'Nhạc') + (x.dir ? ' · ' + x.dir : ''), src: { type: 'local', file: x.path, label: x.name, mode: 'now' } }));
+      else if (tab === 'clip') {
+        const g = await bridge.call('clipsList');
+        for (const t of g.tabs) for (const c of t.slots) {
+          if (!c) continue;
+          const ok = (c.type === 'local' || c.type === 'image' || c.type === 'tpl' || c.type === 'fx') && !c.missing;   // 19.4: nền động (và mẫu) bấm được như clip khác
+          items.push({ key: 'k:' + c.id, name: c.name, sub: t.name + ' · ' + (c.type === 'image' ? 'Hình' : c.type === 'local' ? 'Video' : c.type === 'fx' ? 'Nền động' : c.type === 'tpl' ? 'Template' : 'Chưa phát được') + (c.missing ? ' · Bị mất' : ''), icon: '🎞', missing: !ok, src: { type: 'clip', clipId: c.id, label: c.name } });
+        }
+      }
+      else if (tab === 'tpl') {   // GĐ16.10e: lá bài Template — chỉ lưu id mẫu; chữ điền theo Thông tin lễ lúc chạy
+        const l = await bridge.call('tplList');
+        for (const t of [...((l && l.builtin) || []), ...((l && l.user) || [])]) items.push({ key: 'p:' + t.id, name: t.name, sub: t.builtin ? (t.group || 'Mẫu có sẵn') : 'Mẫu của tôi', icon: '💍', src: { type: 'tpl', tplId: t.id, label: t.name, icon: '💍' } });
+      }
       else items = (await bridge.call('bannerInit')).list.map((b, i) => ({ key: 'b:' + i + ':' + b.text, name: firstLine(b.text), sub: b.text.includes('\n') ? b.text.replace(/\n/g, ' / ') : 'Chữ chào mừng', src: { type: 'banner', banner: b, label: firstLine(b.text) } }));
     } catch (e) { items = []; if (picker === mine) msg = 'Không đọc được danh sách: ' + e.message; }
     mine.loading[tab] = false; mine.data[tab] = items;
@@ -1772,7 +2871,7 @@ function openDeckDialog() {
       else {
         const f = P.filter.trim().toLowerCase();
         const hit = f ? items.filter(x => (x.name + ' ' + x.sub).toLowerCase().includes(f)) : items;
-        if (!hit.length) list.appendChild(mk('div', 'empty', items.length ? 'Không có mục nào khớp.' : ({ sfx: 'Chưa có hiệu ứng nào (thêm ở nút Hiệu Ứng Riêng).', local: 'Thư viện nhạc trong máy đang trống (thêm ở nút Nhạc Trong Máy).', fav: 'Chưa có bài Yêu thích nào.', banner: 'Chưa có mẫu chữ chào mừng nào (tạo ở nút Chữ Chào Mừng).' })[P.tab]));
+        if (!hit.length) list.appendChild(mk('div', 'empty', items.length ? 'Không có mục nào khớp.' : ({ sfx: 'Chưa có hiệu ứng nào (thêm ở nút Hiệu Ứng Riêng).', local: 'Thư viện nhạc trong máy đang trống (thêm ở nút Nhạc Trong Máy).', fav: 'Chưa có bài Yêu thích nào.', banner: 'Chưa có mẫu chữ chào mừng nào (tạo ở nút Chữ Chào Mừng).', clip: 'Lưới clip LED còn trống (thêm clip ở ngăn Bàn LED, chế độ FULL).', tpl: 'Chưa có mẫu Template nào.' })[P.tab]));
         hit.slice(0, PICK_CAP).forEach(it => {
           const row = mk('div', 'kprow' + (P.sel.has(it.key) ? ' on' : '') + (it.missing ? ' miss' : '')); row.dataset.key = it.key;
           const ck = mk('input'); ck.type = 'checkbox'; ck.checked = P.sel.has(it.key); ck.disabled = !!it.missing; ck.dataset.k = 'chk'; ck.setAttribute('aria-label', 'Chọn ' + it.name);
@@ -2025,7 +3124,7 @@ function openDeckDialog() {
   // "mở ra là dùng": đang có bộ được chọn dùng thì vào thẳng lưới nút lớn
   reload().then(() => { if (liveDeck()) { mode = 'live'; drawAll(); dlg.focus(); } });
 }
-bridge.on('decks-list', l => { if (deckDlg) deckDlg.setList(l); });
+bridge.on('decks-list', l => { if (deckDlg) deckDlg.setList(l); if (arDlg) arDlg.setDecks(l); });
 bridge.on('decks-live', l => { if (deckDlg) deckDlg.setLive(l); });
 $('deckBtn').onclick = openDeckDialog;
 
@@ -2221,12 +3320,18 @@ document.addEventListener('dragenter', e => {
   if (hasFiles(e) && !deckDlg && !dlDlg) { dragN++; $('dropHint').textContent = sfxDlg ? 'Thả file âm thanh vào đây để thêm làm hiệu ứng' : 'Thả file nhạc / video hoặc thư mục vào đây'; $('dropHint').hidden = false; }
 });
 document.addEventListener('dragleave', e => { e.preventDefault(); if (hasFiles(e)) { dragN = Math.max(0, dragN - 1); if (!dragN) $('dropHint').hidden = true; } });
-document.addEventListener('dragover', e => { e.preventDefault(); });
+document.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (hasFiles(e) && !deckDlg && !dlDlg && !sfxDlg) $('dropHint').textContent = e.target && e.target.closest && e.target.closest('.ledcell') ? 'Thả video / hình vào ô clip này' : 'Thả file nhạc / video hoặc thư mục vào đây';
+});
 document.addEventListener('drop', async e => {
   e.preventDefault(); dragN = 0; $('dropHint').hidden = true;
   if (!hasFiles(e)) return;
+  for (const c of document.querySelectorAll('.ledcell.drop')) c.classList.remove('drop');
   const paths = [...e.dataTransfer.files].map(f => bridge.pathFor(f)).filter(Boolean);
   if (!paths.length) { toast('Không đọc được đường dẫn file vừa thả'); return; }
+  { const cell = e.target && e.target.closest ? e.target.closest('.ledcell') : null, ct = clipTab();   // thả lên một ô của lưới clip: video/hình vào ô đó, không vào hàng đợi
+    if (cell && ct && !deckDlg && !dlDlg && !sfxDlg && dialogs === 0) { await clipDropInto(ct.id, Number(cell.dataset.slot), paths); return; } }
   if (deckDlg) { toast('Đang mở Kịch Bản: đóng cửa sổ này rồi hãy thả file nhạc'); return; }
   if (dlDlg) { toast('Đang mở Tải Sẵn Về Máy: đóng cửa sổ này rồi hãy thả file nhạc'); return; }
   if (sfxDlg) { await sfxDlg.addPaths(paths); return; } // đang mở bảng hiệu ứng: file thả vào là thêm hiệu ứng, không vào hàng đợi
@@ -2248,8 +3353,8 @@ document.addEventListener('drop', async e => {
 
 // ------------------------------------------------------------------ video/hình chờ + điều khiển TV/LED
 function drawBgName(b) {
-  $('bgName').textContent = b ? (b.type === 'video' ? '🎞 ' : '🖼 ') + b.name : 'Chưa chọn (nền mặc định)';
-  $('bgName').title = b ? b.file : '';
+  $('bgName').textContent = b ? (b.type === 'tpl' ? '💍 Template: ' : b.type === 'video' ? '🎞 ' : '🖼 ') + b.name : 'Chưa chọn (nền mặc định)';
+  $('bgName').title = b ? (b.type === 'tpl' ? 'Màn chờ là mẫu Template (đặt từ cửa sổ soạn mẫu)' : b.file) : '';
   $('bgOff').disabled = !b;
 }
 bridge.on('bg', drawBgName);
@@ -2267,7 +3372,25 @@ $('bgOff').onclick = async () => { await bridge.call('bgClear'); drawBgName(null
     b.onclick = () => bridge.call('react', [id]); grid.appendChild(b);
   });
 })();
-function closeFxPop() { $('fxPop').hidden = true; $('scrFx').setAttribute('aria-expanded', 'false'); }
+// GĐ21L.1 — Long View: lớp phủ đếm ngược bài đang phát (không cần dữ liệu mới, chỉ đọc `snap`; không gửi lệnh nào lên main)
+  function renderLongView() {
+    const v = window.LongView.calc(snap, { warn: lvWarn });
+    $('lvPop').dataset.level = v.level;   // 21L.3: ok | warn | crit (màu theo CSS)
+    $('lvTitle').textContent = v.active ? v.title : 'Chưa phát bài nào';
+    $('lvTotal').textContent = v.active && v.hasDuration ? v.totalText : '--:--';
+    $('lvElapsed').textContent = v.active ? v.elapsedText : '00:00';
+    $('lvRemain').textContent = v.active && v.hasDuration ? v.remainingText : '--:--';
+    $('lvFill').style.width = (v.active ? v.pct : 0) + '%';
+    $('lvPop').classList.toggle('live', v.active && !v.hasDuration);
+  }
+  function openLongView() { $('lvPop').hidden = false; renderLongView(); const c = $('lvClose'); c && c.focus({ preventScroll: true }); }
+  function closeLongView() { $('lvPop').hidden = true; }
+  function toggleLongView() { if ($('lvPop').hidden) openLongView(); else closeLongView(); }
+  for (const id of ['tl', 'tr']) $(id).onclick = () => openLongView();   // 21L.2: bấm vào thời gian của khung phát
+  $('ledSysLong').onclick = () => { closeLedMenu(); openLongView(); };   // 21L.2: mục trong menu LED ▾ của Bàn LED (FULL)
+  $('lvClose').onclick = () => closeLongView();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lvPop').hidden) { e.preventDefault(); e.stopPropagation(); closeLongView(); } }, true);
+  function closeFxPop() { $('fxPop').hidden = true; $('scrFx').setAttribute('aria-expanded', 'false'); }
 $('scrFx').onclick = () => { const open = $('fxPop').hidden; $('fxPop').hidden = !open; $('scrFx').setAttribute('aria-expanded', String(open)); if (open) { const f = $('fxGrid').querySelector('.fxb'); f && f.focus({ preventScroll: true }); } };
 $('fxClose').onclick = () => { closeFxPop(); $('scrFx').focus(); };
 document.addEventListener('mousedown', e => { if (!$('fxPop').hidden && !e.target.closest('#fxPop, #scrFx')) closeFxPop(); }, true);
@@ -2279,12 +3402,14 @@ function drawScreen(m) {
   $('scrOn').classList.toggle('on', screenMode === 'LIVE');
   $('scrStandby').classList.toggle('on', screenMode === 'STANDBY');
   $('scrOff').classList.toggle('on', screenMode === 'BLACK');
+  drawLedSys();   // GĐ17.7: menu LED sáng đúng mục (Blackout / Màn chờ / Test pattern)
 }
 bridge.on('screen', drawScreen);
 bridge.call('getScreen').then(drawScreen).catch(() => {});
 $('scrOn').onclick = async () => {
   const s = await bridge.call('getSettings');
   if (s.tvOutput === 'OFF') await bridge.call('setSetting', ['tvOutput', 'AUTO']);
+  ledSysOff = false;
   drawScreen(await bridge.call('setScreen', ['LIVE']));
   toast(tvActive ? 'Đã mở TV/LED: đang hiện hình đang phát' : 'Đã bật xuất ra TV/LED. Cắm HDMI ở chế độ Mở rộng (Windows + P) để hiện hình.');
 };
@@ -2298,3 +3423,63 @@ document.querySelectorAll('.tbtn').forEach(t => {
   const sync = () => t.classList.toggle('on', src.classList.contains('on'));
   new MutationObserver(sync).observe(src, { attributes: true, attributeFilter: ['class'] }); sync();
 });
+
+// MASTER ÂM THANH (GĐ15.2): popup fader + nút nhanh. Chỉ nối vào lệnh có sẵn (setVolume, setDuck, fadeOut), không có logic âm lượng mới.
+let mpPrevVol = 0;
+function renderMaster() {
+  if (!snap) return;
+  const v = typeof snap.volume === 'number' ? snap.volume : 100, lk = !!snap.masterLock;
+  if (v > 0) mpPrevVol = v;
+  if ($('masterPop').hidden) return;
+  if (document.activeElement !== $('mpRange')) $('mpRange').value = v;
+  $('mpVal').textContent = v + '%';
+  document.querySelectorAll('#mpQuick .mpq').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === v));
+  $('mpMute').classList.toggle('on', v === 0);
+  $('mpDim').classList.toggle('on', !!snap.duck);
+  $('mpFade').classList.toggle('on', !!snap.fading);
+  $('mpLock').setAttribute('aria-pressed', String(lk)); $('mpLock').textContent = lk ? '🔒 Đã khoá' : '🔓 Khoá';
+  for (const el of [$('mpRange'), $('mpMute'), ...document.querySelectorAll('#mpQuick .mpq')]) el.disabled = lk;
+}
+function openMasterPop() {
+  const p = $('masterPop'), r = $('volRange').getBoundingClientRect();
+  p.hidden = false;
+  const w = p.offsetWidth, h = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  p.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top - h - 12)) + 'px';
+  renderMaster(); meter.reset(); bridge.call('levelWatch', [true]); if (!meterRaf) meterRaf = requestAnimationFrame(meterLoop);
+  const f = $('mpLock').disabled ? $('mpLock') : $('mpRange'); f.focus({ preventScroll: true });
+}
+// Đồng hồ mức (GĐ15.4): chỉ đo khi popup mở (main bật 'level-watch'); mô hình + hàm vẽ nằm ở meter.js (test bằng node)
+const meter = window.ytpMeter.createMeterModel();
+let meterRaf = 0;
+function drawMeterNow() {
+  const cv = $('mpMeter'), v = meter.view(performance.now()), cs = getComputedStyle(document.body);
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  const w = Math.max(8, Math.round(r.width * dpr)), h = Math.max(8, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  window.ytpMeter.drawMeter(cv, v, { bg: cs.getPropertyValue('--well').trim() || '#0b0b12', peak: cs.getPropertyValue('--fg').trim() || '#fff', tick: cs.getPropertyValue('--hb').trim() || '#ffffff66' });
+  $('mpLive').textContent = window.ytpMeter.fmtDb(v.live); $('mpPeak').textContent = window.ytpMeter.fmtDb(v.hold);
+  $('mpPeak').classList.toggle('clip', v.clip);
+  $('mpHint').hidden = v.ok || !snap || snap.state !== 'PLAYING';
+}
+function meterLoop() { if ($('masterPop').hidden) { meterRaf = 0; return; } drawMeterNow(); meterRaf = requestAnimationFrame(meterLoop); }
+bridge.on('level', d => { if (!$('masterPop').hidden) meter.push(d, performance.now()); });
+function closeMasterPop(refocus) {
+  if ($('masterPop').hidden) return;
+  $('masterPop').hidden = true; bridge.call('levelWatch', [false]); meter.reset();
+  if (refocus) $('volRange').focus({ preventScroll: true });
+}
+$('volRange').addEventListener('contextmenu', e => { e.preventDefault(); $('masterPop').hidden ? openMasterPop() : closeMasterPop(); });
+$('mpClose').onclick = () => closeMasterPop(true);
+$('mpRange').addEventListener('input', () => bridge.call('setVolume', [Number($('mpRange').value)]));
+document.querySelectorAll('#mpQuick .mpq').forEach(b => { b.onclick = () => bridge.call('setVolume', [Number(b.dataset.v)]); });
+$('mpMute').onclick = () => bridge.call('setVolume', [snap && snap.volume === 0 ? (mpPrevVol || 50) : 0]);
+$('mpDim').onclick = () => bridge.call('setDuck', [!(snap && snap.duck), false]);
+$('mpFade').onclick = doFadeOut;
+$('mpLock').onclick = () => bridge.call('setMasterLock', [!(snap && snap.masterLock)]);
+document.addEventListener('mousedown', e => { if (!$('masterPop').hidden && !e.target.closest('#masterPop, #volRange')) closeMasterPop(false); }, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('masterPop').hidden && dialogs === 0) { e.preventDefault(); e.stopPropagation(); closeMasterPop(true); return; }
+  const inInput = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') && e.target.type !== 'range';
+  if (!inInput && dialogs === 0 && !fullscreen && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) ($('masterPop').hidden ? openMasterPop() : closeMasterPop(true)); }
+}, true);

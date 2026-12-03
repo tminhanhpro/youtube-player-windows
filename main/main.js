@@ -1,10 +1,10 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Menu, shell, screen, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, screen, dialog, session, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
 
-const { Store, Settings } = require('./store');
+const { Store, Settings, tbarIndex, normQuickFx } = require('./store');
 const { Controller } = require('./controller');
 const { KaraokeServer } = require('./server');
 const { Cats, Favs } = require('./data');
@@ -19,18 +19,34 @@ const { TvManager } = require('./tv');
 const { Banners, COLORS: BANNER_COLORS } = require('./banner');
 const { Soundboard } = require('./sfx');
 const { Decks } = require('./decks');
+const { Clips } = require('./clips');
+const { ClipDownloads } = require('./clipdl');
+const { Thumbs } = require('./thumbs');
 const { runAndMark, runNext, queueDeck, makeEnv } = require('./deckrun');
 const { LocalLibrary, MEDIA, BG_IMAGE, BG_VIDEO, bgKindOf, bgMimeOf, isMedia, idFor } = require('./localfiles');
 const { DownloadService } = require('./dlservice');
 const { createModeApi } = require('./modes');
-const { Mixer, prepClip } = require('./mixer');
+const { Mixer, prepClip, normClip, tplClip, fxClip } = require('./mixer');
+const recorderMod = require('./recorder');   // GĐ21G.2: bộ ghi file của Ghi hình (nối từng mảnh 1 giây thẳng vào file)
+const captureMod = require('./capture');   // GĐ21R.1: nguồn capture dùng chung (Ghi hình / Phát lại / Phát trực tiếp): CHỈ cửa sổ TV + tiếng loa
+const { createAutoRunCtl } = require('./autorunctl');   // GĐ21A.2: Tự chạy (bộ chạy thuần ở autorun.js, phần nối ở autorunctl.js)
+const FXGEN = require('../renderer/fx-gen');   // GĐ19.4: danh sách hiệu ứng (logic thuần) để kiểm id khi đặt clip fx vào lưới
+const { Kmix } = require('./kmix');
+const { createKmixClock } = require('./kmixclock');
+const { createKmixFps } = require('./kmixfps');
+const outputs = require('./outputs');
+const { Templates } = require('./templates');
+const lunar = require('./lunar');
+const projectundo = require('./projectundo');   // GĐ20.4: tên file sao lưu để hoàn tác mở dự án
+const settingsreset = require('./settingsreset');   // GĐ20.6: Về mặc định (chỉ một danh sách khoá cố định)
+const projectio = require('./projectio');   // GĐ20.2: Lưu / Mở dự án (logic thuần; hộp thoại và file nối ở projectIO() bên dưới)
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 try { require('dns').setDefaultResultOrder('ipv4first'); } catch (e) { /* ignore */ } // link googlevideo gắn với IP lúc lấy link (yt-dlp -4) -> proxy cũng dùng IPv4
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-let store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, dl, modeApi, mixer, win = null;
+let captureCtl, recSink, recSweep, store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, clips, thumbs, dl, clipdl, modeApi, mixer, autorunCtl, templates, kmix, kmixClock, kmixFps, kmixFpsOn = false, win = null, tplWin = null, mapWin = null, mapForce = false, kmixWin = null;
 let lastQrUrl = null, qrData = null;
 
 /** Đẩy danh sách hiệu ứng mới tới mọi cửa sổ (giao diện quản lý tự cập nhật). */
@@ -49,6 +65,33 @@ function playSfx(id) {
 function ledClip(c) {
   return prepClip(c, { isAbs: p => path.isAbsolute(p), kindOf: bgKindOf, isFile: p => fs.statSync(p).isFile(), urlFor: (p) => proxy.localFile(p, bgMimeOf(p)) });
 }
+/** Output LED (GĐ17.2): canvas + Map LED + vùng đang dùng cho giao diện/cửa sổ TV. Chỉ đọc cài đặt (R11: không đụng nhạc). */
+function ledOutputInfo() {
+  const eff = outputs.effective(settings.ledCanvas, settings.ledMaps, settings.ledMapActive), scale = ledScaleInfo();
+  const crop = eff.canvas.mode === 'custom' ? outputs.cropWarning({ w: eff.canvas.w, h: eff.canvas.h }, scale.display) : null;   // 17.10: canvas lớn hơn màn LED -> bị cắt
+  return { canvas: settings.ledCanvas, maps: settings.ledMaps, active: settings.ledMapActive, effective: eff, presets: outputs.PRESETS, minZone: outputs.MIN_ZONE, scale, crop,
+    size: outputs.sizeSource(settings.ledCanvas, settings.ledMaps, settings.ledMapActive), presetId: outputs.presetIdOf(settings.ledCanvas) };   // 17.8: nhãn cỡ + mẫu đang khớp, để Cài đặt hiện được mà không cần tự tính
+}
+/** Windows Scale của màn LED (GĐ17.3): màn đang chứa cửa sổ TV, chưa mở thì màn ngoài; không có màn ngoài thì 1. warn = câu cảnh báo khi ≠ 100%. */
+function ledScaleInfo() {
+  let f = 1, display = null;
+  try {
+    const d = tv.tv ? screen.getDisplayMatching(tv.tv.getBounds()) : tv.external();
+    if (d && d.scaleFactor > 0) f = d.scaleFactor;
+    if (d && d.size && d.size.width > 0 && d.size.height > 0) display = { w: Math.round(d.size.width * f), h: Math.round(d.size.height * f) };   // 17.10: điểm ảnh vật lý = cỡ màn × Scale
+  } catch (e) { /* bỏ qua */ }
+  return { scaleFactor: f, warn: outputs.scaleWarning(f), display };
+}
+/** Ghi xong thì báo mọi cửa sổ (Map LED, cửa sổ TV ở 17.3) để vẽ lại. Không gọi controller/player/mixer (R11). */
+function ledOutputPush() {
+  const i = ledOutputInfo(); try { broadcast('led-output', i); } catch (e) { /* bỏ qua */ }
+  if (screenMode === 'TEST') { try { tv.broadcastPlayer(screenCmd()); } catch (e) { /* bỏ qua */ } }   // đang hiện test pattern: vẽ lại đúng cỡ canvas mới
+  return i;
+}
+/** Ô T-Bar đang chọn (GĐ13.16): { fx, ms, dir } — cần T-Bar kéo tay và Quick Play "Theo T-Bar" dùng kiểu này. */
+function activeTbarSlot() { return settings.tbarSlots[settings.tbarActive]; }
+/** 4 ô T-Bar + ô đang chọn cho giao diện. Chỉ đọc cài đặt (R11: không đụng nhạc). */
+function tbarInfo() { return { active: settings.tbarActive, slots: settings.tbarSlots }; }
 /** Stinger (GĐ13.14): ô 1/2 có video dùng được (đường dẫn tuyệt đối, đuôi video, file có thật)? */
 function stingerOk(s) { try { return !!(s && s.file && path.isAbsolute(s.file) && bgKindOf(s.file) === 'video' && fs.statSync(s.file).isFile()); } catch (e) { return false; } }
 /** Quick Play hỏi ô stinger -> { url (proxy cục bộ), cutMs } hoặc null (chưa chọn/file mất: Quick Play tự chạy Fade). */
@@ -60,13 +103,74 @@ function stingerFor(slot) {
 function stingerInfo() {
   return settings.stingers.map((s, i) => ({ slot: i + 1, file: s.file, name: s.file ? path.basename(s.file) : '', cutMs: s.cutMs, ok: stingerOk(s), warn: !!s.file && path.extname(s.file).toLowerCase() !== '.webm' }));
 }
-function deckEnv() { return makeEnv({ ctl, soundboard, banners, checkedLocal, playSfx }); }
+/** Clip LED còn dùng được cho lá bài kịch bản (GĐ14.9): còn trong lưới, là video/hình, file còn. */
+function clipPlayable(clipId) { const f = clips.find(clipId); return !!(f && !f.clip.missing && (f.clip.type === 'tpl' || f.clip.type === 'fx' || (f.clip.file && (f.clip.type === 'local' || f.clip.type === 'image')))); }
+/** Clip loại `tpl` trong lưới (GĐ16.10) -> clip Bàn LED: lúc bấm mới tra mẫu theo id rồi điền thông tin lễ HIỆN CÓ (sửa thông tin lễ thì lần GO sau ra chữ mới). Mẫu mất/hỏng -> null. */
+function tplLedClip(clip) { const r = templates.resolved(clip.tplId); return r ? tplClip(r, clip.name) : null; }
+/** Clip loại `fx` trong lưới (GĐ19.4) -> clip Bàn LED: không có file/URL, cửa sổ tự vẽ bằng renderer/fx-gen.js. Hiệu ứng không còn trong app -> null. */
+function fxLedClip(clip) { return fxClip(clip, clip.name); }
+/** Clip của lưới -> clip dùng được cho Bàn LED: mẫu Template (điền Thông tin lễ lúc này), nền fx (vẽ bằng code), còn lại video/hình qua ledClip (kiểm file thật, URL cục bộ do proxy cấp). Lỗi/mất -> null. */
+function gridLedClip(c) {
+  if (!c) return null;
+  try { return c.type === 'tpl' ? tplLedClip(c) : c.type === 'fx' ? fxLedClip(c) : ledClip({ id: c.id, name: c.name, path: c.file || '', loop: c.loop, audio: c.audio }); } catch (e) { return null; }
+}
+/** Lá bài clip chạy: đưa clip lên Bàn LED như bấm GO. KARAOKE không có Bàn LED nên từ chối (giống điện thoại). */
+function playClip(clipId) {
+  if (settings.uiMode === 'KARAOKE') return 'nomode';
+  if (!clipPlayable(clipId)) return 'missing';
+  return methods.clipTake(clipId, 'take') ? 'ok' : 'missing';
+}
+/** Lá bài Template chạy (GĐ16.10c): tra mẫu theo id, điền Thông tin lễ HIỆN CÓ rồi đưa lên Bàn LED bằng kiểu chuyển cảnh ở nút FADE (như GO). KARAOKE không có Bàn LED nên từ chối. Không đụng nhạc (R11). */
+function playTpl(tplId) {
+  if (settings.uiMode === 'KARAOKE') return 'nomode';
+  const r = templates.resolved(tplId), c = r && tplClip(r);
+  return c && mixer.take(c, null) ? 'ok' : 'missing';
+}
+function deckEnv() { return makeEnv({ ctl, soundboard, banners, checkedLocal, playSfx, playClip, playTpl }); }
 function sfxChanged(res) { if (res && res.added && res.added.length) sfxPush(); return res; }
 /** Đẩy danh sách bộ bài mới tới mọi cửa sổ (cửa sổ Kịch Bản tự cập nhật). */
 function decksPush() { try { broadcast('decks-list', decks.list()); } catch (e) { /* bỏ qua */ } }
 /** Đẩy trạng thái chế độ dùng (bộ đang dùng + lá đã chạy) tới mọi cửa sổ. */
 function livePush() { try { broadcast('decks-live', decks.getLive()); } catch (e) { /* bỏ qua */ } }
+/** Đẩy lưới clip LED mới (GĐ14.2) tới mọi cửa sổ. Chỉ là dữ liệu lưới: không đụng nhạc/hàng đợi/Bàn LED đang chiếu (R11). */
+function clipsPush() {
+  try { const l = clips.list(); broadcast('clips-list', l); pruneThumbs(l); } catch (e) { /* bỏ qua */ }
+  decksPush();   // GĐ14.9: lá bài clip trong Kịch bản đổi trạng thái "Bị mất" theo lưới clip
+  kmixPush();    // GĐ18.3: ô KMIX trỏ clip đã xoá thì được dọn
+}
+/** Xoá ảnh thu nhỏ của clip không còn trong lưới (GĐ14.4). */
+function pruneThumbs(l) { try { if (thumbs) thumbs.prune(new Set([].concat(...(l || clips.list()).tabs.map(t => t.slots.filter(Boolean).map(c => c.id))))); } catch (e) { /* bỏ qua */ } }
+/** URL cục bộ (proxy, không file://) của ảnh thu nhỏ một clip, hoặc null nếu chưa có. */
+function thumbUrl(id) { return thumbs && thumbs.has(id) ? proxy.localFile(thumbs.file(id), 'image/jpeg') : null; }
+function clipsChanged(res, key) { if (res && res.reason === null && (key ? res[key] : true)) clipsPush(); return res; }
 function decksChanged(res) { if (res && (res.deck || res.card)) decksPush(); return res; }
+/** GĐ18.3: đẩy trạng thái KMIX (lớp, bộ, ô, phần đang chạy) tới mọi cửa sổ. Chỉ là dữ liệu KMIX: không đụng nhạc/hàng đợi/Bàn LED (R11). */
+function kmixPush() { try { if (kmix) broadcast('kmix', kmix.view()); } catch (e) { /* bỏ qua */ } kmixRenderPush(); }
+/** GĐ18.6: sửa lớp; gán vùng LED chỉ nhận vùng có trong Map LED/canvas đang dùng (NOZONE nếu không), '' = toàn khung. Các trường khác đi thẳng vào Kmix. */
+function kmixLayerPatch(id, patch) {
+  const z = patch && typeof patch === 'object' ? patch.zoneId : undefined;
+  if (typeof z === 'string' && z !== '' && !outputs.effective(settings.ledCanvas, settings.ledMaps, settings.ledMapActive).zones.some(x => x.id === z)) return { reason: 'NOZONE' };
+  return kmix.layerSet(id, patch);
+}
+/** GĐ18.4: clip trong lưới -> clip dùng được cho Bàn LED (qua gridLedClip: video/hình kiểm file thật, nền fx vẽ bằng code, mẫu điền Thông tin lễ), hoặc null (mất file, mẫu/hiệu ứng đã xoá). */
+function kmixClip(clipId) {
+  const f = clips.find(clipId); if (!f || f.clip.missing) return null;
+  return gridLedClip(f.clip);
+}
+/** GĐ18.4: kế hoạch vẽ các lớp KMIX cho cửa sổ TV. Không ở chế độ KMIX thì rỗng (dọn hết lớp, trạng thái vẫn giữ ở main). */
+function kmixPlan() { return kmix.plan(kmixClip, settings.uiMode === 'KMIX'); }
+function kmixRenderPush() { try { if (kmix) broadcast('kmix-render', kmixPlan()); } catch (e) { /* bỏ qua */ } }
+/** Ghi xong (reason === null) thì báo cửa sổ; luôn trả nguyên kết quả cho giao diện (reason: 'RANGE' | 'EMPTY' | ...). */
+function kmixDone(res) { if (res && res.reason === null) kmixPush(); return res; }
+/** GĐ18.8: đồng hồ FPS chỉ chạy khi cửa sổ KMIX đang mở ở chế độ KMIX. Đổi trạng thái thì báo cửa sổ TV (bật/tắt bộ đo); tắt thì xoá số liệu cũ. */
+function kmixFpsWatchOn() { return !!(kmixWin && !kmixWin.isDestroyed() && settings.uiMode === 'KMIX'); }
+function kmixFpsWatchPush() {
+  try {
+    const on = kmixFpsWatchOn(); if (on === kmixFpsOn) return; kmixFpsOn = on;
+    broadcast('kmix-fps-watch', on);
+    if (!on) { if (kmixFps) kmixFps.reset(); if (kmixWin && !kmixWin.isDestroyed()) kmixWin.webContents.send('kmix-fps', null); }
+  } catch (e) { /* bỏ qua */ }
+}
 
 /** Chỉ nhận đường dẫn tuyệt đối, đúng định dạng nhạc/video, file có thật. */
 function checkedLocal(p) {
@@ -89,20 +193,39 @@ function bgPayload() {
 /** Đổi nền: lưu lại rồi báo cả cửa sổ laptop lẫn màn hình lớn (đang phát nhạc thì đổi ngay). */
 // Chế độ màn hình TV/LED: LIVE (hiện hình đang phát) | STANDBY (hiện video/hình chờ) | BLACK (tối đen). Nhạc luôn tiếp tục phát.
 let screenMode = 'LIVE';
-function screenCmd() { return { type: 'screen', mode: screenMode, bg: bgPayload() }; }
-function screenApply(mode) {
-  screenMode = mode === 'STANDBY' || mode === 'BLACK' ? mode : 'LIVE';
+let testPattern = outputs.DEFAULT_PATTERN;   // GĐ17.5: mẫu test pattern gần nhất (chỉ nhớ trong phiên, không lưu file)
+// GĐ16.9e: màn chờ có thể là một mẫu Template (ảnh chụp chữ đã điền lúc đặt), lưu ở 'standbyTpl' = { name, tpl }. Ưu tiên hơn video/hình chờ khi ở chế độ STANDBY; đặt/bỏ video/hình chờ (bgApply) thì bỏ luôn mẫu.
+function standbyTplGet() {
+  const o = store.get('standbyTpl', null); if (!o || typeof o !== 'object') return null;
+  const c = normClip({ id: 'tpl:standby', kind: 'tpl', tpl: o.tpl, name: o.name }); return c ? { name: c.name, tpl: c.tpl } : null;
+}
+/** Nhãn nền/màn chờ cho giao diện: mẫu Template nếu có, không thì video/hình chờ. */
+function bgLabel() { const t = standbyTplGet(); return t ? { type: 'tpl', file: '', name: t.name } : bgInfo(); }
+function standbyTplSet(o) {
+  store.set('standbyTpl', o);
+  if (screenMode === 'STANDBY') tv.broadcastPlayer(screenCmd());   // đang hiện màn chờ: đổi ngay
+  broadcast('bg', bgLabel());
+}
+function screenCmd() {
+  const t = standbyTplGet();
+  return { type: 'screen', mode: screenMode, bg: bgPayload(), tpl: t ? t.tpl : null, test: screenMode === 'TEST' ? outputs.testPayload(testPattern, settings.ledTestCab, outputs.effective(settings.ledCanvas, settings.ledMaps, settings.ledMapActive).canvas) : null };
+}
+/** Đổi chế độ màn hình. Danh sách trắng: LIVE | STANDBY | BLACK | TEST (giá trị lạ -> LIVE). TEST kèm `pattern` (tên trong outputs.PATTERNS; tên lạ/thiếu -> giữ mẫu gần nhất). Không đụng nhạc/hàng đợi (R11). */
+function screenApply(mode, pattern) {
+  screenMode = mode === 'STANDBY' || mode === 'BLACK' || mode === 'TEST' ? mode : 'LIVE';
+  if (screenMode === 'TEST') testPattern = outputs.normPattern(pattern) || testPattern;
   tv.broadcastPlayer(screenCmd());
   broadcast('screen', screenMode);
   return screenMode;
 }
 function bgApply(file) {
   store.set('bgFile', file || '');
+  store.set('standbyTpl', null);   // 16.9e: chọn/bỏ video-hình chờ thì mẫu Template làm màn chờ cũng bỏ
   const bg = bgPayload();
   tv.broadcastPlayer({ type: 'bg', bg });
   if (tv.lastLoad && tv.lastLoad.src && tv.lastLoad.src.audioOnly) tv.lastLoad = { ...tv.lastLoad, bg };
   if (screenMode === 'STANDBY') tv.broadcastPlayer(screenCmd()); // đang hiện màn hình chờ: đổi theo nền mới
-  const info = bgInfo();
+  const info = bgLabel();
   broadcast('bg', info);
   return info;
 }
@@ -206,6 +329,16 @@ function saveFavs(list) { Favs.save(store, list); ctl.bumpFavVersion(); ctl.emit
 /** Các lệnh cửa sổ được phép gọi. */
 const SETTING_KEYS = { backend: ['AUTO', 'STREAM', 'IFRAME'], seedAutoplay: 'bool', gridCols: [1, 2, 3], fullscreenSec: 'int', qrHidden: 'bool', tvOutput: ['AUTO', 'OFF'], theme: ['dark', 'light'],
   sfxDuck: 'bool', duckLevel: [10, 20, 30, 40, 50], fadeInSec: [0, 1, 2, 3, 5], fadeOutSec: [2, 3, 5, 8, 10] };
+const sinks = require('../renderer/sinks');
+const previewState = () => ({ on: settings.previewMonitor, sink: settings.previewSink });
+/** Chạy một lệnh đổi âm lượng; nếu Master đang khoá thì trả null và báo 'volume-locked' (không ném lỗi lên giao diện). */
+let levelWatchOn = false;
+function volumeGuard(fn) {
+  try { return fn(); } catch (e) {
+    if (e && e.code === 'LOCKED') { broadcast('volume-locked'); return null; }
+    throw e;
+  }
+}
 const maskIp = t => String(t).replace(/(\bip=|cho IP )(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}/g, '$1$2.$3.x.x');
 function buildReport() {
   const os = require('os');
@@ -313,10 +446,14 @@ const methods = {
   },
   prioritize: id => ctl.prioritize(id),
   moveItem: (id, delta) => { const i = ctl.findQ(id); ctl.reorder(id, i + (Number(delta) < 0 ? -1 : 1)); },
-  setVolume: v => ctl.setVolumeAbs(v),
+  // GĐ15.1: đang khoá Master thì không đổi âm lượng; báo cho giao diện hiện thông báo thay vì ném lỗi
+  setVolume: v => volumeGuard(() => ctl.setVolumeAbs(v)),
+  setMasterLock: on => ctl.setMasterLock(on === true),
+  // GĐ15.3: popup Master mở thì bật đo mức tiếng ở các cửa sổ phát; đóng thì tắt (không đo khi không ai xem)
+  levelWatch: on => { levelWatchOn = on === true; broadcast('level-watch', levelWatchOn); if (!levelWatchOn) broadcast('level', { peak: -90, rms: -90, ok: false }); return levelWatchOn; },
   setDuck: (on, momentary) => ctl.setDuck(on, !!momentary),
   fadeOut: () => ctl.fadeOut(),
-  changeVolume: d => ctl.changeVolume(d),
+  changeVolume: d => volumeGuard(() => ctl.changeVolume(d)),
   setKaraoke: on => ctl.setKaraoke(on),
   setSearchFilters: ids => ctl.setSearchFilters(ids),   // GĐ12: chip lọc Karaoke (Tone nam/nữ, Song ca...). Trả về danh sách đã làm sạch.
   // nhạc / video có sẵn trong máy (không cần mạng)
@@ -333,17 +470,17 @@ const methods = {
     return !r.canceled && r.filePaths[0] ? library.addFolder(r.filePaths[0]) : false;
   },
   // hình nền / video nền khi phát nhạc không có hình
-  bgGet: () => bgInfo(),
+  bgGet: () => bgLabel(),
   bgPick: async kind => {
     const img = kind === 'image';
     const r = await dialog.showOpenDialog(win, {
       title: img ? 'Chọn hình nền' : 'Chọn video nền', properties: ['openFile'],
       filters: [{ name: img ? 'Hình ảnh' : 'Video', extensions: img ? Object.keys(BG_IMAGE) : BG_VIDEO }]
     });
-    if (r.canceled || !r.filePaths[0] || bgKindOf(r.filePaths[0]) !== (img ? 'image' : 'video')) return bgInfo();
+    if (r.canceled || !r.filePaths[0] || bgKindOf(r.filePaths[0]) !== (img ? 'image' : 'video')) return bgLabel();
     return bgApply(r.filePaths[0]);
   },
-  bgUse: p => (typeof p === 'string' && path.isAbsolute(p) && bgKindOf(p) ? bgApply(p) : bgInfo()),
+  bgUse: p => (typeof p === 'string' && path.isAbsolute(p) && bgKindOf(p) ? bgApply(p) : bgLabel()),
   bgClear: () => bgApply(''),
   // chế độ giao diện KARAOKE | FULL | KMIX (GĐ11): lưu vào cài đặt, báo mọi cửa sổ qua kênh 'mode'
   getMode: () => modeApi.get(),
@@ -358,12 +495,74 @@ const methods = {
   mixerToK: trans => mixer.toK(trans),
   getLedAutoK: () => settings.ledAutoK,
   setLedAutoK: v => { settings.ledAutoK = v !== false; return settings.ledAutoK; },   // GĐ13.8: chỉ ghi tuỳ chọn, không đụng nhạc
-  mixerTbar: (p, clip) => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.tbar(p, c); },   // GĐ13.7: cần T-bar kéo tay
+  mixerTbar: (p, clip) => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.tbar(p, c, activeTbarSlot()); },   // GĐ13.7: cần T-bar kéo tay
   // Quick Play (GĐ13.12): kiểu + thời gian lấy từ Settings; chỉ đổi cảnh LED, không đụng nhạc (R11)
-  mixerQuickPlay: clip => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.quickPlay(c, settings.quickPlayFx, settings.quickPlaySec, stingerFor); },
+  mixerQuickPlay: clip => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.quickPlay(c, settings.quickPlayFx, settings.quickPlaySec, stingerFor, activeTbarSlot()); },
+  // Lưới clip -> Bàn LED (GĐ14.5): giao diện chỉ gửi clipId; main tự tra clip trong lưới rồi đi qua ledClip (kiểm file, URL cục bộ, không tin đường dẫn từ cửa sổ).
+  // how: 'take' (hiệu ứng đang chọn ở nút FADE) | 'cut' (cắt thẳng) | 'preview' (chỉ soi trước). File mất, mẫu tpl đã xoá hoặc hiệu ứng fx không còn -> null, không phát lệnh. Không đụng nhạc (R11).
+  clipTake: (clipId, how) => {
+    const f = clips.find(clipId); if (!f) return null;
+    const c = gridLedClip(f.clip); if (!c) return null;
+    return how === 'cut' ? mixer.cut(c) : how === 'preview' ? mixer.doPreview(c) : mixer.take(c, null);
+  },
+  // Output LED (GĐ17.2): canvas + Map LED. Chỉ ghi cài đặt rồi báo cửa sổ; không đụng nhạc/hàng đợi/cảnh đang chiếu (R11). Bản Map hỏng/quá nhiều trả lỗi trong `error` nhưng vẫn trả trạng thái hiện tại.
+  getLedOutput: () => ledOutputInfo(),
+  setLedCanvas: v => { settings.ledCanvas = v; return ledOutputPush(); },
+  // GĐ17.8: đặt cỡ xuất ra LED từ chữ gõ ("Tự động" / "1280 × 384"). Chỉ ghi ledCanvas rồi báo cửa sổ (R11). Lạ -> error 'BAD', không ghi gì. clamped = số nhập đã bị ép lại.
+  setLedSize: t => {
+    const r = outputs.parseSizeText(t);
+    if (!r.ok) return { ...ledOutputInfo(), error: r.error };
+    settings.ledCanvas = r.canvas;
+    return { ...ledOutputPush(), error: null, clamped: r.clamped };
+  },
+  ledMapSave: v => {
+    const r = outputs.upsertMap(settings.ledMaps, v);
+    if (!r.ok) return { ...ledOutputInfo(), error: r.error };
+    settings.ledMaps = r.maps;
+    return { ...ledOutputPush(), error: null, saved: r.map.id };
+  },
+  ledMapRemove: id => {
+    const r = outputs.removeMap(settings.ledMaps, id);
+    if (!r.removed) return { ...ledOutputInfo(), error: 'NOTFOUND' };
+    settings.ledMaps = r.maps;
+    if (settings.ledMapActive === id) settings.ledMapActive = '';   // xoá đúng Map đang dùng -> về canvas trong cài đặt
+    return { ...ledOutputPush(), error: null };
+  },
+  setLedMapActive: id => {
+    if (id !== '' && id != null && !outputs.activeMap(settings.ledMaps, id)) return { ...ledOutputInfo(), error: 'NOTFOUND' };
+    settings.ledMapActive = id == null ? '' : id;
+    return { ...ledOutputPush(), error: null };
+  },
+  // Tự chạy (GĐ21A.2): các ô clip lần lượt lên LED. CHỈ các cửa sổ máy tính gọi được (điện thoại không có đường vào: server.js không biết các lệnh này). Chỉ đổi cảnh LED, không đụng nhạc/hàng đợi (R11).
+  // start: { ok } | { ok:false, reason:'empty'|'running'|'nomode'|'mc' } · next: { ok } | { ok:false, reason:'idle'|'mc' } · stop luôn dùng được khi đang chạy.
+  getAutoRun: () => autorunCtl.get(),
+  setAutoRun: cfg => autorunCtl.set(cfg),
+  autoRunStart: deckId => (typeof deckId === 'string' && deckId ? autorunCtl.startDeck(deckId) : autorunCtl.start()),   // 21A.4: có deckId = chạy các lá clip/tpl của bộ bài đó
+  autoRunStop: () => autorunCtl.stop('stopped'),
+  autoRunNext: () => autorunCtl.next(),
+  // Nguồn capture dùng chung (GĐ21R.1). CHỈ các cửa sổ máy tính gọi được (điện thoại không có đường vào: server.js không biết các lệnh này).
+  // captureOpen: { ok } | { ok:false, why:'notv' } — mở "cổng" 10 giây, dùng một lần, ngay trước getDisplayMedia ở bảng điều khiển. captureState: { armed, lastWhy } để báo lý do khi bị từ chối.
+  captureOpen: () => captureCtl.open(),
+  captureState: () => captureCtl.state(),
+  // Ghi hình (GĐ21G.2). Renderer chỉ chọn đuôi file ('mp4'|'webm'); thư mục và tên file do main đặt (không nhận đường dẫn từ ngoài).
+  // recStart({ext}) -> { ok, id, file, name } | { ok:false, why } · recChunk(id, ArrayBuffer) -> { ok, bytes } · recStop(id) -> { ok, file, bytes, removed } · recState() -> { active, file, bytes, startedAt }
+  recStart: o => recSink.start(o),
+  recChunk: (id, data) => recSink.chunk(id, data),
+  recStop: id => recSink.stop(id),
+  recState: () => { const s = recSink.state(); return { active: s.active, file: s.file, bytes: s.bytes, startedAt: s.startedAt }; },
   getLedQuick: () => ({ fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }),
   setLedQuick: o => { o = o && typeof o === 'object' ? o : {}; if (o.fx !== undefined) settings.quickPlayFx = o.fx; if (o.sec !== undefined) settings.quickPlaySec = o.sec; if (o.ftb !== undefined) settings.ftbSec = o.ftb; return { fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }; },
   // Stinger (GĐ13.14): 2 ô video che màn LED lúc chuyển cảnh. Chỉ ghi cài đặt, không đụng nhạc/hàng đợi (R11).
+  // 4 ô T-Bar (GĐ13.16): chỉ ghi cài đặt, không đụng nhạc/hàng đợi/cảnh đang chiếu. Cần T-Bar đang kéo dở giữ kiểu đã chốt ở lần kéo đầu.
+  getTbarSlots: () => tbarInfo(),
+  setTbarActive: i => { settings.tbarActive = i; return tbarInfo(); },
+  setTbarSlot: (i, o) => {
+    i = tbarIndex(i); if (i < 0) return tbarInfo();   // null/''/true/[] không bị ép thành ô 1
+    o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    const a = settings.tbarSlots, cur = a[i];
+    a[i] = { fx: o.fx !== undefined ? o.fx : cur.fx, ms: o.ms !== undefined ? o.ms : cur.ms, dir: o.dir !== undefined ? o.dir : cur.dir };
+    settings.tbarSlots = a; return tbarInfo();
+  },
   getLedStingers: () => stingerInfo(),
   ledPickStinger: async slot => {
     slot = slot === 2 ? 2 : 1;
@@ -395,7 +594,14 @@ const methods = {
     return c ? mixer.doPreview(c) : null;
   },
   getScreen: () => screenMode,
-  setScreen: m => screenApply(m),
+  setScreen: (m, p) => screenApply(m, p),
+  // Test pattern (GĐ17.5): danh sách mẫu + mẫu gần nhất + kích thước cabinet. Chỉ đọc/ghi cài đặt cabinet, không đụng nhạc (R11).
+  getLedTest: () => ({ on: screenMode === 'TEST', pattern: testPattern, cab: settings.ledTestCab, patterns: outputs.PATTERNS, cabMin: outputs.CAB_MIN, cabMax: outputs.CAB_MAX }),
+  setLedTestCab: v => {
+    settings.ledTestCab = v;
+    if (screenMode === 'TEST') { try { tv.broadcastPlayer(screenCmd()); } catch (e) { /* bỏ qua */ } }   // đang hiện lưới cabinet: đổi ngay
+    return settings.ledTestCab;
+  },
   // chọn một file nhạc/video rồi phát ngay (không cần thêm vào thư viện)
   localPlayPick: async () => {
     const r = await dialog.showOpenDialog(win, {
@@ -485,6 +691,119 @@ const methods = {
   cardUpdate: (deckId, cardId, patch) => { const r = decks.updateCard(deckId, cardId, patch); if (r) decksPush(); return r; },
   cardRemove: (deckId, cardId) => { const r = decks.removeCard(deckId, cardId); if (r) { decksPush(); livePush(); } return r; },
   cardMove: (deckId, cardId, to) => { const r = decks.moveCard(deckId, cardId, to); if (r) decksPush(); return r; },
+  // lưới clip LED 12 ô × 8 tab (GĐ14.2): mọi thay đổi đều đẩy lưới mới qua kênh 'clips-list'; chỉ sửa dữ liệu, không đưa clip lên sóng
+  // Template cưới (GĐ16.6): Thông tin lễ nhập một lần, lưu ở main; mọi mẫu tự điền từ đây. Chỉ ghi dữ liệu, không đụng nhạc/hàng đợi/cảnh đang chiếu (R11).
+  // GĐ16.7: trình soạn mẫu (cửa sổ riêng). Chỉ đọc mẫu và mở cửa sổ; chưa ghi gì (Lưu mẫu ở 16.9).
+  tplList: () => templates.list(),
+  tplGet: id => templates.get(id),
+  tplResolve: draft => templates.resolveDraft(draft),
+  tplEditorOpen: () => openTplEditor(),
+  // KMIX (GĐ18.3): cửa sổ riêng + ma trận lớp × cột. Chỉ đọc/ghi dữ liệu KMIX (main/kmix.js) rồi báo cửa sổ qua kênh 'kmix'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11);
+  // vẽ lên màn LED làm ở 18.4. Chỉ mở được khi đang ở chế độ KMIX (KARAOKE/FULL giữ nguyên như cũ, R1).
+  kmixOpen: () => (settings.uiMode === 'KMIX' ? openKmix() : false),
+  kmixGet: () => kmix.view(),
+  kmixRender: () => kmixPlan(),   // GĐ18.4: cửa sổ TV (vừa mở / vừa đổi chế độ) hỏi kế hoạch vẽ; chỉ đọc
+  kmixLayerSet: (id, patch) => kmixDone(kmixLayerPatch(id, patch)),
+  kmixSetAb: v => kmixDone(kmix.setAb(v)),   // GĐ18.5: thanh trượt A/B (0 = chỉ thấy bus A, 1 = chỉ thấy bus B; xem busFactor)
+  kmixCellSet: (deckId, L, C, clipId) => kmixDone(kmix.cellSet(deckId, L, C, clipId)),
+  kmixRunCell: (L, C) => kmixClock.runCell(L, C),   // GĐ18.7: qua đồng hồ nhịp (bám nhịp thì xếp hàng chờ nhịp; lỗi báo ngay). Ghi xong đồng hồ tự báo cửa sổ.
+  kmixRunCol: C => kmixClock.runCol(C),
+  kmixStopLayer: id => kmixDone(kmix.stopLayer(id)),
+  kmixStopAll: () => kmixClock.stopAll(),   // dừng mọi lớp + huỷ lệnh đang chờ nhịp
+  kmixDeckUse: id => kmixDone(kmix.deckUse(id)),
+  kmixDeckAdd: name => kmixDone(kmix.deckAdd(name)),
+  // GĐ18.7: hàng BPM của cửa sổ KMIX. Đồng hồ nằm ở main (main/kmixclock.js + beat.js), cửa sổ chỉ gửi lệnh và vẽ lại theo kênh 'kmix-beat'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11).
+  kmixFpsGet: () => (kmixFps ? kmixFps.info() : null),   // GĐ18.8: số liệu FPS mới nhất (null nếu chưa có/đã cũ)
+  kmixBeatGet: () => kmixClock.info(),
+  kmixBpmSet: v => kmixClock.setBpm(v),
+  kmixTap: () => kmixClock.tap(),
+  kmixBpmHalf: () => kmixClock.half(),
+  kmixBpmDouble: () => kmixClock.double(),
+  kmixBeatReset: () => kmixClock.resetTo1(),
+  kmixBeatRun: on => kmixClock.run(!!on),
+  kmixAutoSet: v => kmixClock.setAuto(v),
+  kmixQuantSet: v => kmixClock.setQuant(v),
+  // GĐ17.6: cửa sổ Map LED (soạn vùng, lưu nhiều cấu hình). Chỉ mở cửa sổ, không đụng nhạc/hàng đợi/Bàn LED (R11).
+  ledMapOpen: () => openMapLed(),
+  // GĐ16.9a: Lưu mẫu / Xoá mẫu của tôi. Chỉ ghi kho mẫu (tplUser); không đụng nhạc, hàng đợi, cảnh đang chiếu (R11).
+  tplUserSave: draft => templates.userSave(draft),
+  tplUserRemove: id => { const r = templates.userRemove(id); if (r && r.ok) clipsPush(); return r; },   // 16.10: clip/lá bài trỏ mẫu này đổi sang "Bị mất" (clipsPush cũng đẩy lại bộ bài)
+  // GĐ16.10a: đặt một mẫu (có sẵn hoặc của tôi) vào ô lưới clip. Chỉ lưu id mẫu (không chép nội dung) nên sửa mẫu/thông tin lễ thì lần GO sau theo ngay. Không lên sóng, không đụng nhạc (R11).
+  clipSetTpl: (tabId, index, tplId) => {
+    const t = templates.get(tplId); if (!t) return { clip: null, reason: 'NO_TPL' };
+    return clipsChanged(clips.clipSet(tabId, index, { type: 'tpl', tplId: t.id, name: t.name }), 'clip');
+  },
+  // GĐ19.4: đặt một nền động LED FX (tạo bằng code, không cần file) vào ô lưới clip. Chỉ lưu id hiệu ứng + màu/tốc độ; không lên sóng, không đụng nhạc (R11).
+  // fxList: danh sách hiệu ứng cho hộp chọn [{ id, name, group, color }] (không có hàm vẽ, chỉ dữ liệu).
+  fxList: () => FXGEN.list().map(x => ({ ...x, color: FXGEN.get(x.id).color })),
+  clipSetFx: (tabId, index, fxId, params) => {
+    const d = FXGEN.get(typeof fxId === 'string' ? fxId : '');
+    if (!d) return { clip: null, reason: 'NO_FX' };
+    return clipsChanged(clips.clipSet(tabId, index, { type: 'fx', fxId: d.id, name: d.name, params }), 'clip');
+  },
+  // GĐ16.9b: Xuất PNG. tplExportPng(bản nháp, chỉ số cảnh) -> { ok, path, w, h } | { ok:false, reason }; tplRenderData(token) chỉ để cửa sổ ẩn tpl-render.html lấy mẫu (một lần).
+  tplExportPng: (draft, scene) => tplExporter().run(draft, scene),
+  // GĐ20.2: Lưu / Mở dự án (*.ytp.json). projectSave(tên?) -> { ok, path, name, bytes, counts } | { ok:false, reason }; projectOpen() -> { ok, path, name, counts, dropped, droppedTotal, reid } | { ok:false, reason }. Chỉ từ cửa sổ chủ (IPC), KHÔNG có đường nào từ điện thoại.
+  projectSave: name => projectIO().save(name, { pack: settings.projectPack }),   // 20.3: có gói file hay không do tuỳ chọn đã lưu quyết định (giao diện không gửi tham số)
+  projectOpen: p => projectIO().open(p),   // 20.5: có đường dẫn = mở một mục trong "Dự án gần đây" (chỉ nhận đường dẫn đang có trong danh sách)
+  projectRecent: () => projectIO().recent(),   // 20.5: [{ path, name }] tối đa 5, mới nhất trước
+  projectCancel: () => projectIO().cancel(),
+  // GĐ20.4: hoàn tác mở dự án. projectUndoInfo() -> { has, name?, savedAt?, counts? }; projectUndo() -> { ok:true, name, counts, undone } | { ok:false, reason }. Cũng chỉ từ cửa sổ chủ (IPC).
+  projectUndoInfo: () => projectIO().undoInfo(),
+  projectUndo: () => projectIO().undo(),   // 20.3: dừng việc gói media đang chạy (không có gì đang chạy thì false)
+  // GĐ20.6: Về mặc định. settingsReset() -> { ok:true, changed, backup } | { ok:true, changed:0, nothing:true } | { ok:false, reason:'CANCEL'|'BUSY'|'BACKUP' }. Chỉ bỏ các khoá trong settingsreset.KEYS; KHÔNG đụng bộ bài/clip/mẫu/KMIX/Map LED. Chỉ từ cửa sổ chủ (IPC).
+  settingsReset: () => settingsResetter().run(),
+  getLongViewWarn: () => settings.longViewWarn,
+  setLongViewWarn: v => { settings.longViewWarn = v !== false; return settings.longViewWarn; },   // GĐ21L.3: chỉ ghi tuỳ chọn hiển thị, không đụng nhạc
+  getProjectPack: () => settings.projectPack,
+  setProjectPack: v => { settings.projectPack = v === true; return settings.projectPack; },
+  tplRenderData: k => tplRenderData.take(k),
+  // GĐ16.9c: Lên Preview. Giao diện gửi bản nháp, main điền chữ rồi đưa lên ô Preview của Bàn LED (chưa lên sóng; không đụng nhạc, R11). KARAOKE -> { ok:false, reason:'NOMODE' }.
+  tplToPreview: draft => tplStager().toPreview(draft),
+  // GĐ16.9d: Lên LED = lên thẳng màn LED bằng kiểu chuyển cảnh của nút FADE (Preview giữ nguyên). Không đụng nhạc/hàng đợi (R11).
+  tplToLed: draft => tplStager().toLed(draft),
+  // GĐ16.9e: Đặt làm màn chờ = lưu mẫu (đã điền chữ) làm nội dung chế độ STANDBY của màn TV/LED. Không tự bật màn chờ, không đụng nhạc/hàng đợi (R11).
+  tplToStandby: draft => tplStager().setStandby(draft),
+  tplEventGet: () => templates.getEvent(),
+  tplEventSet: patch => templates.setEvent(patch),
+  tplEventClear: () => templates.clearEvent(),
+  tplDescribe: iso => { const d = lunar.describeIso(iso); return d ? { thu: d.thu, ngayDL: d.ngayDL, amLich: d.amLich, canChi: d.canChi } : null; },   // xem trước thứ + âm lịch khi đang chọn ngày (chưa lưu)
+  clipsList: () => clips.list(),
+  clipFind: id => clips.find(id),
+  clipSet: (tabId, index, src) => clipsChanged(clips.clipSet(tabId, index, src), 'clip'),
+  clipUpdate: (tabId, index, patch) => clipsChanged(clips.clipUpdate(tabId, index, patch), 'clip'),
+  clipClear: (tabId, index) => clipsChanged(clips.clipClear(tabId, index), 'ok'),
+  clipMove: (tabId, from, toTabId, to) => clipsChanged(clips.clipMove(tabId, from, toTabId, to), 'ok'),
+  clipFill: (tabId, index, paths) => { const r = clips.clipFill(tabId, index, Array.isArray(paths) ? paths.slice(0, 12).map(String) : []); if (r.added.length) clipsPush(); return r; },   // kéo thả file Explorer vào ô
+  clipPick: async (tabId, index) => {   // ô trống bấm "+": chọn một hoặc nhiều video/hình, vào ô này rồi các ô trống kế tiếp
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Chọn video hoặc hình ảnh cho lưới clip', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Video và hình ảnh', extensions: [...BG_VIDEO, ...Object.keys(BG_IMAGE)] }]
+    });
+    if (r.canceled || !r.filePaths.length) return null;
+    const res = clips.clipFill(tabId, index, r.filePaths.slice(0, 12));
+    if (res.added.length) clipsPush();
+    return res;
+  },
+  // ảnh thu nhỏ (GĐ14.4): dashboard vẽ rồi gửi lên; main lưu file jpg trong userData/thumbs (không nhét vào settings.json)
+  // Tải bài YouTube làm clip LED (GĐ14.10). Ở KARAOKE không có Bàn LED nên từ chối (R1). tabId = tab đang mở trên lưới; giao diện không gửi đường dẫn, main tự tìm file đã tải.
+  clipFromYoutube: (hit, tabId) => settings.uiMode === 'KARAOKE' ? { ok: false, state: null, reason: 'NOMODE' } : clipdl.request({ videoId: hit && hit.videoId, title: hit && hit.title }, tabId),
+  clipThumbs: () => { const out = {}; for (const t of clips.list().tabs) for (const c of t.slots) { if (!c) continue; const u = thumbUrl(c.id); if (u) out[c.id] = u; } return out; },
+  clipMedia: clipId => {   // nguồn để dashboard vẽ ảnh thu nhỏ: URL cục bộ do proxy cấp, chỉ cho clip có file thật trong lưới
+    const f = clips.find(clipId); if (!f || !f.clip.file) return null;
+    const c = ledClip({ id: f.clip.id, name: f.clip.name, path: f.clip.file });
+    return c ? { url: c.url, kind: c.kind } : null;
+  },
+  saveThumb: (clipId, dataUrl) => {
+    if (!clips.find(clipId) || !thumbs.save(clipId, dataUrl)) return null;
+    const url = thumbUrl(String(clipId)); if (url) broadcast('clip-thumb', { id: String(clipId), url });
+    return url;
+  },
+  tabAdd: (name, color) => clipsChanged(clips.tabAdd(name, color), 'tab'),
+  tabRename: (tabId, name) => clipsChanged(clips.tabRename(tabId, name), 'tab'),
+  tabUpdate: (tabId, patch) => clipsChanged(clips.tabUpdate(tabId, patch), 'tab'),
+  tabRemove: tabId => clipsChanged(clips.tabRemove(tabId), 'ok'),   // giao diện bắt bấm 2 lần (như bộ bài) trước khi gọi
+  tabMove: (tabId, to) => { const r = clips.tabMove(tabId, to); if (r) clipsPush(); return r; },
   // chữ chào mừng (gõ trên máy tính, hiện trên màn hình lớn)
   bannerInit: () => ({ list: banners.list(), cur: banners.current(), colors: BANNER_COLORS }),
   bannerSave: list => banners.saveList(list),
@@ -495,8 +814,26 @@ const methods = {
     gridCols: settings.gridCols, fullscreenSec: settings.fullscreenSec, qrHidden: settings.qrHidden,
     tickerMode: settings.tickerMode, tvOutput: settings.tvOutput, tvActive: !!(tv && tv.active()),
     duckLevel: settings.duckLevel, fadeInSec: settings.fadeInSec, fadeOutSec: settings.fadeOutSec, sfxDuck: settings.sfxDuck,
-    dlDir: dl ? dl.dir() : '', dlMode: settings.dlMode, theme: settings.theme
+    dlDir: dl ? dl.dir() : '', dlMode: settings.dlMode, theme: settings.theme, masterLock: settings.masterLock, audioSink: settings.audioSink, previewSink: settings.previewSink, previewMonitor: settings.previewMonitor
   }),
+  // Loa ra (GĐ15.6): deviceId thiết bị âm thanh ('default' = Tự động). Chỉ ghi cài đặt + báo cửa sổ, KHÔNG đụng nhạc đang phát.
+  getAudioSink: () => settings.audioSink,
+  setAudioSink: id => {
+    settings.audioSink = id; broadcast('audio-sink', settings.audioSink);
+    if (settings.previewMonitor && sinks.previewBlock(settings.previewSink, settings.audioSink)) { settings.previewMonitor = false; broadcast('preview-monitor', previewState()); broadcast('preview-sink-blocked'); }   // loa ra đổi sang đúng tai nghe: tắt nghe trước, không để lọt ra sân khấu
+    pushState(); return settings.audioSink;
+  },
+  // Tai nghe nghe trước (GĐ15.7): { on, sink }. Bật mà chưa chọn tai nghe hoặc trùng loa ra -> không bật, trả `block` để giao diện báo rõ.
+  getPreviewMonitor: () => previewState(),
+  setPreviewMonitor: o => {
+    o = o && typeof o === 'object' ? o : {};
+    if (o.sink !== undefined) settings.previewSink = o.sink;
+    let on = o.on === undefined ? settings.previewMonitor : o.on === true, block = null;
+    if (on) { block = sinks.previewBlock(settings.previewSink, settings.audioSink, typeof o.programId === 'string' ? o.programId : ''); if (block) on = false; }
+    settings.previewMonitor = on;
+    const st = previewState(); broadcast('preview-monitor', st); pushState();
+    return { ...st, block };
+  },
   setSetting: (k, v) => {
     const rule = SETTING_KEYS[k];
     if (!rule) throw new Error('Bad setting');
@@ -604,6 +941,174 @@ function createTvWindow(display) {
   return w;
 }
 
+// ---- GĐ16.9b: xuất PNG (logic thuần ở main/tplexport.js; ở đây chỉ là phần Electron)
+const tplexport = require('./tplexport');
+const tplRenderData = new tplexport.RenderData(60000);
+let _tplExporter = null;
+/** Vẽ một cảnh trong cửa sổ ẩn 1920×1080 rồi chụp. Màn hình có tỉ lệ hiển thị > 100% thì ảnh chụp to hơn nên thu về đúng 1920×1080. */
+async function renderTplPng(t, idx) {
+  const token = tplRenderData.put(t);
+  const w = new BrowserWindow({
+    show: false, width: tplexport.OUT_W, height: tplexport.OUT_H, useContentSize: true, frame: false, resizable: false, skipTaskbar: true, backgroundColor: '#000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false }
+  });
+  try {
+    w.setContentSize(tplexport.OUT_W, tplexport.OUT_H);
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await w.loadURL('http://127.0.0.1:' + server.port + '/ui/tpl-render.html?k=' + token + '&scene=' + idx);
+    let timer; const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Vẽ mẫu quá 15 giây')), 15000); });
+    try { await Promise.race([w.webContents.executeJavaScript('window.__tplPromise'), limit]); } finally { clearTimeout(timer); }
+    let img = await w.webContents.capturePage();
+    const sz = img.getSize();
+    if (sz.width !== tplexport.OUT_W || sz.height !== tplexport.OUT_H) img = img.resize({ width: tplexport.OUT_W, height: tplexport.OUT_H, quality: 'best' });
+    return img.toPNG();
+  } finally { tplRenderData.drop(token); if (!w.isDestroyed()) w.destroy(); }
+}
+function tplExporter() {
+  if (!_tplExporter) _tplExporter = tplexport.createExporter({
+    resolve: draft => templates.resolveDraft(draft),
+    ask: async name => {
+      const parent = tplWin && !tplWin.isDestroyed() ? tplWin : win;
+      const r = await dialog.showSaveDialog(parent, { title: 'Xuất ảnh PNG', defaultPath: path.join(app.getPath('pictures'), name), filters: [{ name: 'Ảnh PNG', extensions: ['png'] }] });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    render: renderTplPng,
+    write: (p, buf) => fs.promises.writeFile(p, buf)
+  });
+  return _tplExporter;
+}
+
+// ---- GĐ20.6: Về mặc định (luồng ở main/settingsreset.js; ở đây chỉ nối hộp xác nhận, ghi file sao lưu và việc báo lại mọi cửa sổ)
+let _settingsReset = null;
+function settingsResetter() {
+  if (!_settingsReset) _settingsReset = settingsreset.createReset({
+    store,
+    backupFile: path.join(path.dirname(store.file), settingsreset.FILE),   // cạnh settings.json; chỉ chứa các khoá sắp bị bỏ
+    writeFile: (p, text) => projectio.writeAtomic(fs.promises, p, text),
+    confirm: async info => {
+      const parent = win && !win.isDestroyed() ? win : undefined, t = settingsreset.describe(info);
+      const c = await dialog.showMessageBox(parent, { type: 'warning', buttons: ['Về mặc định', 'Huỷ'], defaultId: 1, cancelId: 1, noLink: true, title: 'Về mặc định', message: t.message, detail: t.detail });
+      return c.response === 0;
+    },
+    onApplied: () => {   // khoá đã bỏ: báo lại nơi đang giữ bản sao giá trị cũ. Không đụng nhạc/hàng đợi/âm lượng hiện tại (R11).
+      try { ctl.refreshGain(); ctl.setSfxDuck(false); } catch (e) { /* bỏ qua */ }
+      try { broadcast('audio-sink', settings.audioSink); broadcast('preview-monitor', previewState()); } catch (e) { /* bỏ qua */ }
+      try { ledOutputPush(); } catch (e) { /* bỏ qua */ }
+      pushState();
+      broadcast('settings-reset', {});   // cửa sổ chủ đọc lại ⚙ Bàn LED (chuyển cảnh, T-Bar, Stinger, gói file...)
+    }
+  });
+  return _settingsReset;
+}
+
+// ---- GĐ20.2: Lưu / Mở dự án (luồng ở main/projectio.js; ở đây chỉ nối hộp thoại, file và việc đẩy lại giao diện)
+let _projectIO = null;
+function projectIO() {
+  if (!_projectIO) _projectIO = projectio.createProjectIO({
+    store,
+    askSave: async name => {
+      const parent = win && !win.isDestroyed() ? win : undefined;
+      const r = await dialog.showSaveDialog(parent, { title: 'Lưu dự án', defaultPath: path.join(app.getPath('documents'), name + projectio.EXT), filters: [{ name: 'Dự án Youtube Player (*' + projectio.EXT + ')', extensions: ['json'] }] });
+      if (r.canceled || !r.filePath) return null;
+      const final = projectio.withExt(r.filePath);   // đổi "a.json" thành "a.ytp.json": Windows chỉ hỏi ghi đè tên cũ, nên tự hỏi lại với tên mới nếu đã có file
+      if (final !== r.filePath && fs.existsSync(final)) {
+        const c = await dialog.showMessageBox(parent, { type: 'question', buttons: ['Ghi đè', 'Huỷ'], defaultId: 1, cancelId: 1, noLink: true, title: 'Lưu dự án', message: 'File ' + path.basename(final) + ' đã có. Ghi đè?' });
+        if (c.response !== 0) return null;
+      }
+      return r.filePath;
+    },
+    askOpen: async () => {
+      const parent = win && !win.isDestroyed() ? win : undefined;
+      const r = await dialog.showOpenDialog(parent, { title: 'Mở dự án', defaultPath: app.getPath('documents'), properties: ['openFile'], filters: [{ name: 'Dự án Youtube Player (*' + projectio.EXT + ')', extensions: ['json'] }] });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    confirmOpen: async info => {
+      const parent = win && !win.isDestroyed() ? win : undefined, t = projectio.describeOpen(info);
+      const c = await dialog.showMessageBox(parent, { type: 'warning', buttons: ['Mở dự án', 'Huỷ'], defaultId: 1, cancelId: 1, noLink: true, title: 'Mở dự án', message: t.message, detail: t.detail });
+      return c.response === 0;
+    },
+    readFile: p => fs.promises.readFile(p),
+    statSize: async p => (await fs.promises.stat(p)).size,
+    writeFile: (p, text) => projectio.writeAtomic(fs.promises, p, text),
+    backupFile: path.join(path.dirname(store.file), projectundo.FILE),   // 20.4: cạnh settings.json; chỉ chứa 6 khoá dữ liệu của dự án (không phải cả cài đặt)
+    removeFile: p => fs.promises.unlink(p),
+    countMissing: () => projectio.countMissing(clips.list(), decks.list()),   // 20.7: sau khi mở, báo "N ô đang thiếu file" (ô vẫn được giữ lại, hiện \"Bị mất\")
+    confirmUndo: async info => {
+      const parent = win && !win.isDestroyed() ? win : undefined, t = projectio.describeUndo(info);
+      const c = await dialog.showMessageBox(parent, { type: 'warning', buttons: ['Hoàn tác', 'Huỷ'], defaultId: 1, cancelId: 1, noLink: true, title: 'Hoàn tác mở dự án', message: t.message, detail: t.detail });
+      return c.response === 0;
+    },
+    onProgress: info => broadcast('project-progress', info),   // 20.3: thanh tiến độ gói media ở cửa sổ chủ
+    onApplied: res => {   // dữ liệu mới đã vào store: đẩy lại lưới clip (kéo theo bộ bài + KMIX), bộ bài đang chạy, khung LED, thông tin lễ; cửa sổ chủ tự đọc lại phần còn lại
+      clipsPush(); livePush(); ledOutputPush(); pushState();
+      broadcast('project-applied', { name: res.name });
+    }
+  });
+  return _projectIO;
+}
+
+// ---- GĐ16.9c: đưa mẫu lên Bàn LED (logic thuần ở main/tplstage.js)
+const { createStager } = require('./tplstage');
+let _tplStager = null;
+function tplStager() {
+  if (!_tplStager) _tplStager = createStager({ resolve: draft => templates.resolveDraft(draft), mixer: { doPreview: c => mixer.doPreview(c), take: (c, t) => mixer.take(c, t) }, getMode: () => settings.uiMode, getScreen: () => screenMode, getFtb: () => mixer.ftbOn, setStandby: standbyTplSet });
+  return _tplStager;
+}
+
+/** GĐ16.7: cửa sổ soạn mẫu Template. Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. */
+function openTplEditor() {
+  if (tplWin && !tplWin.isDestroyed()) { if (tplWin.isMinimized()) tplWin.restore(); tplWin.focus(); return true; }
+  tplWin = new BrowserWindow({
+    width: 1280, height: 780, minWidth: 980, minHeight: 600, backgroundColor: '#08080c',
+    title: 'Template cưới', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  });
+  tplWin.setMenuBarVisibility(false);
+  tplWin.loadURL('http://127.0.0.1:' + server.port + '/ui/tpl-editor.html');
+  tplWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  tplWin.on('closed', () => { tplWin = null; });
+  return true;
+}
+
+/** GĐ17.6: cửa sổ Map LED. Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. Đóng khi còn thay đổi chưa lưu thì hỏi lại (trừ lúc app đang thoát). */
+function openMapLed() {
+  if (mapWin && !mapWin.isDestroyed()) { if (mapWin.isMinimized()) mapWin.restore(); mapWin.focus(); return true; }
+  mapForce = false;
+  mapWin = new BrowserWindow({
+    width: 1180, height: 760, minWidth: 900, minHeight: 560, backgroundColor: '#08080c',
+    title: 'Map LED', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  });
+  const w = mapWin;
+  w.setMenuBarVisibility(false);
+  w.loadURL('http://127.0.0.1:' + server.port + '/ui/mapled.html');
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-prevent-unload', e => {   // cửa sổ báo còn thay đổi chưa lưu (beforeunload bị chặn)
+    if (mapForce) { e.preventDefault(); return; }   // app đang thoát: cứ đóng
+    const r = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Bỏ thay đổi và đóng', 'Ở lại'], defaultId: 1, cancelId: 1, title: 'Map LED', message: 'Cấu hình Map LED có thay đổi chưa lưu.', detail: 'Đóng bây giờ thì các thay đổi chưa lưu sẽ mất.' });
+    if (r === 0) e.preventDefault();   // preventDefault ở đây = bỏ qua việc chặn, cho đóng
+  });
+  w.on('closed', () => { if (mapWin === w) mapWin = null; });
+  return true;
+}
+
+/** GĐ18.3: cửa sổ KMIX (ma trận lớp × cột). Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. Rời chế độ KMIX thì cửa sổ tự đóng (kmix.js lắng nghe kênh 'mode'); trạng thái KMIX nằm ở main nên không mất. */
+function openKmix() {
+  if (kmixWin && !kmixWin.isDestroyed()) { if (kmixWin.isMinimized()) kmixWin.restore(); kmixWin.focus(); return true; }
+  kmixWin = new BrowserWindow({
+    width: 1180, height: 640, minWidth: 860, minHeight: 460, backgroundColor: '#08080c',
+    title: 'KMIX', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  });
+  const w = kmixWin;
+  w.setMenuBarVisibility(false);
+  w.loadURL('http://127.0.0.1:' + server.port + '/ui/kmix.html');
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.on('closed', () => { if (kmixWin === w) kmixWin = null; kmixFpsWatchPush(); });
+  kmixFpsWatchPush();
+  return true;
+}
+
 function createDashboard() {
   win = new BrowserWindow({
     width: 1440, height: 860, minWidth: 1100, minHeight: 640, backgroundColor: '#08080c',
@@ -616,24 +1121,56 @@ function createDashboard() {
   });
   win.loadURL('http://127.0.0.1:' + server.port + '/ui/dashboard.html');
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
-  win.on('closed', () => { win = null; ctl.attachPlayer(false); });
+  win.on('closed', () => { win = null; ctl.attachPlayer(false); if (tplWin && !tplWin.isDestroyed()) tplWin.close(); mapForce = true; if (mapWin && !mapWin.isDestroyed()) mapWin.close(); if (kmixWin && !kmixWin.isDestroyed()) kmixWin.close(); });   // đóng dashboard thì đóng luôn cửa sổ soạn mẫu để app thoát được
 }
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  require('./perm').install(session.defaultSession);   // GĐ15.8: chỉ trang của app (127.0.0.1) được xin micro để hiện tên thiết bị âm thanh
   store = new Store(app.getPath('userData'));
   resolver.setLogDir(app.getPath('userData'));
   resolver.log('START v' + app.getVersion() + ' electron ' + process.versions.electron + ' ' + process.platform);
   settings = new Settings(store);
   modeApi = createModeApi(settings, m => broadcast('mode', m));
+  { const setM = modeApi.set; modeApi.set = m => { const r = setM(m); kmixFpsWatchPush(); return r; }; }   // GĐ18.8: đổi chế độ (từ mọi nơi) thì bật/tắt đồng hồ FPS theo
+  { const setA = modeApi.set; modeApi.set = m => { const r = setA(m); if (autorunCtl) autorunCtl.onMode(settings.uiMode); return r; }; }   // GĐ21A.2: sang KARAOKE (không có Bàn LED) thì Tự chạy tự dừng
   mixer = new Mixer(cmd => broadcast('mixer', cmd));   // Bàn LED (GĐ13): trạng thái ở main, cửa sổ chỉ vẽ theo lệnh 'mixer'. Không đụng controller (R11).
+  // GĐ14.7: tải sẵn clip kế tiếp trong lưới (cùng tab). Chỉ là gợi ý gắn vào lệnh `mixer`; clip hỏng/thiếu file thì bỏ qua, không bao giờ làm hỏng lần lên sóng.
+  mixer.nextOf = clipId => { const n = clips.nextAfter(clipId); const c = n && ledClip({ id: n.id, name: n.name, path: n.file || '', loop: n.loop, audio: n.audio }); return c ? [c] : []; };
+  // GĐ21A.2: Tự chạy. Mọi thứ ngoài (cài đặt, lưới clip, Bàn LED, MC, chế độ) đi qua đây; tra clip bằng gridLedClip như bấm GO (kiểm file thật), đưa lên LED bằng Quick Play (kiểu `fx` của danh sách).
+  autorunCtl = createAutoRunCtl({
+    getConfig: () => settings.autoRun, setConfig: v => { settings.autoRun = v; return settings.autoRun; }, normFx: normQuickFx,
+    resolve: clipId => { const f = clips.find(clipId); if (!f || f.clip.missing) return null; const c = gridLedClip(f.clip); return c ? { type: f.clip.type, clip: c } : null; },
+    onAir: () => { const st = mixer.state(); return st.onAir === 'CLIP' && st.program ? String(st.program.clipId || '') : ''; },
+    toK: () => mixer.toK({ type: 'cut', ms: 0 }),
+    play: (c, fx) => mixer.quickPlay(c, fx, settings.quickPlaySec, stingerFor, activeTbarSlot()),
+    isMcOn: () => !!(ctl && ctl.duck), getMode: () => settings.uiMode,
+    // GĐ21A.4: chạy cả bộ bài. Lá clip -> như danh sách (gridLedClip); lá tpl -> mẫu điền Thông tin lễ HIỆN CÓ (tplClip, như playTpl). Lá khác loại không bao giờ tới đây (autorun.itemsFromDeck đã lọc).
+    getDeck: id => decks.get(id),
+    resolveCard: c => {
+      if (c.type === 'clip') { const f = clips.find(c.clipId); if (!f || f.clip.missing) return null; const lc = gridLedClip(f.clip); return lc ? { type: f.clip.type, clip: lc } : null; }
+      if (c.type === 'tpl') { const r = templates.resolved(c.tplId), lc = r && tplClip(r); return lc ? { type: 'tpl', clip: lc } : null; }
+      return null;
+    },
+    onCard: (deckId, cardId) => { if (decks.markPlayed(deckId, cardId)) livePush(); },   // lá đã lên LED thì đánh dấu \"đã chạy\" như bấm lá (phím Space của MC đi tiếp từ đó)
+    onState: v => broadcast('autorun', v),
+    onSkip: o => { const f = o.cardId ? null : clips.find(o.clipId); broadcast('autorun-skip', { clipId: o.clipId, cardId: o.cardId || '', name: o.name || (f ? f.clip.name : ''), why: o.why }); }
+  });
   searchSvc.setMaxMinutes(store.get('searchMaxMin', 0));   // 0 = không giới hạn thời lượng
   searchSvc.setStrictTitles(store.get('searchStrict', false));
   ctl = new Controller(settings, store, path.join(__dirname, 'seed.json'));
   banners = new Banners(store, b => broadcast('banner', b));
   library = new LocalLibrary(store);
   soundboard = new Soundboard(store);
-  decks = new Decks(store, { sfxHas: id => !!soundboard.get(id) });
+  decks = new Decks(store, { sfxHas: id => !!soundboard.get(id), clipOk: clipPlayable, tplOk: id => !!templates.get(id) });   // GĐ16.10c: lá Template "Bị mất" khi mẫu bị xoá
+  clips = new Clips(store, { tplHas: id => !!templates.get(id) });   // GĐ16.10: clip tpl "Bị mất" khi mẫu bị xoá
+  templates = new Templates(store);   // GĐ16: mẫu Template + Thông tin lễ
+  kmix = new Kmix(store, { clipHas: id => !!clips.find(id) });   // GĐ18.3: dữ liệu KMIX; clip bị xoá khỏi lưới thì ô tự trống
+  // GĐ18.7: đồng hồ nhịp (BPM, gõ nhịp, tự chuyển cột, bám nhịp). Không ở chế độ KMIX thì tự dừng; mở lại app là đồng hồ đang dừng.
+  kmixFps = createKmixFps({ layerIds: () => kmix.view().layers.map(l => l.id) });   // GĐ18.8: lọc số liệu FPS từ cửa sổ TV
+  kmixClock = createKmixClock({ kmix, active: () => settings.uiMode === 'KMIX', onKmix: kmixPush, onBeat: info => broadcast('kmix-beat', info) });
+  thumbs = new Thumbs(path.join(app.getPath('userData'), 'thumbs'));
+  pruneThumbs();
   dl = new DownloadService({
     settings, musicDir: app.getPath('music'),
     getFavs: () => Favs.load(store), getDecks: () => decks.list(),
@@ -646,11 +1183,21 @@ app.whenReady().then(async () => {
   scanP.then(() => { try { ctl.noteDownloadsChanged(); pushState(); } catch (e) { /* app đang đóng */ } });
   dl.on('update', j => broadcast('dl-update', j));
   dl.on('removed', id => broadcast('dl-removed', id));
+  // GĐ14.10: tải bài YouTube làm clip LED — tải xong tự đặt vào ô trống đầu tiên của tab đang mở; chỉ đổi lưới clip + báo toast, không đụng nhạc/Bàn LED (R11)
+  clipdl = new ClipDownloads({
+    clips, library: dl.library, start: it => dl.startVideo(it),
+    onResult: r => { if (r.placed) clipsPush(); broadcast('clip-dl', r); }
+  });
+  dl.queue.on('done', j => clipdl.onDone(j));
+  dl.on('update', j => { if (j && j.status === 'error') clipdl.onFail(j); else if (j && j.status === 'canceled') clipdl.onCancel(j); });
+  dl.on('removed', id => clipdl.onCancel({ id }));
   dl.on('library', info => { ctl.noteDownloadsChanged(); broadcast('dl-library', info); pushState(); });
   proxy = new StreamProxy(() => 'http://127.0.0.1:' + server.port);
   server = new KaraokeServer({
     ctl, settings, store,
     modeApi,   // GĐ11.6: điện thoại đọc/đổi chế độ giao diện (dùng chung modeApi với cửa sổ máy tính)
+    // GĐ14.8: điện thoại xem lưới clip và đưa clip lên LED; dùng lại đúng hàm của cửa sổ máy tính (clipTake/mixerToK), nên cảnh đổi ngay ở mọi cửa sổ
+    mixerApi: { list: () => clips.list(), find: id => clips.find(id), state: () => mixer.state(), take: (id, how) => methods.clipTake(id, how), toK: () => methods.mixerToK(null) },
     // điện thoại remote: xem và chạy bộ bài; dùng lại đúng các hàm của cửa sổ máy tính nên dấu "đã chạy" cũng hiện bên đó ngay
     decksApi: {
       list: () => decks.list(), get: id => decks.get(id), live: () => decks.getLive(), liveOf: id => decks.liveOf(id),
@@ -680,32 +1227,79 @@ app.whenReady().then(async () => {
   ctl.on('sfx-stop', () => broadcast('sfx-stop'));
   ctl.on('message', m => broadcast('message', m));
   ctl.on('volume', v => broadcast('volume', v));
+  ctl.on('masterLock', () => pushState());
   tv = new TvManager({
     screen, makeWindow: createTvWindow, getDash: () => win, ctl, getMode: () => settings.tvOutput
   });
+  // GĐ21R.1: getDisplayMedia ở bảng điều khiển được trả về ĐÚNG cửa sổ TV (id nguồn của chính nó) + tiếng loa; chỗ khác xin thì bị từ chối (logic ở main/capture.js)
+  captureCtl = captureMod.createCapture({
+    hasTv: () => !!(tv && tv.active()),
+    tvSourceId: () => { const w = tv && tv.tv; if (!w || w.isDestroyed()) return ''; try { return w.getMediaSourceId(); } catch (e) { return ''; } },
+    listWindows: () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false })
+  });
+  captureMod.install(session.defaultSession, captureCtl);
+  // GĐ21G.2: bộ ghi file. Mặc định Videos\Youtube Player (21G.3 sẽ cho đổi trong Cài đặt). Bảng điều khiển biến mất giữa chừng thì tự đóng file sau 15 giây.
+  recSink = recorderMod.createRecorderSink({
+    dir: () => path.join(app.getPath('videos'), 'Youtube Player'),
+    mkdir: d => fs.promises.mkdir(d, { recursive: true }),
+    createWriteStream: f => fs.createWriteStream(f, { flags: 'wx' }),
+    unlink: f => fs.promises.unlink(f),
+    join: path.join
+  });
+  recSweep = setInterval(() => { recSink.sweep().catch(() => {}); }, 5000); if (recSweep.unref) recSweep.unref();
   ctl.on('player', c => {
     let r = proxy.rewrite(c);
     if (r && r.type === 'load' && r.src && r.src.audioOnly) r = { ...r, bg: bgPayload() }; // nhạc không hình: kèm nền đã chọn
     tv.onCtlPlayer(r); tv.broadcastPlayer(r);
-    if (c && c.type === 'load') mixer.onNewSong(c.key, settings.ledAutoK);   // GĐ13.8: bài karaoke mới bắt đầu -> (nếu bật) Bàn LED về Karaoke; chỉ đổi cảnh LED
+    if (c && c.type === 'load') { autorunCtl.onNewSong(c.key, settings.ledAutoK); mixer.onNewSong(c.key, settings.ledAutoK); }   // 21A.2: bài mới thì Tự chạy dừng trước (cùng quy tắc 13.8), rồi Bàn LED mới về Karaoke   // GĐ13.8: bài karaoke mới bắt đầu -> (nếu bật) Bàn LED về Karaoke; chỉ đổi cảnh LED
   });
   // Cửa sổ giữ trình phát báo trạng thái về bộ não
   // cửa sổ đang phát hiệu ứng báo số hiệu ứng còn chạy: >0 thì hạ nhạc (nếu bật tuỳ chọn), về 0 thì trả nhạc
   ipcMain.on('sfx-playing', (_e, d) => { if (settings.sfxDuck) ctl.setSfxDuck(Number(d && d.n) > 0); });
+  // mức tiếng (GĐ15.3): chỉ nhận từ cửa sổ chủ (cùng quy tắc với player-event), đẩy cho giao diện; không đang xem thì bỏ
+  ipcMain.on('level', (e, d) => {
+    if (!levelWatchOn || !d || e.sender.id !== tv.masterId()) return;
+    const n = v => { v = Number(v); return Number.isFinite(v) ? Math.min(0, Math.max(-90, Math.round(v * 10) / 10)) : -90; };
+    broadcast('level', { peak: n(d.peak), rms: n(d.rms), ok: d.ok === true });
+  });
+  // GĐ18.8: số FPS của các lớp KMIX, chỉ nhận từ cửa sổ chủ và chỉ khi đang xem (cửa sổ KMIX mở); lọc lại rồi chỉ đẩy cho cửa sổ KMIX
+  ipcMain.on('kmix-fps', (e, d) => {
+    if (!kmixFpsOn || !kmixFps || !d || e.sender.id !== tv.masterId()) return;
+    const info = kmixFps.ingest(d);
+    if (info && kmixWin && !kmixWin.isDestroyed()) { try { kmixWin.webContents.send('kmix-fps', info); } catch (x) { /* ignore */ } }
+  });
   ipcMain.on('player-event', (e, d) => { if (d && d.kind) tv.onPlayerEvent(e.sender.id, d); });
+  // GĐ21A.2: clip video (không lặp) đang lên sóng đã chạy hết -> Tự chạy sang mục kế. Chỉ nhận từ cửa sổ chủ (cùng quy tắc với player-event); id lạ/không phải chuỗi thì bỏ.
+  ipcMain.on('mixer-ended', (e, d) => { if (!d || typeof d.clipId !== 'string' || e.sender.id !== tv.masterId()) return; autorunCtl.ended(d.clipId); });
+  // Thiết bị âm thanh chọn tay đã biến mất (rút tai nghe/HDMI): về Tự động và báo giao diện. Chỉ xử lý khi báo đúng thiết bị đang chọn (nhiều cửa sổ cùng báo cũng chỉ xử lý một lần).
+  ipcMain.on('audio-sink-missing', (e, d) => {
+    const id = d && typeof d.id === 'string' ? d.id : '';
+    if (!id || id === 'default' || settings.audioSink !== id) return;
+    settings.audioSink = 'default'; broadcast('audio-sink', 'default'); broadcast('audio-sink-lost', id); pushState();
+  });
+  // Tai nghe nghe trước biến mất (rút tai nghe): tắt nghe trước, về chưa chọn, báo giao diện.
+  ipcMain.on('preview-sink-missing', (e, d) => {
+    const id = d && typeof d.id === 'string' ? d.id : '';
+    if (!id || settings.previewSink !== id) return;
+    settings.previewSink = 'default'; settings.previewMonitor = false; broadcast('preview-monitor', previewState()); broadcast('preview-sink-lost', id); pushState();
+  });
   ipcMain.on('player-ready', e => {
     if (win && e.sender.id === win.webContents.id) ctl.attachPlayer(true);
     tv.onPlayerReady(e.sender.id);
     if (screenMode !== 'LIVE') { try { e.sender.send('player', screenCmd()); } catch (x) { /* ignore */ } } // cửa sổ vừa mở (vd. mới cắm HDMI) giữ đúng chế độ màn hình
     // cửa sổ vừa mở (vd. mới cắm HDMI) phải hiện đúng chữ chào mừng đang bật
+    if (levelWatchOn) { try { e.sender.send('level-watch', true); } catch (x) { /* ignore */ } }
     const b = banners.current();
     if (b) { try { e.sender.send('banner', b); } catch (x) { /* ignore */ } }
     // cửa sổ vừa mở phải hiện đúng cảnh Bàn LED đang chiếu (chỉ gửi khi khác mặc định: Karaoke, không FTB)
     { const st = mixer.state(); if (st.onAir !== 'K' || st.ftb) { try { e.sender.send('mixer', mixer.syncCmd()); } catch (x) { /* ignore */ } } }
+    if (kmixFpsOn) { try { e.sender.send('kmix-fps-watch', true); } catch (x) { /* ignore */ } }   // 18.8: cửa sổ TV vừa mở khi KMIX đang xem thì đo ngay
+    { const o = ledOutputInfo(); if (o.effective.canvas.mode !== 'auto') { try { e.sender.send('led-output', o); } catch (x) { /* ignore */ } } }   // cửa sổ vừa mở đúng khung LED đã đặt (Tự động thì giữ mặc định)
+    if (settings.audioSink !== 'default') { try { e.sender.send('audio-sink', settings.audioSink); } catch (x) { /* ignore */ } }   // cửa sổ vừa mở (vd. mới cắm HDMI) ra đúng loa đã chọn
   });
   // Màn hình thay đổi (cắm/rút HDMI, đổi độ phân giải...) -> đồng bộ cửa sổ TV (đợi 0,8 giây cho Windows ổn định)
   let syncT = null;
-  const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(() => tv.sync(), 800); };
+  const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(() => { tv.sync(); ledOutputPush(); }, 800); };   // đổi màn/Scale thì báo lại để cảnh báo Scale cập nhật (17.3)
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, syncSoon);
   app.on('before-quit', () => tv.destroy());
   ctl.on('token', () => pushState());
@@ -721,4 +1315,4 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => { app.quit(); });
-app.on('before-quit', () => { try { if (dl) dl.stop(); ctl.stop(); store.flush(); server.close(); } catch (e) { /* ignore */ } });
+app.on('before-quit', () => { try { if (recSweep) clearInterval(recSweep); if (recSink) recSink.closeAll().catch(() => {}); if (autorunCtl) autorunCtl.dispose(); if (kmixClock) kmixClock.dispose(); if (dl) dl.stop(); ctl.stop(); store.flush(); server.close(); } catch (e) { /* ignore */ } });

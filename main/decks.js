@@ -1,12 +1,15 @@
 'use strict';
 /**
  * Kịch bản = nhiều "bộ bài" (mỗi buổi tiệc một bộ), mỗi bộ có nhiều "lá bài" xếp theo thứ tự.
- * Lá bài thuộc một trong 5 loại:
+ * Lá bài thuộc một trong 7 loại:
  *   sfx    – hiệu ứng âm thanh riêng (chỉ lưu id, nội dung nằm ở bảng hiệu ứng)
  *   local  – nhạc / video trong máy (đường dẫn tuyệt đối)
  *   yt     – bài YouTube (videoId + tiêu đề để hiện khi chưa có mạng)
  *   banner – chữ chào mừng (lưu nguyên nội dung chữ)
+ *   clip   – clip LED trong lưới clip (GĐ14.9): chỉ lưu clipId, nội dung nằm ở lưới clip; chạy = đưa clip lên Bàn LED
+ *   tpl    – mẫu Template cưới (GĐ16.10): chỉ lưu tplId, chữ điền theo Thông tin lễ LÚC CHẠY; chạy = đưa mẫu lên Bàn LED (như clip)
  *   empty  – ô trống có tên, chờ gán nhạc sau (dùng cho mẫu dựng sẵn)
+ * Lá clip / tpl có thêm `holdSec` (GĐ21A.4, 0–600 giây, 0 = không ghi): số giây giữ trên LED khi chạy \"Tự chạy\" cả bộ bài (0 = video chạy hết, ảnh/mẫu 10 giây); loại khác không có `holdSec`.
  * Lo phần LƯU TRỮ và KIỂM TRA DỮ LIỆU, và nhớ chế độ dùng khi diễn ra buổi tiệc (bộ đang dùng, lá đã chạy, lá kế tiếp).
  * Việc chạy lá bài nằm ở deckrun.js, giao diện ở renderer/dashboard.js.
  * Không phụ thuộc Electron nên kiểm thử được bằng node.
@@ -25,10 +28,14 @@ const MAX_CARDS = 60;
 const MAX_DECK_NAME = 40;
 const MAX_LABEL = 30;
 const DEFAULT_DECK_ICON = '🎬';
-const DEFAULT_ICONS = { sfx: '🔊', local: '🎵', yt: '📺', banner: '💬', empty: '➕' };
+const DEFAULT_ICONS = { sfx: '🔊', local: '🎵', yt: '📺', banner: '💬', clip: '🎞', tpl: '💍', empty: '➕' };
+const HOLD_MAX = 600;                       // GĐ21A.4: số giây giữ tối đa của một lá khi Tự chạy cả bộ bài (cùng trần với main/autorun.js SEC_MAX)
+const HOLD_TYPES = ['clip', 'tpl'];         // chỉ hai loại lên Bàn LED mới có `holdSec`
 const MODES = ['now', 'queue']; // nhạc: phát ngay hay chỉ thêm vào hàng đợi
 const SFX_ID_OK = /^s[A-Za-z0-9_-]{4,14}$/;
 const DECK_ID_OK = /^d[A-Za-z0-9_-]{4,14}$/;
+const CLIP_ID_OK = /^k[A-Za-z0-9_-]{4,14}$/;   // cùng dạng id với main/clips.js
+const TPL_ID_OK = /^[A-Za-z0-9_-]{1,40}$/;   // cùng dạng id mẫu với main/clips.js (mẫu có sẵn hoặc u_… của tôi)
 const CARD_ID_OK = /^c[A-Za-z0-9_-]{4,14}$/;
 
 const newDeckId = () => 'd' + crypto.randomBytes(6).toString('base64url');
@@ -40,6 +47,13 @@ function customIcon(v) { return Array.from(String(v == null ? '' : v).trim()).sl
 function fileExists(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
 function isMediaPath(p) { return typeof p === 'string' && path.isAbsolute(p) && kindOf(p) !== null; }
 const cleanMode = m => (MODES.includes(m) ? m : 'now');
+/** `holdSec` hợp lệ: số (hoặc chuỗi số) 0–HOLD_MAX, làm tròn 0,1 giây. Giá trị lạ / âm / rỗng -> 0 (= không ghi). */
+function cleanHold(v) {
+  const ok = (typeof v === 'number') || (typeof v === 'string' && v.trim() !== '');
+  const n = ok ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(Math.min(HOLD_MAX, Math.max(0, n)) * 10) / 10;
+}
 
 /** Phần "nội dung" của lá bài (loại + tham chiếu). Trả về null nếu không hợp lệ. */
 function parseRef(o) {
@@ -65,6 +79,14 @@ function parseRef(o) {
       const b = sanitizeBanner(o.banner);
       return b.text ? { type: 'banner', banner: b } : null;
     }
+    case 'clip': {
+      const id = String(o.clipId == null ? '' : o.clipId);
+      return CLIP_ID_OK.test(id) ? { type: 'clip', clipId: id } : null;
+    }
+    case 'tpl': {
+      const id = typeof o.tplId === 'string' ? o.tplId : '';   // chỉ nhận chuỗi (số/đối tượng không bị ép thành id)
+      return TPL_ID_OK.test(id) ? { type: 'tpl', tplId: id } : null;
+    }
     default: return null;
   }
 }
@@ -75,6 +97,8 @@ function defaultLabel(ref) {
     case 'yt': return clean(ref.title, MAX_LABEL) || 'Bài YouTube';
     case 'banner': return clean(ref.banner.text.split('\n')[0], MAX_LABEL);
     case 'sfx': return 'Hiệu ứng';
+    case 'clip': return 'Clip LED';
+    case 'tpl': return 'Template';
     default: return 'Ô trống';
   }
 }
@@ -84,7 +108,8 @@ function sanitizeCard(o) {
   if (!o || typeof o !== 'object' || !CARD_ID_OK.test(String(o.id || ''))) return null;
   const ref = parseRef(o);
   if (!ref) return null;
-  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref };
+  const hold = HOLD_TYPES.includes(ref.type) ? cleanHold(o.holdSec) : 0;
+  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref, ...(hold > 0 ? { holdSec: hold } : {}) };
 }
 
 function sanitizeDeck(o) {
@@ -119,9 +144,15 @@ const TEMPLATES = {
 class Decks {
   /**
    * @param store  đối tượng có get(k, d) / set(k, v)
-   * @param opts   { sfxHas(id) => bool } (tuỳ chọn): để biết hiệu ứng mà lá bài trỏ tới còn tồn tại không
+   * @param opts   { sfxHas(id) => bool, clipOk(id) => bool, tplOk(id) => bool } (tuỳ chọn): để biết hiệu ứng / clip LED / mẫu Template mà lá bài trỏ tới còn dùng được không
+   *               (clipOk: clip còn trong lưới, dùng được (video/hình có file thật, hoặc mẫu còn); tplOk: mẫu còn tồn tại; chưa nối thì coi mọi thứ là còn)
    */
-  constructor(store, opts) { this.store = store; this.sfxHas = opts && typeof opts.sfxHas === 'function' ? opts.sfxHas : null; }
+  constructor(store, opts) {
+    this.store = store;
+    this.sfxHas = opts && typeof opts.sfxHas === 'function' ? opts.sfxHas : null;
+    this.clipOk = opts && typeof opts.clipOk === 'function' ? opts.clipOk : null;
+    this.tplOk = opts && typeof opts.tplOk === 'function' ? opts.tplOk : null;
+  }
 
   _load() {
     const raw = this.store.get(KEY, []);
@@ -139,6 +170,8 @@ class Decks {
     let missing = false;
     if (c.type === 'local') missing = !fileExists(c.file);
     else if (c.type === 'sfx') missing = this.sfxHas ? !this.sfxHas(c.sfxId) : false;
+    else if (c.type === 'tpl') { try { missing = this.tplOk ? !this.tplOk(c.tplId) : false; } catch (e) { missing = true; } }   // 16.10c: mẫu đã bị xoá -> "Bị mất"
+    else if (c.type === 'clip') { try { missing = this.clipOk ? !this.clipOk(c.clipId) : false; } catch (e) { missing = true; } }
     return { ...c, icon: c.icon || DEFAULT_ICONS[c.type], missing };
   }
   _viewDeck(d) {
@@ -309,7 +342,7 @@ class Decks {
   // ---------------------------------------------------------------- lá bài
   /**
    * Thêm lá bài vào cuối bộ (hoặc vào vị trí `index`, tính từ 0).
-   * src: { type, label?, icon?, mode?, + sfxId | file | videoId,title,channel,durationSec | banner }.
+   * src: { type, label?, icon?, mode?, + sfxId | file | videoId,title,channel,durationSec | banner | clipId | tplId }.
    * Trả về { card, reason }: reason = null | 'NO_DECK' | 'FULL' | 'INVALID'. id luôn do app tạo, không nhận từ ngoài.
    */
   addCard(deckId, src, index) {
@@ -373,7 +406,7 @@ class Decks {
     return out;
   }
 
-  /** Đổi tên / biểu tượng / kiểu phát (mode chỉ có nghĩa với nhạc trong máy và YouTube). Không đổi nội dung hay id. */
+  /** Đổi tên / biểu tượng / kiểu phát (mode chỉ có nghĩa với nhạc trong máy và YouTube) / số giây giữ `holdSec` (chỉ lá clip, tpl). Không đổi nội dung hay id. */
   updateCard(deckId, cardId, patch) {
     const list = this._load(), d = list.find(x => x.id === String(deckId));
     const i = d ? d.cards.findIndex(x => x.id === String(cardId)) : -1;
@@ -382,6 +415,7 @@ class Decks {
     if (patch.label !== undefined) next.label = clean(patch.label, MAX_LABEL) || cur.label;
     if (patch.icon !== undefined) next.icon = customIcon(patch.icon);
     if (patch.mode !== undefined && (cur.type === 'local' || cur.type === 'yt') && MODES.includes(patch.mode)) next.mode = patch.mode;
+    if (patch.holdSec !== undefined && HOLD_TYPES.includes(cur.type)) { const h = cleanHold(patch.holdSec); if (h > 0) next.holdSec = h; else delete next.holdSec; }   // 21A.4: 0/rỗng = bỏ (dùng mặc định)
     d.cards[i] = next; this._save(list);
     return this._viewCard(next);
   }
@@ -398,6 +432,7 @@ class Decks {
     if (!ref) return null;
     const cur = d.cards[i];
     const next = { id: cur.id, label: cur.label, icon: cur.icon, ...ref };
+    if (HOLD_TYPES.includes(ref.type) && cur.holdSec > 0) next.holdSec = cur.holdSec;   // 21A.4: đổi clip khác (hoặc clip <-> mẫu) vẫn giữ số giây đã đặt; đổi sang loại khác thì bỏ
     d.cards[i] = next; this._save(list);
     return this._viewCard(next);
   }
@@ -421,4 +456,4 @@ class Decks {
   }
 }
 
-module.exports = { Decks, sanitizeCard, sanitizeDeck, MAX_DECKS, MAX_CARDS, DEFAULT_DECK_ICON, DEFAULT_ICONS, TEMPLATES };
+module.exports = { Decks, sanitizeCard, sanitizeDeck, cleanHold, HOLD_MAX, HOLD_TYPES, MAX_DECKS, MAX_CARDS, DEFAULT_DECK_ICON, DEFAULT_ICONS, TEMPLATES };

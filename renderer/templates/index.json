@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "templates": [
+  "vuquy-do-hy.json",
+  "tan-hon-vang.json",
+  "chao-mung-quy-khach.json",
+  "an-hoi-hong.json",
+  "dam-ngo-ruou-vang.json",
+  "dinh-hon-xanh-ngoc.json",
+  "gia-tien-nau-do.json",
+  "thanh-hon-xanh-navy.json",
+  "sinh-nhat-hong-kem.json",
+  "thoi-noi-xanh-nang.json",
+  "cam-on-do-vang.json"
+ ]
+}

@@ -1,0 +1,158 @@
+{
+ "id": "chao-mung-quy-khach",
+ "name": "Chào mừng quý khách",
+ "group": "Chào mừng",
+ "bg": {
+  "type": "radial",
+  "colors": [
+   "#fffaf1",
+   "#f6e6d2",
+   "#ecd2b8"
+  ],
+  "pattern": "none",
+  "overlay": "petals"
+ },
+ "scenes": [
+  {
+   "ms": 10000,
+   "layers": [
+    {
+     "id": "f1",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 94,
+     "h": 90,
+     "stroke": "#b8475e",
+     "strokeW": 0.3
+    },
+    {
+     "id": "f2",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 91.5,
+     "h": 86,
+     "stroke": "#b8475e",
+     "strokeW": 0.12,
+     "opacity": 0.7
+    },
+    {
+     "id": "t1",
+     "type": "text",
+     "text": "Chào mừng quý khách",
+     "font": "GreatVibes",
+     "size": 11.5,
+     "color": "#b8475e",
+     "x": 50,
+     "y": 25,
+     "w": 90,
+     "align": "center",
+     "shadow": false
+    },
+    {
+     "id": "d1",
+     "type": "shape",
+     "shape": "line",
+     "x": 44,
+     "y": 38.5,
+     "w": 16,
+     "h": 0.2,
+     "stroke": "#5b2a1c",
+     "strokeW": 0.2
+    },
+    {
+     "id": "d2",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 50,
+     "y": 38.5,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#b8475e"
+    },
+    {
+     "id": "d3",
+     "type": "shape",
+     "shape": "line",
+     "x": 56,
+     "y": 38.5,
+     "w": 16,
+     "h": 0.2,
+     "stroke": "#5b2a1c",
+     "strokeW": 0.2
+    },
+    {
+     "id": "t2",
+     "type": "text",
+     "text": "đến dự {loaiLe}",
+     "font": "Cormorant",
+     "size": 4.3,
+     "color": "#5b2a1c",
+     "x": 50,
+     "y": 46,
+     "w": 80,
+     "align": "center",
+     "italic": true,
+     "bold": true,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t3",
+     "type": "text",
+     "text": "{chuRe} & {coDau}",
+     "font": "Cormorant",
+     "size": 7,
+     "color": "#5b2a1c",
+     "x": 50,
+     "y": 58,
+     "w": 92,
+     "align": "center",
+     "bold": true,
+     "spacing": 0.06,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t4",
+     "type": "text",
+     "text": "{thu}, {ngayDL}",
+     "font": "Cormorant",
+     "size": 3.4,
+     "color": "#5b2a1c",
+     "x": 50,
+     "y": 69,
+     "w": 80,
+     "align": "center",
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t5",
+     "type": "text",
+     "text": "{gio} · {diaDiem}",
+     "font": "Cormorant",
+     "size": 3,
+     "color": "#5b2a1c",
+     "x": 50,
+     "y": 76,
+     "w": 86,
+     "align": "center",
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t6",
+     "type": "text",
+     "text": "Rất hân hạnh được đón tiếp",
+     "font": "DancingScript",
+     "size": 4,
+     "color": "#b8475e",
+     "x": 50,
+     "y": 87,
+     "w": 80,
+     "align": "center"
+    }
+   ]
+  }
+ ]
+}

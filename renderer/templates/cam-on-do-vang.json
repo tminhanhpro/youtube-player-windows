@@ -1,0 +1,148 @@
+{
+ "id": "cam-on-do-vang",
+ "name": "Cảm ơn quý khách · Đỏ vàng",
+ "group": "Cảm ơn",
+ "bg": {
+  "type": "gradient",
+  "colors": [
+   "#7a0a12",
+   "#b3151f",
+   "#8e0b13"
+  ],
+  "angle": 160,
+  "pattern": "dots",
+  "overlay": "sparkle-gold"
+ },
+ "scenes": [
+  {
+   "ms": 10000,
+   "layers": [
+    {
+     "id": "f1",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 94,
+     "h": 90,
+     "stroke": "#e6c675",
+     "strokeW": 0.35
+    },
+    {
+     "id": "f2",
+     "type": "shape",
+     "shape": "frame",
+     "x": 50,
+     "y": 50,
+     "w": 91.5,
+     "h": 86,
+     "stroke": "#e6c675",
+     "strokeW": 0.15,
+     "opacity": 0.7
+    },
+    {
+     "id": "t1",
+     "type": "text",
+     "text": "Trân trọng cảm ơn",
+     "font": "GreatVibes",
+     "size": 12,
+     "color": "#fff3d6",
+     "x": 50,
+     "y": 27,
+     "w": 90,
+     "align": "center",
+     "shadow": true
+    },
+    {
+     "id": "d1",
+     "type": "shape",
+     "shape": "line",
+     "x": 44,
+     "y": 40,
+     "w": 16,
+     "h": 0.2,
+     "stroke": "#e6c675",
+     "strokeW": 0.2
+    },
+    {
+     "id": "d2",
+     "type": "shape",
+     "shape": "diamond",
+     "x": 50,
+     "y": 40,
+     "w": 1.1,
+     "h": 2.0,
+     "fill": "#e6c675"
+    },
+    {
+     "id": "d3",
+     "type": "shape",
+     "shape": "line",
+     "x": 56,
+     "y": 40,
+     "w": 16,
+     "h": 0.2,
+     "stroke": "#e6c675",
+     "strokeW": 0.2
+    },
+    {
+     "id": "t2",
+     "type": "text",
+     "text": "quý khách đã đến chung vui cùng gia đình",
+     "font": "Cormorant",
+     "size": 3.8,
+     "color": "#f3dfb0",
+     "x": 50,
+     "y": 48,
+     "w": 80,
+     "align": "center",
+     "italic": true,
+     "bold": true
+    },
+    {
+     "id": "t3",
+     "type": "text",
+     "text": "{chuRe} & {coDau}",
+     "font": "Cormorant",
+     "size": 7,
+     "color": "#e6c675",
+     "x": 50,
+     "y": 60,
+     "w": 92,
+     "align": "center",
+     "bold": true,
+     "spacing": 0.06,
+     "hideIfEmpty": true
+    },
+    {
+     "id": "t4",
+     "type": "text",
+     "text": "{loiChuc}",
+     "font": "GreatVibes",
+     "size": 5,
+     "color": "#fff3d6",
+     "x": 50,
+     "y": 74,
+     "w": 86,
+     "align": "center",
+     "hideIfEmpty": true,
+     "lineHeight": 1.25
+    },
+    {
+     "id": "t5",
+     "type": "text",
+     "text": "Chúc quý khách vạn sự như ý",
+     "font": "Cormorant",
+     "size": 3.1,
+     "color": "#f3dfb0",
+     "x": 50,
+     "y": 88,
+     "w": 60,
+     "align": "center",
+     "italic": true,
+     "spacing": 0.06
+    }
+   ]
+  }
+ ]
+}
