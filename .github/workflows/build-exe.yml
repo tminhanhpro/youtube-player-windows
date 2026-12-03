@@ -28,6 +28,19 @@ jobs:
       - name: Lay ma nguon
         uses: actions/checkout@v4
 
+      - name: Doi xuong dong CRLF ve LF (de cac bai kiem tra chay dung)
+        shell: pwsh
+        run: |
+          $n = 0
+          Get-ChildItem -Recurse -File -Include *.js,*.cjs,*.mjs,*.json,*.md,*.html,*.css,*.yml,*.txt | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } | ForEach-Object {
+            $t = [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::Latin1)
+            if ($t.Contains("`r`n")) {
+              [IO.File]::WriteAllText($_.FullName, $t.Replace("`r`n", "`n"), [Text.Encoding]::Latin1)
+              $n++
+            }
+          }
+          Write-Host "Da doi $n file ve LF"
+
       - name: Cai Node 22
         uses: actions/setup-node@v4
         with:
