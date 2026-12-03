@@ -1,10 +1,7 @@
 name: Build EXE (Windows)
 
-# Tu dong build moi khi co code moi duoc day (push) len GitHub. Van co the bam Actions -> "Build EXE (Windows)" -> Run workflow de build tay (chon dong goi ffmpeg).
+# Chi build khi ban tu bam: Actions -> "Build EXE (Windows)" -> Run workflow (chon dong goi ffmpeg). Khong tu build khi day code len.
 on:
-  push:
-    branches: ["**"]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
     inputs:
       bundle_ffmpeg:
