@@ -25,6 +25,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
+      - name: Giu xuong dong kieu Linux (LF)
+        run: git config --global core.autocrlf false
+
       - name: Lay ma nguon
         uses: actions/checkout@v4
 
