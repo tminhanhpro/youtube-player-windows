@@ -1,5 +1,5 @@
 'use strict';
-// GĐ14.8 — trang điện thoại thật (Chromium): nút "LED" chỉ hiện ở FULL/KMIX, bảng clip theo tab, bấm clip lên LED,
+// GĐ14.8 — trang điện thoại thật (Chromium): nút "LED" chỉ hiện ở FULL/SMIX, bảng clip theo tab, bấm clip lên LED,
 // "Về Karaoke", đồng bộ dấu "đang chiếu", file mất, đóng thì ngừng hỏi máy chủ. Không lộ đường dẫn file.
 const assert = require('assert'), fs = require('fs');
 const { chromium } = require('playwright');

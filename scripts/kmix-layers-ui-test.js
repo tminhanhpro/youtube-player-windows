@@ -1,6 +1,6 @@
 'use strict';
-// GĐ18.4 — tv.html vẽ nhiều lớp KMIX: tầng đúng, mỗi lớp một ô chứa theo thứ tự, độ mờ + blend (add = plus-lighter), lớp ẩn thì TẠM DỪNG video (clip vẫn giữ),
-// lớp bỏ/rỗng được dọn sạch (video về 0), vẽ lại cùng kế hoạch không dựng lại, rời KMIX dọn hết, BLACK che nhóm lớp, âm lượng đi theo, không đụng karaoke (R11).
+// GĐ18.4 — tv.html vẽ nhiều lớp SMIX: tầng đúng, mỗi lớp một ô chứa theo thứ tự, độ mờ + blend (add = plus-lighter), lớp ẩn thì TẠM DỪNG video (clip vẫn giữ),
+// lớp bỏ/rỗng được dọn sạch (video về 0), vẽ lại cùng kế hoạch không dựng lại, rời SMIX dọn hết, BLACK che nhóm lớp, âm lượng đi theo, không đụng karaoke (R11).
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 
@@ -48,7 +48,7 @@ const path = require('path'), assert = require('assert');
   assert.deepEqual((await info()).layers, {}, 'mặc định chưa có lớp');
   assert.ok((await page.evaluate(() => window.__calls)).includes('kmixRender'), 'cửa sổ vừa mở hỏi kế hoạch vẽ');
 
-  // karaoke nạp video để chứng minh KMIX không đụng
+  // karaoke nạp video để chứng minh SMIX không đụng
   await emit('state', { snap: { state: 'PLAYING' } });
   await emit('player', { type: 'load', mode: 'stream', key: 'k1', src: { video: { url: 'data:video/mp4;base64,AAAA' }, audio: null }, startMs: 0, volume: 70 });
   await page.waitForTimeout(500);
@@ -143,12 +143,12 @@ const path = require('path'), assert = require('assert');
   const volE = await page.evaluate(() => { const v = document.querySelector('#kmixbox [data-layer="E"] video'); return Math.round(v.volume * 100); });
   assert.equal(volE, 40, 'lớp dựng sau cũng theo âm lượng hiện tại');
 
-  // 10) rời KMIX: kế hoạch rỗng -> dọn hết (không còn video nào), đổi chế độ thì cửa sổ hỏi lại main
+  // 10) rời SMIX: kế hoạch rỗng -> dọn hết (không còn video nào), đổi chế độ thì cửa sổ hỏi lại main
   const callsBefore = (await page.evaluate(() => window.__calls)).filter(m => m === 'kmixRender').length;
   await page.evaluate(() => { window.__plan = { active: false, maxVideos: 6, layers: [], skipped: [], playing: 0 }; });
   await emit('mode', 'FULL'); await page.waitForTimeout(250);
   assert.ok((await page.evaluate(() => window.__calls)).filter(m => m === 'kmixRender').length > callsBefore, 'đổi chế độ: hỏi lại kế hoạch');
-  s = await info(); assert.deepEqual(s.layers, {}, 'rời KMIX: dọn hết lớp'); assert.equal(s.videos, 0, 'không còn video giải mã'); assert.equal(s.base, false);
+  s = await info(); assert.deepEqual(s.layers, {}, 'rời SMIX: dọn hết lớp'); assert.equal(s.videos, 0, 'không còn video giải mã'); assert.equal(s.base, false);
   // kế hoạch hỏng/lạ không gây lỗi
   for (const bad of [null, undefined, 'x', 5, {}, { active: true }, { active: true, layers: 'x' }, { active: true, layers: [null, 5, {}] }]) await emit('kmix-render', bad);
   assert.deepEqual((await info()).layers, {}, 'kế hoạch lạ: không dựng gì');

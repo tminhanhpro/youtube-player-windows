@@ -92,7 +92,7 @@ const normMissing = m => { const n = v => (Number.isInteger(v) && v > 0 ? v : 0)
 /** Lời trong hộp xác nhận trước khi mở. */
 function describeOpen(info) {
   const lines = ['Dự án có: ' + countsText(info.counts) + '.' + (whenText(info.savedAt) ? ' Lưu lúc ' + whenText(info.savedAt) + '.' : '')];
-  lines.push('Mở dự án sẽ THAY bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED đang có. Âm lượng, chuyển cảnh và các cài đặt khác giữ nguyên.');
+  lines.push('Mở dự án sẽ THAY bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED đang có. Âm lượng, chuyển cảnh và các cài đặt khác giữ nguyên.');
   if (info.media === 'relative') lines.push('Dự án này có gói file: nhạc/clip lấy từ thư mục «media» nằm cạnh file dự án (giữ nguyên thư mục này khi chép sang máy khác).');
   if (info.droppedTotal > 0) lines.push('Có ' + info.droppedTotal + ' mục sai trong file sẽ bị bỏ qua.');
   return { message: 'Mở dự án «' + info.name + '»?', detail: lines.join('\n\n') };
@@ -101,7 +101,7 @@ function describeOpen(info) {
 /** Lời trong hộp xác nhận trước khi hoàn tác (info = { name, savedAt, counts }). */
 function describeUndo(info) {
   const when = whenText(info.savedAt);
-  const lines = ['Đưa bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED về như trước khi mở dự án «' + info.name + '»' + (when ? ' (lúc ' + when + ')' : '') + ': ' + countsText(info.counts) + '.'];
+  const lines = ['Đưa bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED về như trước khi mở dự án «' + info.name + '»' + (when ? ' (lúc ' + when + ')' : '') + ': ' + countsText(info.counts) + '.'];
   lines.push('Mọi thay đổi làm sau lúc đó sẽ MẤT. Âm lượng, chuyển cảnh và các cài đặt khác giữ nguyên.');
   return { message: 'Hoàn tác mở dự án «' + info.name + '»?', detail: lines.join('\n\n') };
 }

@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
         window.__calls.push([m, a]);
         if (m === 'initial') return { cats: [], favs: [], search: { version: 1, query: '', source: 'tv', results: [], hasMore: false, page: 0, loading: false, error: null } };
         if (m === 'getMode') return window.__mode;
-        if (m === 'setMode') { if (['KARAOKE', 'FULL', 'KMIX'].includes(a[0])) window.__mode = a[0]; return window.__mode; }
+        if (m === 'setMode') { if (['KARAOKE', 'FULL', 'SMIX'].includes(a[0])) window.__mode = a[0]; return window.__mode; }
         if (m === 'bannerInit') return { list: [], cur: null, colors: ['#ffffff'] };
         if (m === 'sfxList' || m === 'dlIds') return [];
         return null;
@@ -53,15 +53,15 @@ const { chromium } = require('playwright');
   assert.ok(base.rows === 3 && base.t > 0 && !base.paused, 'chuẩn bị: 3 hàng đợi, video đang chạy (t=' + base.t + ')');
   const callsBase = await page.evaluate(() => window.__calls.length), sendsBase = await page.evaluate(() => window.__sends.length);
 
-  // 3 vòng KARAOKE → FULL → KMIX → KARAOKE, đổi bằng menu thật (đi qua setMode của main giả) và bằng kênh 'mode' (điện thoại)
+  // 3 vòng KARAOKE → FULL → SMIX → KARAOKE, đổi bằng menu thật (đi qua setMode của main giả) và bằng kênh 'mode' (điện thoại)
   let lastT = base.t;
-  const modes = ['FULL', 'KMIX', 'KARAOKE'];
+  const modes = ['FULL', 'SMIX', 'KARAOKE'];
   for (let round = 0; round < 3; round++) for (const m of modes) {
     if (round % 2 === 0) { await page.click('#modeBtn'); await page.click(`#modeMenu .mitem[data-mode=${m}]`); }
     else await page.evaluate(x => window.__emit('mode', x), m);
     await page.waitForTimeout(450);
     const p = await probe();
-    assert.deepEqual(p.mode, ['m-' + m.toLowerCase()], `vòng ${round + 1}: body đổi class sang ${m}`);
+    assert.deepEqual(p.mode, [m === 'SMIX' ? 'm-kmix' : 'm-' + m.toLowerCase()], `vòng ${round + 1}: body đổi class sang ${m}`);
     assert.ok(p.sameVideo && p.sameVbox && p.sameQlist && p.sameRows && p.firstKid, `vòng ${round + 1} sang ${m}: <video>, #vbox, #qlist và các hàng phải là NODE CŨ`);
     assert.equal(p.vboxKids, base.vboxKids, 'số phần tử con của #vbox không đổi'); assert.equal(p.rows, 3);
     assert.ok(!p.paused, `sang ${m}: video không bị dừng`); assert.ok(p.t > lastT, `sang ${m}: currentTime vẫn tăng (${lastT} → ${p.t})`); lastT = p.t;
@@ -69,7 +69,8 @@ const { chromium } = require('playwright');
   }
   // không có lệnh nào gửi lên main ngoài setMode (không load/seek/pause/play/screen/volume...)
   const calls = await page.evaluate(n => window.__calls.slice(n).map(c => c[0]), callsBase);
-  assert.ok(calls.length > 0 && calls.every(m => m === 'setMode'), 'chỉ được gọi setMode, thấy: ' + [...new Set(calls)].join(','));
+  // GĐ21R: rời FULL thì bộ đệm Phát lại tự tắt nên có thêm replayStop (chỉ dừng lớp chiếu lại trên LED, không đụng nhạc / hàng đợi / màn hình)
+  assert.ok(calls.length > 0 && calls.includes('setMode') && calls.every(m => m === 'setMode' || m === 'replayStop'), 'chỉ được gọi setMode (và replayStop khi rời FULL), thấy: ' + [...new Set(calls)].join(','));
   assert.equal(await page.evaluate(n => window.__sends.length - n, sendsBase), 0, 'không gửi player-event hay lệnh nào khác');
   assert.deepEqual(errors, [], errors.join('|'));
   await browser.close();

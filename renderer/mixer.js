@@ -99,7 +99,7 @@
       if (!layer || !layer.el || layer.el.tagName !== 'VIDEO' || typeof layer.el.setSinkId !== 'function') return;
       try { const p = layer.el.setSinkId(sink); if (p && p.catch) p.catch(() => {}); } catch (e) { /* thiết bị lỗi: giữ loa cũ */ }
     };
-    let paused = false;   // GĐ18.4: KMIX tạm dừng video của lớp có độ mờ 0 (clip vẫn giữ để hiện lại ngay)
+    let paused = false;   // GĐ18.4: SMIX tạm dừng video của lớp có độ mờ 0 (clip vẫn giữ để hiện lại ngay)
     const applyPause = () => allLayers().forEach(l => { if (l.fxm) { try { if (paused) l.fxm.pause(); else l.fxm.resume(); } catch (e) { /* ignore */ } return; } if (l.el.tagName !== 'VIDEO') return; if (paused) { try { l.el.pause(); } catch (e) { /* ignore */ } } else { try { const pr = l.el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } } });
     let leaving = null, anim = null, gainT = null, tb = null;   // tb: T-bar đang kéo dở { clip, layer, old, t, p, ready, fx }
 
@@ -450,7 +450,7 @@
       setSink(id) { sink = typeof id === 'string' ? id : ''; allLayers().forEach(applySink); myWarm().forEach(applySink); },
       sink() { return sink; },
       warm,
-      /** GĐ18.4: tạm dừng/chạy tiếp mọi video của bộ vẽ này (lớp KMIX độ mờ 0). Clip không bị gỡ. */
+      /** GĐ18.4: tạm dừng/chạy tiếp mọi video của bộ vẽ này (lớp SMIX độ mờ 0). Clip không bị gỡ. */
       setPaused(on) { on = !!on; if (on === paused) return; paused = on; applyPause(); },
       paused() { return paused; },
       /** Vùng LED (17.4): eff = { canvas:{mode,w,h}, zones:[{id,x,y,w,h}] } (kết quả `effective` của main). Canvas Tự động/lạ -> mọi clip toàn khung. Đặt lại cả lớp đang hiện/chờ/tải sẵn, không dựng lại. */

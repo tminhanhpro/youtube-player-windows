@@ -1,10 +1,10 @@
 'use strict';
-// GĐ19.4 (node) — loại clip `fx` (nền động LED FX) trong lưới clip + Bàn LED + KMIX:
+// GĐ19.4 (node) — loại clip `fx` (nền động LED FX) trong lưới clip + Bàn LED + SMIX:
 //  · Clips: lưu id hiệu ứng + màu/tốc độ (ép về khoảng hợp lệ), tên theo hiệu ứng, id lạ -> "Bị mất", không lưu file;
 //  · Mixer: fxClip dựng clip cho Bàn LED (id 'fx:<id clip>:<hash tham số>', không URL, tắt tiếng), đổi tham số thì id đổi;
 //    clip fx KHÔNG tạo được từ giao diện (prepClip bắt buộc có file thật), id lạ -> null;
 //  · main.js: fxList / clipSetFx chỉ ghi lưới, không đụng nhạc (R11); clipTake đưa nền fx lên sóng;
-//  · KMIX: renderPlan coi fx như hình/mẫu (không tính vào trần video), không giải mã video.
+//  · SMIX: renderPlan coi fx như hình/mẫu (không tính vào trần video), không giải mã video.
 const fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert');
 const { Clips } = require('../main/clips');
 const { Mixer, normClip, prepClip, fxClip } = require('../main/mixer');
@@ -88,7 +88,7 @@ assert.equal(methods.clipSetFx(tabId, 99, 'wave').reason, 'BAD_SLOT'); assert.eq
 const idOld = clips.getTab(tabId).slots[0].id; s1 = methods.clipSetFx(tabId, 0, 'aurora'); assert.equal(s1.reason, null); assert.equal(clips.getTab(tabId).slots[0].fxId, 'aurora'); assert.equal(clips.getTab(tabId).slots[0].name, 'Aurora');
 assert.equal(clips.getTab(tabId).count, 1, 'thay chứ không thêm ô');
 
-// ---- 5) KMIX: renderPlan coi fx như hình/mẫu
+// ---- 5) SMIX: renderPlan coi fx như hình/mẫu
 const CL = {
   v1: { id: 'v1', kind: 'video', url: 'http://127.0.0.1/v1' }, v2: { id: 'v2', kind: 'video', url: 'http://127.0.0.1/v2' },
   f1: fxClip({ ...gc, id: 'kF1' }, 'A'), f2: fxClip({ ...gc, id: 'kF2', fxId: 'stars' }, 'B'), f3: fxClip({ ...gc, id: 'kF3', fxId: 'hearts' }, 'C')
@@ -103,7 +103,7 @@ km.layerSet(lid[1], { alpha: 0, blend: 'add' }); p = km.plan(id => CL[id] || nul
 assert.equal(p.layers[1].state, 'pause', 'lớp fx opacity 0 -> tạm dừng (không vẽ)'); assert.equal(p.layers[1].blend, 'add');
 // fx không còn (clipOf trả null) -> lớp trống, không lỗi
 p = km.plan(id => (id === 'f2' ? null : CL[id] || null), true); assert.equal(p.layers[3].state, 'empty'); assert.equal(p.layers[3].clip, null);
-// rời KMIX: dọn hết
+// rời SMIX: dọn hết
 p = km.plan(id => CL[id] || null, false); assert.equal(p.active, false); assert.deepEqual(p.layers, []);
 
-console.log('19.4 clip nền động fx (lưới: id + màu/tốc độ ép khoảng, "Bị mất" khi hiệu ứng không còn; mixer: fxClip id theo tham số, không URL, giao diện không tạo được; main: fxList/clipSetFx không đụng nhạc; KMIX: không tính vào trần video): đạt');
+console.log('19.4 clip nền động fx (lưới: id + màu/tốc độ ép khoảng, "Bị mất" khi hiệu ứng không còn; mixer: fxClip id theo tham số, không URL, giao diện không tạo được; main: fxList/clipSetFx không đụng nhạc; SMIX: không tính vào trần video): đạt');

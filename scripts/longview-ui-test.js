@@ -1,7 +1,7 @@
 'use strict';
 // 21L.4 (Chromium thật) — Long View: mở/đóng bằng phím L, bấm vào thời gian, mục menu LED ▾, ✕ và Escape; số đếm ngược giảm theo position,
 // tạm dừng thì đứng yên, đổi bài thì đổi tên, bài live chỉ có ELAPSED, không có bài thì ghi "Chưa phát bài nào", đổi màu cam/đỏ + công tắc,
-// dùng được ở cả KARAOKE/FULL/KMIX, KHÔNG gửi lệnh nào lên main sau khi mở, không lỗi JS.
+// dùng được ở cả KARAOKE/FULL/SMIX, KHÔNG gửi lệnh nào lên main sau khi mở, không lỗi JS.
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 
@@ -115,6 +115,6 @@ async function run(browser, mode) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { for (const m of ['FULL', 'KARAOKE', 'KMIX']) await run(browser, m); } finally { await browser.close(); }
+  try { for (const m of ['FULL', 'KARAOKE', 'SMIX']) await run(browser, m); } finally { await browser.close(); }
   console.log('21L.4 Long View (giao diện thật, cả 3 chế độ): phím L, bấm thời gian, menu LED ▾, ✕/Escape, đếm ngược giảm theo position, tạm dừng đứng yên, đổi bài, live, cam/đỏ + công tắc, không gửi lệnh lên main: đạt');
 })().catch(e => { console.error(e); process.exit(1); });

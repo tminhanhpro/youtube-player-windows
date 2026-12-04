@@ -36,11 +36,11 @@ for (const k of ['audioSink', 'previewSink', 'previewMonitor']) { assert.ok(st.i
 const S = require('../main/store'); assert.equal(S.SINK_DEFAULT, 'default');
 
 // 5) Loa ra ẩn ở KARAOKE (R6/R9), nút xin quyền chỉ hiện khi thiếu tên, quyền micro chỉ cho trang của app
-assert.ok(/\.\.\.\(!inKaraoke\(\) \? \[\{ label: 'Loa ra: ' \+ sinkLbl, run: showAudioOut \}\] : \[\]\)/.test(dj), 'mục Loa ra chỉ có ở FULL/KMIX');
+assert.ok(/\.\.\.\(!inKaraoke\(\) \? \[\{ label: 'Loa ra: ' \+ sinkLbl, run: showAudioOut \}\] : \[\]\)/.test(dj), 'mục Loa ra chỉ có ở FULL/SMIX');
 assert.ok(/if \(needNames\) list\.push\(\{ label: 'Hiện tên thiết bị âm thanh'/.test(dj), 'nút chỉ hiện khi còn thiếu tên');
 assert.ok(read('main/main.js').includes("require('./perm').install(session.defaultSession)"), 'main gắn quyền micro');
 assert.ok(/media.*isLocal|isLocal.*media/s.test(read('main/perm.js')), 'perm: media chỉ cho trang cục bộ');
-for (const w of ['FULL/KMIX', '**Tự động**', 'HDMI', 'deviceId', 'đúng một lần', 'dừng micro ngay', 'trang của chính app', 'khung YouTube nhúng bị từ chối', 'không ghi âm', 'IFRAME', 'STREAM']) assert.ok(sec.includes(w), 'tài liệu Loa ra/quyền: ' + w);
+for (const w of ['FULL/SMIX', '**Tự động**', 'HDMI', 'deviceId', 'đúng một lần', 'dừng micro ngay', 'trang của chính app', 'khung YouTube nhúng bị từ chối', 'không ghi âm', 'IFRAME', 'STREAM']) assert.ok(sec.includes(w), 'tài liệu Loa ra/quyền: ' + w);
 for (const w of ['Chỉ nghe **clip trong Preview**', '**không** phải tiếng karaoke', '**trùng loa ra**', 'tự **tắt** nghe trước']) assert.ok(sec.includes(w), 'tài liệu nghe trước: ' + w);
 assert.ok(sec.includes('**GĐ15 đã xong.**'), 'mục ghi GĐ15 đã xong');
 assert.ok(g.includes('**GĐ14 đã xong.**'), 'GĐ14 vẫn ghi đã xong');
@@ -55,5 +55,5 @@ for (const t of ['master-lock-test', 'meter-test', 'sinks-test', 'perm-test', 'g
 assert.ok(g.includes('Quyền micro của app chỉ dành cho trang của chính app'), 'mục Micro nhắc quyền micro');
 
 // 8) ảnh nghiệm thu giao diện (R10): popup Master + KARAOKE vẫn như cũ
-for (const f of ['gd15-master-1920x1080.png', 'gd15-master-1280x720.png', 'karaoke-1920x1080.png', 'karaoke-1280x720.png']) assert.ok(process.env.CI || fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
+for (const f of ['gd15-master-1920x1080.png', 'gd15-master-1280x720.png', 'karaoke-1920x1080.png', 'karaoke-1280x720.png']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
 console.log('15.9 tài liệu GĐ15 (tiến độ, mục Master/Loa ra/nghe trước khớp giao diện + hằng số + khoá cài đặt + quyền micro, test nằm trong chuỗi, ảnh nghiệm thu): đạt');

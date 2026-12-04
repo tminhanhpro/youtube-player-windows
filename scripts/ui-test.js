@@ -105,7 +105,7 @@ const MOCK = () => {
   await page.waitForTimeout(100);
   assert.ok(await page.locator('#grid .cardv').nth(1).evaluate(e => e.classList.contains('fav')), 'tim hiện lên');
   // tiêu đề mới, nút TÌM, Dán Link, HIỆU ỨNG
-  assert.equal((await page.locator('h1').innerText()).trim(), 'LED CONTROL CENTER'); assert.equal((await page.locator('.brand small').innerText()).trim(), 'Youtube Player');
+  assert.equal((await page.locator('h1').innerText()).trim(), 'SLED Control Center'); assert.equal(await page.locator('.brand small').count(), 0);
   const gb = await page.locator('#goSearch').boundingBox(), cbb = await page.locator('#catBtn').boundingBox();
   assert.ok(gb.x + gb.width <= cbb.x, 'TÌM nằm trước Danh Mục');
   await page.fill('#q', 'abc'); await page.click('#goSearch'); await page.waitForTimeout(100);

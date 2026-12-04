@@ -4,6 +4,9 @@ const path = require('path');
 const { newToken } = require('./util');
 const outputs = require('./outputs');
 const autorun = require('./autorun');
+const recconf = require('./recconf');
+const liveconf = require('./liveconf');
+const replayconf = require('./replayconf');
 const { normRecent } = require('./projectrecent');
 
 /** Lưu cài đặt/thể loại/yêu thích/hàng đợi vào một file JSON (thay SharedPreferences của Android). */
@@ -33,8 +36,9 @@ class Store {
 }
 
 /** 3 chế độ giao diện (GĐ11). Giá trị lạ luôn bị ép về KARAOKE = giao diện cũ, không đổi gì. */
-const UI_MODES = ['KARAOKE', 'FULL', 'KMIX'];
-const normMode = v => (typeof v === 'string' && UI_MODES.includes(v) ? v : 'KARAOKE');
+const UI_MODES = ['KARAOKE', 'FULL', 'SMIX'];
+// 'KMIX' là tên cũ của chế độ SMIX: dữ liệu/điện thoại cũ còn gửi 'KMIX' thì tự đổi sang 'SMIX'.
+const normMode = v => { if (v === 'KMIX') v = 'SMIX'; return typeof v === 'string' && UI_MODES.includes(v) ? v : 'KARAOKE'; };
 
 /** Chuyển cảnh Bàn LED (GĐ13.11). Kiểu Quick Play: 'tbar' = theo ô đang gán cho T-Bar; còn lại là kiểu cố định. Giá trị lạ luôn về 'tbar'. */
 const QUICK_FX = ['tbar', 'cut', 'fade', 'merge', 'wipe', 'cubezoom', 'stinger1', 'stinger2'];
@@ -131,7 +135,7 @@ class Settings {
   set dlDir(v) { this.s.set('dlDir', typeof v === 'string' ? v.slice(0, 500) : ''); }
   get dlMode() { return this.s.get('dlMode', 'video') === 'audio' ? 'audio' : 'video'; }
   set dlMode(v) { this.s.set('dlMode', v === 'audio' ? 'audio' : 'video'); }
-  // chế độ giao diện: KARAOKE (mặc định, y như cũ) | FULL (karaoke + hình LED) | KMIX (nhiều lớp, nhiều vùng LED)
+  // chế độ giao diện: KARAOKE (mặc định, y như cũ) | FULL (karaoke + hình LED) | SMIX (nhiều lớp, nhiều vùng LED)
   get uiMode() { return normMode(this.s.get('uiMode', 'KARAOKE')); }
   set uiMode(v) { this.s.set('uiMode', normMode(v)); }
   // ngăn "Bàn LED" (GĐ13) mở hay đóng: nhớ qua các lần đổi chế độ và mở lại app. Mặc định ĐÓNG (R4). Chỉ nhận đúng true.
@@ -187,6 +191,17 @@ class Settings {
   // Tự chạy (GĐ21A.1): danh sách ô clip lần lượt lên LED { items:[{clipId,sec}], fx, loop, shuffle }. Đọc không tự ghi; giá trị lạ ép về mặc định. Dữ liệu của người dùng nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
   get autoRun() { return autorun.normConfig(this.s.get('autoRun', null), normQuickFx); }
   set autoRun(v) { this.s.set('autoRun', autorun.normConfig(v, normQuickFx)); }
+  // Ghi hình (GĐ21G.3): { mbps, cutMin, dir } (xem main/recconf.js). Đọc không tự ghi; giá trị lạ ép về mặc định từng trường. Thư mục do người dùng chọn nên KHÔNG nằm trong "Về mặc định".
+  get rec() { return recconf.normRec(this.s.get('rec', null)); }
+  set rec(v) { this.s.set('rec', recconf.normRec(v)); }
+  // Phát trực tiếp (GĐ21P.1): { kbps, fps, ffmpeg, keyEnc } (xem main/liveconf.js). keyEnc là khoá luồng ĐÃ MÃ HOÁ bằng safeStorage, không bao giờ lưu chữ rõ; không nằm trong "Về mặc định" và không đi theo file Dự án.
+  get live() { return liveconf.normLive(this.s.get('live', null)); }
+  set live(v) { this.s.set('live', liveconf.normLive(v)); }
+  // Phát lại (GĐ21R.3): số giây bộ đệm (10–60, mặc định 30) và tốc độ phát lại (0,25/0,5/0,75/1, mặc định 0,5), xem main/replayconf.js. Đọc không tự ghi; giá trị lạ ép về mặc định. Là tuỳ chọn nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
+  get replayBufSec() { return replayconf.normBufSec(this.s.get('replayBufSec', null)); }
+  set replayBufSec(v) { this.s.set('replayBufSec', replayconf.normBufSec(v)); }
+  get replayRate() { return replayconf.normRate(this.s.get('replayRate', null)); }
+  set replayRate(v) { this.s.set('replayRate', replayconf.normRate(v)); }
   get ledTestCab() { return outputs.normCab(this.s.get('ledTestCab', null)); }
   set ledTestCab(v) { this.s.set('ledTestCab', outputs.normCab(v)); }
   get token() {

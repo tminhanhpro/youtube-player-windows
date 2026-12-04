@@ -1,6 +1,6 @@
 'use strict';
 // GĐ17.8 (node) — chọn cỡ xuất ra LED: Tự động hoặc nhập Rộng × Cao. parseSizeText / sizeLabel / sizeSource / presetIdOf (outputs.js),
-// lưu qua Settings.ledCanvas, lệnh setLedSize ở main (chỉ ghi cài đặt + báo cửa sổ, không đụng nhạc — R11), mục trong Cài đặt chỉ ở FULL/KMIX (R9).
+// lưu qua Settings.ledCanvas, lệnh setLedSize ở main (chỉ ghi cài đặt + báo cửa sổ, không đụng nhạc — R11), mục trong Cài đặt chỉ ở FULL/SMIX (R9).
 const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
 const O = require('../main/outputs');
 const { Store, Settings } = require('../main/store');
@@ -63,4 +63,4 @@ assert.deepEqual(O.sizeSource({ mode: 'auto' }, [MAP], 'khong-co'), { label: 'T�
 }
 // 9) test mới nằm trong chuỗi check
 { const pkg = JSON.parse(rd('package.json')); assert.ok(pkg.scripts.check.includes('led-size-test.js') && pkg.scripts['check:ui'].includes('led-size-ui-test.js'), 'led-size-test / led-size-ui-test nằm trong check / check:ui'); }
-console.log('17.8 cỡ xuất ra LED (Tự động / nhập Rộng × Cao): đọc chuỗi, ép khoảng + báo clamped, nhãn/nguồn/mẫu khớp, lưu & nhớ, setLedSize (R11), mục Cài đặt chỉ FULL/KMIX (R9): đạt');
+console.log('17.8 cỡ xuất ra LED (Tự động / nhập Rộng × Cao): đọc chuỗi, ép khoảng + báo clamped, nhãn/nguồn/mẫu khớp, lưu & nhớ, setLedSize (R11), mục Cài đặt chỉ FULL/SMIX (R9): đạt');

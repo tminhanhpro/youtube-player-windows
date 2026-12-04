@@ -1,6 +1,6 @@
 'use strict';
 /**
- * GĐ18.4 — KMIX: bộ vẽ NHIỀU LỚP cho cửa sổ TV. Mỗi lớp là một ô chứa (div) có MỘT `createMixer` riêng (tái dùng toàn bộ phần tải/dọn clip,
+ * GĐ18.4 — SMIX: bộ vẽ NHIỀU LỚP cho cửa sổ TV. Mỗi lớp là một ô chứa (div) có MỘT `createMixer` riêng (tái dùng toàn bộ phần tải/dọn clip,
  * không rò video), xếp chồng theo số thứ tự lớp (lớp 0 dưới cùng). Độ mờ + chế độ trộn đặt trên ô chứa của lớp; `#kmixbox` là một nhóm
  * `isolation:isolate` có nền đen phía dưới nên add/multiply/screen trộn với đen chứ không lộ karaoke bên dưới.
  *

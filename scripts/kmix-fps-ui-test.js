@@ -1,7 +1,7 @@
 'use strict';
 // GĐ18.8 (giao diện) — đồng hồ FPS + cảnh báo quá tải, Chromium thật.
-//  A) renderer/kmix.html (cửa sổ KMIX): ô FPS ở thanh trên, dòng "hình/giây từng lớp", viền đỏ lớp chậm, câu cảnh báo ở thanh dưới (gộp với cảnh báo vượt trần video),
-//     "—" khi chưa đo/chưa có video/cửa sổ LED ẩn, số liệu cũ quá 3,5 giây thì tự bỏ, số liệu hỏng bị bỏ qua, không tràn ngang, chỉ gọi lệnh KMIX (R11).
+//  A) renderer/kmix.html (cửa sổ SMIX): ô FPS ở thanh trên, dòng "hình/giây từng lớp", viền đỏ lớp chậm, câu cảnh báo ở thanh dưới (gộp với cảnh báo vượt trần video),
+//     "—" khi chưa đo/chưa có video/cửa sổ LED ẩn, số liệu cũ quá 3,5 giây thì tự bỏ, số liệu hỏng bị bỏ qua, không tràn ngang, chỉ gọi lệnh SMIX (R11).
 //  B) renderer/tv.html (cửa sổ TV): chỉ đo khi nhận 'kmix-fps-watch' true; có video lớp đang chạy thì gửi 'kmix-fps' mỗi giây với số thật; lớp tạm dừng không tính; tắt thì ngừng gửi.
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
@@ -10,7 +10,7 @@ const { Kmix } = require('../main/kmix');
 (async () => {
   const browser = await chromium.launch(), errors = [];
 
-  // ================================================================ A) cửa sổ KMIX
+  // ================================================================ A) cửa sổ SMIX
   {
     const page = await browser.newPage({ viewport: { width: 1180, height: 640 } }), calls = [];
     page.on('pageerror', e => errors.push('A: ' + e));
@@ -22,7 +22,7 @@ const { Kmix } = require('../main/kmix');
     await page.exposeFunction('__call', async (m, a) => {
       calls.push(m);
       switch (m) {
-        case 'getMode': return 'KMIX';
+        case 'getMode': return 'SMIX';
         case 'clipsList': return grid;
         case 'getLedOutput': return { effective: { canvas: { mode: 'auto' }, zones: [] } };
         case 'kmixRender': return { active: true, maxVideos: 6, layers: [], skipped, playing: 0 };
@@ -30,7 +30,7 @@ const { Kmix } = require('../main/kmix');
         case 'kmixBeatGet': return { bpm: 120, running: false, beat: 1, bar: 1, beatsPerBar: 4, autoEvery: 0, quant: 'none', pending: 0 };
         case 'kmixFpsGet': return fpsNow;
       }
-      throw new Error('lệnh không được gọi từ cửa sổ KMIX: ' + m);
+      throw new Error('lệnh không được gọi từ cửa sổ SMIX: ' + m);
     });
     await page.addInitScript(() => {
       const h = {}; window.close = () => {};
@@ -106,12 +106,12 @@ const { Kmix } = require('../main/kmix');
 
     // 10) lúc mở cửa sổ có sẵn số liệu thì hiện ngay (kmixFpsGet) — mở trang mới
     fpsNow = info(); const p2 = await browser.newPage({ viewport: { width: 1180, height: 640 } }); p2.on('pageerror', e => errors.push('A2: ' + e));
-    await p2.exposeFunction('__call', async (m, a) => { calls.push(m); switch (m) { case 'getMode': return 'KMIX'; case 'clipsList': return grid; case 'getLedOutput': return { effective: { canvas: { mode: 'auto' }, zones: [] } }; case 'kmixRender': return { active: true, maxVideos: 6, layers: [], skipped: [], playing: 0 }; case 'kmixGet': return km.view(); case 'kmixBeatGet': return { bpm: 120, running: false, beat: 1, bar: 1, beatsPerBar: 4, autoEvery: 0, quant: 'none', pending: 0 }; case 'kmixFpsGet': return fpsNow; } throw new Error('lệnh lạ ' + m); });
+    await p2.exposeFunction('__call', async (m, a) => { calls.push(m); switch (m) { case 'getMode': return 'SMIX'; case 'clipsList': return grid; case 'getLedOutput': return { effective: { canvas: { mode: 'auto' }, zones: [] } }; case 'kmixRender': return { active: true, maxVideos: 6, layers: [], skipped: [], playing: 0 }; case 'kmixGet': return km.view(); case 'kmixBeatGet': return { bpm: 120, running: false, beat: 1, bar: 1, beatsPerBar: 4, autoEvery: 0, quant: 'none', pending: 0 }; case 'kmixFpsGet': return fpsNow; } throw new Error('lệnh lạ ' + m); });
     await p2.addInitScript(() => { const h = {}; window.close = () => {}; window.__emit = (c, d) => (h[c] || []).forEach(f => f(d)); window.ytp = { on: (c, f) => { (h[c] = h[c] || []).push(f); }, send: () => {}, call: (m, a) => window.__call(m, a || []) }; });
     await p2.goto('file://' + path.join(__dirname, '..', 'renderer', 'kmix.html')); await p2.waitForFunction(() => window.__kmixReady === true);
     assert.equal(await p2.$eval('#fpsVal', e => e.textContent), '60'); await p2.close();
 
-    // 11) R11: cửa sổ KMIX chỉ gọi lệnh KMIX/đọc dữ liệu, không gọi nhạc/hàng đợi/Bàn LED
+    // 11) R11: cửa sổ SMIX chỉ gọi lệnh SMIX/đọc dữ liệu, không gọi nhạc/hàng đợi/Bàn LED
     const allowed = /^(getMode|clipsList|getLedOutput|kmix[A-Za-z]*)$/;
     assert.ok(calls.every(c => allowed.test(c)), 'lệnh lạ: ' + calls.filter(c => !allowed.test(c)));
     assert.ok(calls.includes('kmixFpsGet'));

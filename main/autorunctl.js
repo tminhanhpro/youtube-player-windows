@@ -8,14 +8,14 @@
  *     normFx(v)                                  chuẩn hoá `fx` (dùng chung quickPlayFx)
  *     resolve(clipId) -> { type, clip } | null   clip trong lưới -> clip dùng được cho Bàn LED (đã kiểm file); null = mất file / không còn trong lưới
  *     onAir() -> id clip đang lên sóng ('' = Karaoke) · toK() -> về Karaoke ngay (cắt) · play(clip, fx) -> truthy nếu đã đưa lên LED (Quick Play)
- *     isMcOn() -> MC đang bấm M (nhạc đang hạ) · getMode() -> 'KARAOKE' | 'FULL' | 'KMIX'
+ *     isMcOn() -> MC đang bấm M (nhạc đang hạ) · getMode() -> 'KARAOKE' | 'FULL' | 'SMIX'
  *     onState(view) · onSkip({clipId, why})      báo giao diện
  *     now / setTimer / clearTimer / seed         (tuỳ chọn, test dùng đồng hồ giả)
  *   }
  *   ar.get() · ar.set(cfg) · ar.start() · ar.startDeck(deckId) · ar.stop(reason) · ar.next() · ar.ended(clipId) · ar.onNewSong(key, enabled) · ar.onMode(mode) · ar.view() · ar.dispose()
  *
  * QUY TẮC (chỉ đổi cảnh LED, không đụng nhạc/hàng đợi — R11):
- *  - Chỉ chạy ở FULL/KMIX: KARAOKE không có Bàn LED -> start bị từ chối 'nomode'; đang chạy mà đổi sang KARAOKE thì tự dừng ('nomode').
+ *  - Chỉ chạy ở FULL/SMIX: KARAOKE không có Bàn LED -> start bị từ chối 'nomode'; đang chạy mà đổi sang KARAOKE thì tự dừng ('nomode').
  *  - Khoá MC: MC đang bấm M thì Bắt đầu / Sang mục kế bị từ chối 'mc'; đang chạy mà MC bấm M thì hết giờ/ended CHỜ tới khi MC thả rồi mới sang mục kế (view.holding = true). Dừng thì luôn được.
  *  - Bài karaoke mới bắt đầu (cùng quy tắc 13.8 của Mixer.onNewSong: khoá bài khác lần trước, và bật tuỳ chọn \"Tự về Karaoke\") thì tự dừng ('karaoke'); gọi TRƯỚC mixer.onNewSong.
  *  - GĐ21A.4 — CHẠY CẢ BỘ BÀI: ar.startDeck(deckId) chạy các lá clip / tpl của một bộ bài theo thứ tự lá, mỗi lá giữ `holdSec` giây (0 = video chạy hết, ảnh/mẫu 10 giây), bằng một bộ chạy THỨ HAI cùng mã (autorun.js) nên chung mọi quy tắc trên

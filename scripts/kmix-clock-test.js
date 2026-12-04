@@ -1,7 +1,7 @@
 'use strict';
-// GĐ18.7 — đồng hồ nhịp của KMIX (main/kmixclock.js) với ĐỒNG HỒ GIẢ: BPM lưu vào store (chạy/dừng thì không), gõ nhịp, /2 ×2, Về nhịp 1, Dừng hình,
+// GĐ18.7 — đồng hồ nhịp của SMIX (main/kmixclock.js) với ĐỒNG HỒ GIẢ: BPM lưu vào store (chạy/dừng thì không), gõ nhịp, /2 ×2, Về nhịp 1, Dừng hình,
 // tự chuyển cột mỗi N nhịp (bỏ cột trống, quay vòng, chỉ khi đang có lớp chạy), bám nhịp (xếp hàng chờ nhịp / ô nhịp, lỗi báo ngay, nhớ bộ clip lúc bấm, Dừng hết huỷ lệnh chờ),
-// rời chế độ KMIX thì tự dừng, checkCell/checkCol của Kmix giống hệt runCell/runCol về mã lý do.
+// rời chế độ SMIX thì tự dừng, checkCell/checkCol của Kmix giống hệt runCell/runCol về mã lý do.
 const assert = require('assert');
 const { Kmix } = require('../main/kmix');
 const { createKmixClock } = require('../main/kmixclock');
@@ -145,13 +145,13 @@ km.deckUse(d2); clock.advance(100); clk.runCell(0, 0); assert.equal(runLayers(km
 // đổi kiểu bám nhịp không ảnh hưởng lệnh đã xếp
 clk.stopAll(); clk.setQuant('bar'); clk.run(true); clock.advance(100); clk.runCell(0, 0); clk.setQuant('beat'); assert.equal(clk.info().pending, 1); clock.advance(500); assert.equal(runLayers(km), '', 'lệnh theo ô nhịp vẫn chờ ô nhịp');
 
-// ---- rời chế độ KMIX: đồng hồ tự dừng, không chuyển cột, lệnh chờ bị huỷ
+// ---- rời chế độ SMIX: đồng hồ tự dừng, không chuyển cột, lệnh chờ bị huỷ
 T = make(); ({ km, clk, clock, store, log } = T);
 const d3 = km.get().deck; for (const [L, C, id] of [[0, 0, 'a'], [0, 1, 'c']]) km.cellSet(d3, L, C, id);
 clk.setAuto(4); clk.setQuant('beat'); clk.runCol(0); clk.run(true); clock.advance(100); clk.runCell(0, 1); assert.equal(clk.info().pending, 1);
 T.setActive(false); clock.advance(500);
-assert.equal(clk.info().running, false, 'không ở KMIX: đồng hồ dừng ở nhịp kế'); assert.equal(clk.info().pending, 0, 'lệnh chờ bị huỷ'); assert.equal(runLayers(km), '0:0:a', 'không chạy gì thêm'); clock.advance(500 * 30); assert.equal(km.curCol, 0, 'không tự chuyển cột');
-T.setActive(true); assert.equal(clk.info().running, false, 'vào lại KMIX: đồng hồ vẫn dừng, người dùng tự bật'); assert.equal(clk.info().quant, 'beat'); assert.equal(clk.info().autoEvery, 4, 'cài đặt vẫn còn');
+assert.equal(clk.info().running, false, 'không ở SMIX: đồng hồ dừng ở nhịp kế'); assert.equal(clk.info().pending, 0, 'lệnh chờ bị huỷ'); assert.equal(runLayers(km), '0:0:a', 'không chạy gì thêm'); clock.advance(500 * 30); assert.equal(km.curCol, 0, 'không tự chuyển cột');
+T.setActive(true); assert.equal(clk.info().running, false, 'vào lại SMIX: đồng hồ vẫn dừng, người dùng tự bật'); assert.equal(clk.info().quant, 'beat'); assert.equal(clk.info().autoEvery, 4, 'cài đặt vẫn còn');
 
 // ---- mở lại app: BPM/tự chuyển cột/bám nhịp còn, đồng hồ dừng
 const keep = mem(); T = make({ store: keep }); T.clk.setBpm(140); T.clk.setAuto(8); T.clk.setQuant('bar'); T.clk.run(true); T.clk.dispose();
@@ -166,4 +166,4 @@ assert.deepEqual(T2.clk.info(), { running: false, bpm: 140, n: 0, bar: 0, beat: 
   assert.throws(() => createKmixClock({}), /kmix/);
 }
 
-console.log('18.7 đồng hồ nhịp KMIX (BPM lưu, chạy/dừng không lưu, gõ nhịp, /2 ×2, Về nhịp 1, Dừng hình, tự chuyển cột mỗi N nhịp, bám nhịp theo nhịp/ô nhịp, lỗi báo ngay, Dừng hết huỷ lệnh chờ, rời KMIX tự dừng): đạt');
+console.log('18.7 đồng hồ nhịp SMIX (BPM lưu, chạy/dừng không lưu, gõ nhịp, /2 ×2, Về nhịp 1, Dừng hình, tự chuyển cột mỗi N nhịp, bám nhịp theo nhịp/ô nhịp, lỗi báo ngay, Dừng hết huỷ lệnh chờ, rời SMIX tự dừng): đạt');

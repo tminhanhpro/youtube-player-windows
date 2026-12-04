@@ -1,7 +1,7 @@
 'use strict';
 // GĐ19.6 (giao diện) — LED FX trong Chromium thật, từng hiệu ứng CHẠY 2 GIÂY ở cỡ màn LED 1920×1080:
 //  1) mỗi hiệu ứng × 3 bộ tuỳ chọn (mặc định · chậm 0,2× · nhanh 3× + Theo nhịp có nhịp thật): có hình, hình đổi theo thời gian, FPS ≥ 25 (≤ 30,5), không lỗi, destroy gỡ sạch;
-//  2) cảnh KMIX: 4 lớp nền động chồng nhau cùng lúc (mỗi lớp một host, lớp 2–4 trộn `screen`): KHÔNG chặn theo số FPS — Chromium của môi trường test vẽ bằng CPU (không GPU), ghép 4 lớp 1080p có trộn màu chỉ ~13 FPS,
+//  2) cảnh SMIX: 4 lớp nền động chồng nhau cùng lúc (mỗi lớp một host, lớp 2–4 trộn `screen`): KHÔNG chặn theo số FPS — Chromium của môi trường test vẽ bằng CPU (không GPU), ghép 4 lớp 1080p có trộn màu chỉ ~13 FPS,
 //     số đó không nói gì về máy thật có card đồ hoạ; test chỉ kiểm: không lỗi, mọi lớp đều vẽ (số khung tăng), FPS ≤ 30,5, gỡ hết thì không còn canvas/hẹn khung, và IN số FPS đo được;
 //  3) cửa sổ ẩn thì dừng vẽ, hiện lại thì vẽ tiếp, không lỗi JS.
 const { chromium } = require('playwright');
@@ -30,7 +30,7 @@ const path = require('path'), assert = require('assert');
     assert.equal(await page.evaluate(() => document.querySelectorAll('canvas.fxgen').length), 0, id + ': destroy gỡ sạch');
   }
 
-  // ---- 2) cảnh KMIX: 4 lớp nền động chồng nhau, mỗi lớp một host
+  // ---- 2) cảnh SMIX: 4 lớp nền động chồng nhau, mỗi lớp một host
   await page.evaluate(() => { const c = document.getElementById('c'); for (let i = 0; i < 4; i++) { const h = document.createElement('div'); h.className = 'lay'; h.style.cssText = 'position:absolute;inset:0;mix-blend-mode:' + (i ? 'screen' : 'normal'); c.appendChild(h); } });
   await page.evaluate(([a]) => { window.__ms = [...document.querySelectorAll('.lay')].map((h, i) => window.ytpFx.mount(h, a[i], { speed: 1 })); }, [['wave', 'plasma', 'sakura', 'stars']]);
   await page.waitForTimeout(2200);

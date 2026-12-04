@@ -1,7 +1,7 @@
 'use strict';
 /**
  * GĐ16.9c — đưa Template cưới lên Bàn LED. Logic thuần (không Electron) để test bằng node.
- *   const st = createStager({ resolve(draft) -> mẫu đã điền | null, mixer, getMode() -> 'KARAOKE'|'FULL'|'KMIX' });
+ *   const st = createStager({ resolve(draft) -> mẫu đã điền | null, mixer, getMode() -> 'KARAOKE'|'FULL'|'SMIX' });
  *   st.toPreview(draft) / st.toLed(draft) -> { ok:true, id, name } | { ok:false, reason }   reason: 'NOMODE' | 'INVALID'
  * Chỉ đổi ô Preview (soi trước) của Bàn LED, KHÔNG lên sóng, không đụng nhạc/hàng đợi (R11). Mẫu đã điền chữ ở main (resolve), giao diện chỉ gửi bản nháp.
  */

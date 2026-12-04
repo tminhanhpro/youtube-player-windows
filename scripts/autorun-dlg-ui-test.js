@@ -66,7 +66,7 @@ async function run(browser, mode) {
   const until = async (fn, ms, what) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 2500)) { if (await fn()) return; await wait(30); } throw new Error('hết giờ chờ: ' + (what || fn)); };
   const openFromMenu = async () => { await page.click('#ledSys'); await wait(80); await page.click('#ledSysAuto'); await wait(150); };
 
-  // 0) chỉ FULL có mục menu (KARAOKE/KMIX không thấy ngăn Bàn LED)
+  // 0) chỉ FULL có mục menu (KARAOKE/SMIX không thấy ngăn Bàn LED)
   if (mode !== 'FULL') {
     assert.equal(await $('#ledSysAuto').isVisible(), false, mode + ': không có mục Tự chạy…');
     assert.equal(await $('#ledSys').isVisible(), false, mode + ': không có menu LED ▾');
@@ -221,7 +221,7 @@ async function run(browser, mode) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { for (const m of ['FULL', 'KARAOKE', 'KMIX']) { grid = { max: { tabs: 8, slots: 12 }, tabs: [
+  try { for (const m of ['FULL', 'KARAOKE', 'SMIX']) { grid = { max: { tabs: 8, slots: 12 }, tabs: [
     TAB('t1', 'Mở màn', [mkClip('kAAAAA', 'Intro', 'local'), mkClip('kBBBBB', 'Ảnh cưới', 'image'), mkClip('kCCCCC', 'Nền sao', 'fx', { missing: true })]),
     TAB('t2', 'Tiệc', [mkClip('kDDDDD', 'Vòng lặp', 'local', { loop: true }), null, mkClip('kEEEEE', 'Mẫu cưới', 'tpl')])] }; await run(browser, m); } } finally { await browser.close(); }
   console.log('21A.3 Tự chạy — hộp thoại (giao diện thật + bộ điều khiển thật): menu LED ▾ chỉ FULL, thêm/xoá/đổi chỗ, số giây 0–600, chuyển cảnh/lặp/trộn, bắt đầu/dừng/sang mục kế, nhãn trạng thái, khoá MC, đóng không dừng, đổi lưới clip, tối đa 50, không đụng nhạc: đạt');

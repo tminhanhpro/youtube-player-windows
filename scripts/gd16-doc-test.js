@@ -39,5 +39,5 @@ for (const t of ui) assert.ok(pk['check:ui'].includes('scripts/' + t + '.js'), t
 for (const t of [...node, ...ui]) assert.ok(fs.existsSync(path.join(__dirname, t + '.js')), 'có file scripts/' + t + '.js');
 
 // 6) ảnh nghiệm thu (R10)
-for (const f of ['16.4-font-tieng-viet.png', '16.7a-trinh-soan-1920x1080.png', '16.9c-editor-len-preview.png', '16.10b-chon-mau-vao-luoi.png', 'karaoke-1920x1080.png']) assert.ok(process.env.CI || fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
+for (const f of ['16.4-font-tieng-viet.png', '16.7a-trinh-soan-1920x1080.png', '16.9c-editor-len-preview.png', '16.10b-chon-mau-vao-luoi.png', 'karaoke-1920x1080.png']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
 console.log('16.11 tài liệu GĐ16 (tiến độ, mục Soạn mẫu khớp hằng số + giao diện, test nằm trong chuỗi, ảnh nghiệm thu): đạt');

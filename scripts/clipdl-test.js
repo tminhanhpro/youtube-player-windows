@@ -118,6 +118,6 @@ const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? 
   const m = main.slice(main.indexOf('clipFromYoutube:'), main.indexOf('clipThumbs:'));
   assert.ok(m.includes("settings.uiMode === 'KARAOKE'") && !/ctl\.|mixer\./.test(m), 'KARAOKE từ chối; không đụng nhạc/Bàn LED');
   const ui = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'dashboard.js'), 'utf8');
-  assert.ok(ui.includes("uiMode !== 'KARAOKE' ? [{ icon: 'download', label: 'Tải về làm clip LED'"), 'menu chỉ có ở FULL/KMIX (R1: KARAOKE giữ nguyên)');
+  assert.ok(ui.includes("uiMode !== 'KARAOKE' ? [{ icon: 'download', label: 'Tải về làm clip LED'"), 'menu chỉ có ở FULL/SMIX (R1: KARAOKE giữ nguyên)');
   console.log('clipdl-test: OK');
 })().catch(e => { console.error(e); process.exit(1); });

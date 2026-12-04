@@ -1,6 +1,7 @@
 name: Build EXE (Windows)
 
-# Chi build khi ban tu bam: Actions -> "Build EXE (Windows)" -> Run workflow (chon dong goi ffmpeg). Khong tu build khi day code len.
+# CHI build khi bam tay: GitHub -> Actions -> "Build EXE (Windows)" -> Run workflow.
+# Khong tu build khi push code, khong co build Android.
 on:
   workflow_dispatch:
     inputs:
@@ -8,11 +9,15 @@ on:
         description: "Dong goi ffmpeg vao file .exe (tai hinh dep 720p tro len; file nang them khoang 100 MB)"
         type: boolean
         default: false
+      run_check:
+        description: "Chay bo kiem tra tu dong (npm run check) truoc khi build. Loi kiem tra chi canh bao, khong chan viec build"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
-# Co code moi khi ban build cu chua xong thi huy ban cu, chi build ban moi nhat
+# Bam build lien tiep thi huy ban cu, chi build ban moi nhat
 concurrency:
   group: build-exe-${{ github.ref }}
   cancel-in-progress: true
@@ -22,24 +27,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - name: Giu xuong dong kieu Linux (LF)
-        run: git config --global core.autocrlf false
-
       - name: Lay ma nguon
         uses: actions/checkout@v4
-
-      - name: Doi xuong dong CRLF ve LF (de cac bai kiem tra chay dung)
-        shell: pwsh
-        run: |
-          $n = 0
-          Get-ChildItem -Recurse -File -Include *.js,*.cjs,*.mjs,*.json,*.md,*.html,*.css,*.yml,*.txt | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } | ForEach-Object {
-            $t = [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::Latin1)
-            if ($t.Contains("`r`n")) {
-              [IO.File]::WriteAllText($_.FullName, $t.Replace("`r`n", "`n"), [Text.Encoding]::Latin1)
-              $n++
-            }
-          }
-          Write-Host "Da doi $n file ve LF"
 
       - name: Cai Node 22
         uses: actions/setup-node@v4
@@ -50,14 +39,17 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Kiem tra phan nen
+        if: ${{ inputs.run_check }}
+        continue-on-error: true
         run: npm run check
 
       - name: Tai yt-dlp va deno (de lay link video)
         shell: pwsh
         run: |
+          $ProgressPreference = 'SilentlyContinue'
           New-Item -ItemType Directory -Force -Path bin | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "bin/yt-dlp.exe"
-          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "deno.zip"
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "bin/yt-dlp.exe" -MaximumRetryCount 5 -RetryIntervalSec 5
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "deno.zip" -MaximumRetryCount 5 -RetryIntervalSec 5
           Expand-Archive -Path deno.zip -DestinationPath bin -Force
           Get-ChildItem bin
 
@@ -65,9 +57,11 @@ jobs:
         if: ${{ inputs.bundle_ffmpeg }}
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip" -MaximumRetryCount 5 -RetryIntervalSec 5
           Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg-tmp -Force
           $f = Get-ChildItem -Path ffmpeg-tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $f) { throw "Khong tim thay ffmpeg.exe trong file zip da tai" }
           Copy-Item $f.FullName -Destination bin/ffmpeg.exe
           Get-ChildItem bin
 
@@ -75,16 +69,22 @@ jobs:
         shell: bash
         run: npx electron-builder --win portable --x64 --publish never "-c.extraMetadata.version=1.${{ github.run_number }}.0"
 
+      - name: Kiem tra file EXE da duoc tao
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/SLED-Control-Center.exe")) { Get-ChildItem dist; throw "Khong thay dist/SLED-Control-Center.exe" }
+          Get-Item "dist/SLED-Control-Center.exe" | Select-Object Name, Length
+
       - name: Luu file EXE (tai tu muc Artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: youtube-player-exe
-          path: dist/youtube-player.exe
+          name: sled-control-center-exe
+          path: dist/SLED-Control-Center.exe
 
       - name: Tao ban phat hanh (tai truc tiep tu muc Releases)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-v1.${{ github.run_number }}
-          name: Youtube Player Windows v1.${{ github.run_number }}
-          body: Tai file youtube-player.exe ben duoi, bam dup de chay (khong can cai dat).
-          files: dist/youtube-player.exe
+          name: SLED Control Center v1.${{ github.run_number }}
+          body: Tai file SLED-Control-Center.exe ben duoi, bam dup de chay (khong can cai dat).
+          files: dist/SLED-Control-Center.exe

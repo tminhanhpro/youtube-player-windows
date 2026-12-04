@@ -87,7 +87,7 @@ const { runAndMark, makeEnv } = require('../main/deckrun');
   const d1 = decks.get(D); assert.equal(d1.cards.length, before + 2);
   assert.deepEqual(d1.cards.slice(-2).map(c => [c.type, c.tplId, c.label]), [['tpl', 'vuquy-do-hy', vq.name], ['tpl', mine.id, 'Mẫu của Hoa']]);
   assert.deepEqual((await kinds()).slice(-2), ['Template', 'Template']);
-  assert.ok((await page.getAttribute('.kcrow:nth-last-child(1) .kkind', 'title')).includes('FULL'), 'tooltip nói chạy ở FULL/KMIX');
+  assert.ok((await page.getAttribute('.kcrow:nth-last-child(1) .kkind', 'title')).includes('FULL'), 'tooltip nói chạy ở FULL/SMIX');
   assert.equal(await page.locator('.kcrow:nth-last-child(1) .kmode:not(.none)').count(), 0, 'lá Template không có nút kiểu phát');
 
   // 3) gán vào ô trống (giữ tên ô)

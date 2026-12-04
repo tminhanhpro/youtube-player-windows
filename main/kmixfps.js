@@ -1,9 +1,9 @@
 'use strict';
 /**
- * GĐ18.8 — Đồng hồ FPS của KMIX, phần main (logic thuần, không Electron, kiểm thử bằng node).
+ * GĐ18.8 — Đồng hồ FPS của SMIX, phần main (logic thuần, không Electron, kiểm thử bằng node).
  * Cửa sổ TV (renderer/fpsmeter.js) đo rồi gửi kênh 'kmix-fps' về main; main KHÔNG tin dữ liệu thô mà lọc lại:
- *   - chỉ nhận id lớp đang có trong KMIX (lạ thì bỏ), tối đa 12 lớp, số được kẹp trong khoảng hợp lý, cờ chỉ nhận đúng `true`;
- *   - giữ kết quả mới nhất; quá `STALE_MS` không có báo cáo mới thì coi như không còn (cửa sổ KMIX hiện "—", không cảnh báo cũ).
+ *   - chỉ nhận id lớp đang có trong SMIX (lạ thì bỏ), tối đa 12 lớp, số được kẹp trong khoảng hợp lý, cờ chỉ nhận đúng `true`;
+ *   - giữ kết quả mới nhất; quá `STALE_MS` không có báo cáo mới thì coi như không còn (cửa sổ SMIX hiện "—", không cảnh báo cũ).
  *
  *   const f = createKmixFps({ layerIds: () => ['l…'], now: Date.now })
  *   f.ingest(raw) -> info | null        info = { t, raf, playing, hidden, layers:[{id,fps,nominal,rate,drop,playing,bad}], slow:[id…], rafBad, overloaded }

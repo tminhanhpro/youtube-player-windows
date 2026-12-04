@@ -1,6 +1,6 @@
 'use strict';
 // GĐ14.10 — menu chuột phải thẻ kết quả: "Tải về làm clip LED" (Chromium thật, main-process giả).
-// KARAOKE: menu y như cũ (R1). FULL/KMIX: có thêm đúng 1 mục; bấm -> clipFromYoutube(hit, tab đang mở); toast cho từng kết quả; không tràn; chỉ bàn phím cũng dùng được.
+// KARAOKE: menu y như cũ (R1). FULL/SMIX: có thêm đúng 1 mục; bấm -> clipFromYoutube(hit, tab đang mở); toast cho từng kết quả; không tràn; chỉ bàn phím cũng dùng được.
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

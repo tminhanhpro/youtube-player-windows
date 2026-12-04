@@ -72,7 +72,7 @@ const item = (clipId, sec) => ({ clipId, sec });
 {
   const { c, ar, env, cmds } = rig({ items: [item('kimg01', 5), item('kfx001', 5)] });
   env.mode = 'KARAOKE'; assert.deepEqual(ar.start(), { ok: false, reason: 'nomode' }); assert.equal(cmds.length, 0, 'bị từ chối thì không đụng LED');
-  for (const m of ['FULL', 'KMIX']) { env.mode = m; assert.deepEqual(ar.start(), { ok: true }, m); assert.equal(ar.onMode(m), false, 'không phải KARAOKE: không dừng'); ar.stop('stopped'); }
+  for (const m of ['FULL', 'SMIX']) { env.mode = m; assert.deepEqual(ar.start(), { ok: true }, m); assert.equal(ar.onMode(m), false, 'không phải KARAOKE: không dừng'); ar.stop('stopped'); }
   env.mode = 'FULL'; ar.start(); env.mode = 'KARAOKE'; assert.equal(ar.onMode('KARAOKE'), true); assert.equal(ar.view().running, false); assert.equal(ar.view().reason, 'nomode'); assert.equal(c.pending(), 0);
 }
 
@@ -149,19 +149,19 @@ const item = (clipId, sec) => ({ clipId, sec });
   const pl = lines.find(x => x.includes("c.type === 'load') {") && x.includes('autorunCtl.onNewSong')); assert.ok(pl, 'bài mới -> Tự chạy');
   assert.ok(pl.indexOf('autorunCtl.onNewSong(c.key, settings.ledAutoK)') < pl.indexOf('mixer.onNewSong(c.key, settings.ledAutoK)'), 'Tự chạy dừng TRƯỚC khi Bàn LED về Karaoke');
   assert.ok(/modeApi\.set = m => \{ const r = setA\(m\); if \(autorunCtl\) autorunCtl\.onMode\(settings\.uiMode\); return r; \}/.test(main), 'đổi chế độ -> Tự chạy kiểm KARAOKE');
-  assert.ok(/before-quit', \(\) => \{ try \{ if \(autorunCtl\) autorunCtl\.dispose\(\)/.test(main), 'thoát app: dọn hẹn giờ');
+  assert.ok(/before-quit', \(\) => \{ try \{[^\n]*if \(autorunCtl\) autorunCtl\.dispose\(\)/.test(main), 'thoát app: dọn hẹn giờ');
   // điện thoại / server không có đường vào các lệnh này
   const srv = rd('main/server.js') + rd('main/controller.js'); assert.ok(!/autorun|autoRun/i.test(srv), 'server.js/controller.js không biết Tự chạy (chỉ cửa sổ máy tính gọi được)');
   assert.ok(!/autorun|autoRun/.test(fs.readFileSync(path.join(root, 'main', 'preload.js'), 'utf8')), 'preload không thêm đường riêng');
 }
 
-// 9) cửa sổ vẽ: chỉ role program báo ended, chỉ lớp đang lên sóng; tv.js và dashboard.js gửi 'mixer-ended'; các nơi khác (KMIX, Preview) không báo
+// 9) cửa sổ vẽ: chỉ role program báo ended, chỉ lớp đang lên sóng; tv.js và dashboard.js gửi 'mixer-ended'; các nơi khác (SMIX, Preview) không báo
 {
   const mx = rd('renderer/mixer.js'), lo = rd('renderer/ledout.js'), tv = rd('renderer/tv.js'), db = rd('renderer/dashboard.js'), kl = rd('renderer/kmixlayers.js');
   assert.ok(/role === 'program' && typeof opts\.onEnded === 'function'\) el\.addEventListener\('ended', \(\) => \{ if \(!layer\.dead && shown === layer\)/.test(mx), 'mixer.js: chỉ role program, chỉ lớp đang lên sóng (shown)');
   assert.ok(/onEnded: typeof o\.onEnded === 'function' \? o\.onEnded : undefined/.test(lo), 'ledout.js chuyển onEnded xuống bộ vẽ');
   for (const [n, src] of [['tv.js', tv], ['dashboard.js', db]]) assert.ok(/role: 'program', onEnded: clip => \{ if \(clip && typeof clip\.id === 'string'\) bridge\.send\('mixer-ended', \{ clipId: clip\.id \}\); \}/.test(src), n + ' gửi mixer-ended');
-  assert.ok(!/onEnded/.test(kl), 'lớp KMIX không báo ended');
+  assert.ok(!/onEnded/.test(kl), 'lớp SMIX không báo ended');
   assert.equal((db.match(/createLedOut\(/g) || []).length, 1); assert.ok(!/role: 'preview'[^\n]*onEnded/.test(db), 'khung Preview không báo ended');
 }
 

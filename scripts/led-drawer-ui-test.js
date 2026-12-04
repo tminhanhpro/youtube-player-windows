@@ -122,9 +122,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.deepEqual(z, ['3', '4', '6', 'vbox']);
   // 10) tiếng: cửa sổ này chỉ có tiếng khi KHÔNG có màn hình lớn
   await page.evaluate(() => window.__emit('tv-state', { active: true })); // clip hiện tại tắt tiếng (hình) nên chỉ kiểm không lỗi; kiểm sâu ở mixer-render-test
-  // 11) chế độ: sang KMIX ẩn ngăn (nhưng clip vẫn chiếu); về KARAOKE khi đang chiếu clip -> tự cắt về Karaoke + toast, nhạc không bị đụng
-  await page.evaluate(() => window.__emit('mode', 'KMIX')); await wait(100);
-  assert.equal(await vis('#ledDrawer'), false, 'KMIX: ngăn Bàn LED ẩn'); assert.equal(mixer.state().onAir, 'CLIP', 'đổi sang KMIX không đụng cảnh LED');
+  // 11) chế độ: sang SMIX ẩn ngăn (nhưng clip vẫn chiếu); về KARAOKE khi đang chiếu clip -> tự cắt về Karaoke + toast, nhạc không bị đụng
+  await page.evaluate(() => window.__emit('mode', 'SMIX')); await wait(100);
+  assert.equal(await vis('#ledDrawer'), false, 'SMIX: ngăn Bàn LED ẩn'); assert.equal(mixer.state().onAir, 'CLIP', 'đổi sang SMIX không đụng cảnh LED');
   const sendsBefore = await page.evaluate(() => window.__sends.length);
   await page.evaluate(() => window.__emit('mode', 'KARAOKE')); await wait(300);
   assert.equal(mixer.state().onAir, 'K', 'về KARAOKE: tự cắt về Karaoke'); assert.deepEqual(await ids('#mixbox'), [], 'hộp clip sạch ngay (Cut)');

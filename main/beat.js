@@ -1,6 +1,6 @@
 'use strict';
 /**
- * GĐ18.2 — ĐỒNG HỒ NHỊP (BPM) của KMIX. LOGIC THUẦN: không Electron, đồng hồ và hẹn giờ nhận từ ngoài nên test bằng node với đồng hồ giả.
+ * GĐ18.2 — ĐỒNG HỒ NHỊP (BPM) của SMIX. LOGIC THUẦN: không Electron, đồng hồ và hẹn giờ nhận từ ngoài nên test bằng node với đồng hồ giả.
  *
  *   const b = createBeat({ onBeat(ev) {…}, bpm:120, beatsPerBar:4, now, setTimer, clearTimer })
  *   b.start() · b.stop() · b.setBpm(v) · b.half() · b.double() · b.tap() · b.resetTo1() · b.setQuant('none'|'beat'|'bar')

@@ -102,8 +102,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1100); for (let k = 0; k < 6; k++) await j('POST', '/api/mixer/take', { clipId: 'kKHONGCO123' });
   r = await j('POST', '/api/mixer/take', { clipId: f.idA }); assert.equal(r.b.dropped, false); assert.equal(r.b.ok, true);
 
-  // ---- 10) KMIX cũng dùng được; về KARAOKE thì lại bị chặn (R1)
-  await sleep(1100); f.modeApi.set('KMIX'); r = await j('POST', '/api/mixer/take', { clipId: f.idA }); assert.equal(r.b.ok, true);
+  // ---- 10) SMIX cũng dùng được; về KARAOKE thì lại bị chặn (R1)
+  await sleep(1100); f.modeApi.set('SMIX'); r = await j('POST', '/api/mixer/take', { clipId: f.idA }); assert.equal(r.b.ok, true);
   await sleep(1100); f.modeApi.set('KARAOKE'); r = await j('POST', '/api/mixer/take', { clipId: f.idA }); assert.equal(r.s, 409);
 
   // ---- 11) R11: nhạc và hàng đợi không đổi

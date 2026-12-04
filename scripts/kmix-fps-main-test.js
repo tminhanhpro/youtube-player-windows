@@ -1,5 +1,5 @@
 'use strict';
-// GĐ18.8 — phần main của đồng hồ FPS (main/kmixfps.js) bằng node: chỉ nhận lớp KMIX có thật, kẹp số, cờ chỉ nhận đúng true, hết hạn thì bỏ, không đụng dữ liệu khác (R11).
+// GĐ18.8 — phần main của đồng hồ FPS (main/kmixfps.js) bằng node: chỉ nhận lớp SMIX có thật, kẹp số, cờ chỉ nhận đúng true, hết hạn thì bỏ, không đụng dữ liệu khác (R11).
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { createKmixFps, sanitize, STALE_MS, MAX_LAYERS } = require('../main/kmixfps');
 
@@ -48,19 +48,19 @@ assert.equal(f.info(), null); assert.equal(f.ingest('rác'), null); assert.equal
 const i1 = f.ingest(good); assert.equal(i1.t, 1000); assert.equal(f.info(), i1);
 t += STALE_MS; assert.equal(f.info(), i1, 'đúng hạn vẫn còn'); t += 1; assert.equal(f.info(), null, 'quá hạn thì bỏ');
 f.ingest(good); f.reset(); assert.equal(f.info(), null);
-cur = ['lBBBBB']; assert.deepEqual(f.ingest(good).layers.map(l => l.id), ['lBBBBB'], 'lớp bị xoá khỏi KMIX thì bị bỏ');
+cur = ['lBBBBB']; assert.deepEqual(f.ingest(good).layers.map(l => l.id), ['lBBBBB'], 'lớp bị xoá khỏi SMIX thì bị bỏ');
 let boom = createKmixFps({ layerIds: () => { throw new Error('x'); } }); assert.equal(boom.ingest(good).layers.length, 0, 'lấy danh sách lớp lỗi thì không nhận lớp nào, không ném');
 
 // 7) R11: file này không require nhạc/hàng đợi/Bàn LED/electron
 const src = fs.readFileSync(path.join(__dirname, '..', 'main', 'kmixfps.js'), 'utf8');
 for (const m of ['controller', 'mixer', 'player', 'clips', 'electron', 'screen']) assert.ok(!new RegExp("require\\('[^']*" + m).test(src), 'không require ' + m);
 
-// 8) nối main.js: chỉ nhận từ cửa sổ chủ khi đang xem, chỉ đẩy cho cửa sổ KMIX, tắt thì xoá số liệu
+// 8) nối main.js: chỉ nhận từ cửa sổ chủ khi đang xem, chỉ đẩy cho cửa sổ SMIX, tắt thì xoá số liệu
 const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
 assert.ok(/ipcMain\.on\('kmix-fps'[\s\S]{0,200}kmixFpsOn[\s\S]{0,120}tv\.masterId\(\)/.test(mainSrc), 'kmix-fps chỉ nhận từ cửa sổ chủ khi đang xem');
-assert.ok(/kmixWin\.webContents\.send\('kmix-fps', info\)/.test(mainSrc), 'chỉ đẩy cho cửa sổ KMIX');
-assert.ok(/settings\.uiMode === 'KMIX'/.test(mainSrc.slice(mainSrc.indexOf('function kmixFpsWatchOn'), mainSrc.indexOf('function kmixFpsWatchOn') + 200)), 'chỉ đo ở chế độ KMIX');
+assert.ok(/kmixWin\.webContents\.send\('kmix-fps', info\)/.test(mainSrc), 'chỉ đẩy cho cửa sổ SMIX');
+assert.ok(/settings\.uiMode === 'SMIX'/.test(mainSrc.slice(mainSrc.indexOf('function kmixFpsWatchOn'), mainSrc.indexOf('function kmixFpsWatchOn') + 200)), 'chỉ đo ở chế độ SMIX');
 assert.ok(/modeApi\.set = m => \{ const r = setM\(m\); kmixFpsWatchPush\(\); return r; \}/.test(mainSrc), 'đổi chế độ thì cập nhật bật/tắt đo');
-assert.ok(/kmixFpsGet:/.test(mainSrc) && /e\.sender\.send\('kmix-fps-watch', true\)/.test(mainSrc), 'cửa sổ KMIX lấy được số liệu; TV mở sau vẫn nhận lệnh đo');
+assert.ok(/kmixFpsGet:/.test(mainSrc) && /e\.sender\.send\('kmix-fps-watch', true\)/.test(mainSrc), 'cửa sổ SMIX lấy được số liệu; TV mở sau vẫn nhận lệnh đo');
 
 console.log('kmix-fps-main-test: OK');

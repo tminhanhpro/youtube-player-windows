@@ -6,7 +6,7 @@ const C = require('../main/capture');
 const LOCAL = 'http://127.0.0.1:4545';
 const DASH = LOCAL + '/ui/dashboard.html';
 const good = (over) => Object.assign({ securityOrigin: LOCAL, frame: { url: DASH }, videoRequested: true, audioRequested: true }, over || {});
-const TVSRC = { id: 'window:1234:0', name: 'Youtube Player - TV' };
+const TVSRC = { id: 'window:1234:0', name: 'SLED Control Center - TV' };
 
 function mk(over) {
   let t = 1000; const calls = { list: 0 };
@@ -68,7 +68,7 @@ const run = async (cap, req) => { let got, n = 0; const r = await cap.handle(req
   console.log('21R.1 từ chối nơi xin lạ: đạt');
 
   // KHÔNG BAO GIỜ ghi cửa sổ khác
-  { const { cap } = mk({ listWindows: async () => [{ id: 'window:9:0', name: 'Youtube Player - TV' }, { id: 'screen:0:0' }] });   // trùng TÊN nhưng khác id
+  { const { cap } = mk({ listWindows: async () => [{ id: 'window:9:0', name: 'SLED Control Center - TV' }, { id: 'screen:0:0' }] });   // trùng TÊN nhưng khác id
     cap.open(); const o = await run(cap, good()); assert.deepEqual(o.got, {}, 'không khớp id thì từ chối, không đoán theo tên'); assert.equal(cap.state().lastWhy, 'nowin'); }
   { const { cap } = mk({ tvSourceId: () => '' }); cap.open(); const o = await run(cap, good()); assert.deepEqual(o.got, {}); assert.equal(cap.state().lastWhy, 'nowin'); }
   { const { cap } = mk({ tvSourceId: () => { throw new Error('cửa sổ đã huỷ'); } }); cap.open(); const o = await run(cap, good()); assert.deepEqual(o.got, {}); assert.equal(cap.state().lastWhy, 'nowin'); }

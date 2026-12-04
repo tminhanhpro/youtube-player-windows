@@ -1,5 +1,5 @@
 'use strict';
-// GĐ18.1 — dữ liệu KMIX (main/kmix.js, không cần Electron): lớp mặc định, giới hạn 8 lớp, sửa lớp (alpha/blend/bus/ẩn/solo/vùng), bộ + cột + ô (ô ↔ clip),
+// GĐ18.1 — dữ liệu SMIX (main/kmix.js, không cần Electron): lớp mặc định, giới hạn 8 lớp, sửa lớp (alpha/blend/bus/ẩn/solo/vùng), bộ + cột + ô (ô ↔ clip),
 // hiện trạng (solo/ẩn/alpha × bus A/B), giới hạn video, xoá/đổi chỗ lớp (ô đi theo), chạy ô / chạy cột / cột kế, dữ liệu hỏng, không lưu phần đang chạy.
 const assert = require('assert');
 const K = require('../main/kmix');
@@ -154,4 +154,4 @@ assert.deepEqual(K.sanitize({ layers: [{ id: 'lAAAAA' }], decks: [{ id: 'dAAAAA'
 // ---- R11: file này chỉ là dữ liệu
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'kmix.js'), 'utf8');
 assert.ok(!/require\('(electron|\.\/(controller|mixer|player|tv|main))'\)/.test(src), 'kmix.js không đụng nhạc/hàng đợi/Bàn LED/Electron (R11)');
-console.log('18.1 dữ liệu KMIX (lớp, bộ, cột, ô ↔ clip, solo/ẩn/alpha×bus, trần video, xoá/đổi chỗ lớp, chạy ô/cột/cột kế, dữ liệu hỏng, không lưu phần đang chạy): đạt');
+console.log('18.1 dữ liệu SMIX (lớp, bộ, cột, ô ↔ clip, solo/ẩn/alpha×bus, trần video, xoá/đổi chỗ lớp, chạy ô/cột/cột kế, dữ liệu hỏng, không lưu phần đang chạy): đạt');

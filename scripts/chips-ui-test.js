@@ -136,7 +136,7 @@ const { FILTER_CHIPS } = require('../main/search');
   assert.deepEqual(await onIds(), [], 'Space tắt chip đang focus');
 
   // 10) chip hiện ở cả ba chế độ (không có class .led-only)
-  for (const m of ['KARAOKE', 'FULL', 'KMIX']) { await page.evaluate(x => window.__emit('mode', x), m); await page.waitForTimeout(60); assert.equal(await page.locator('#chipbar').isVisible(), true, 'chip hiện ở ' + m); }
+  for (const m of ['KARAOKE', 'FULL', 'SMIX']) { await page.evaluate(x => window.__emit('mode', x), m); await page.waitForTimeout(60); assert.equal(await page.locator('#chipbar').isVisible(), true, 'chip hiện ở ' + m); }
 
   assert.deepEqual(errors, [], errors.join('|'));
   await browser.close();

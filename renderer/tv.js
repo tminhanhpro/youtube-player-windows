@@ -6,15 +6,18 @@ const player = window.createPlayer($('vbox'), (kind, key, a, b) => bridge.send('
 // Bàn LED (GĐ13): hộp clip nằm trên karaoke, dưới hiệu ứng; trạng thái ở main, cửa sổ chỉ vẽ theo lệnh 'mixer'. Cửa sổ TV là cửa sổ "chủ" nên clip có tiếng (nếu clip bật audio).
 const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), stinger: $('stingerVid'), player, role: 'program', onEnded: clip => { if (clip && typeof clip.id === 'string') bridge.send('mixer-ended', { clipId: clip.id }); } });   // 21A.2: Tự chạy chờ video chạy hết (main chỉ nhận từ cửa sổ chủ)
 bridge.on('player', c => player.command(led.onPlayer(c)));
-bridge.on('mixer', c => led.onMixer(c));
+// Phát lại (GĐ21R.4): lệnh `mixer` {type:'replay'} đi vào lớp riêng, KHÔNG qua Bàn LED (không đụng trạng thái clip/FTB). Hết thì tự ẩn, hình cũ hiện lại.
+const replay = window.createReplayLayer({ box: $('replaybox') });
+bridge.on('mixer', c => { if (c && c.type === 'replay') replay.handle(c); else led.onMixer(c); });
 bridge.on('player', c => { if (c && c.type === 'screen') $('fx').style.visibility = c.mode === 'TEST' ? 'hidden' : ''; });
-// KMIX (GĐ18.4): nhiều lớp clip + độ mờ + chế độ trộn. Main gửi kế hoạch vẽ qua kênh 'kmix-render'; cửa sổ chỉ vẽ theo kế hoạch (không giữ trạng thái riêng). Rời chế độ KMIX thì kế hoạch rỗng -> dọn hết lớp.
+bridge.on('player', c => { if (c && c.type === 'screen') replay.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });
+// SMIX (GĐ18.4): nhiều lớp clip + độ mờ + chế độ trộn. Main gửi kế hoạch vẽ qua kênh 'kmix-render'; cửa sổ chỉ vẽ theo kế hoạch (không giữ trạng thái riêng). Rời chế độ SMIX thì kế hoạch rỗng -> dọn hết lớp.
 const kx = window.createKmixLayers($('kmixbox'), { muted: false });
 led.attach(kx);
 bridge.on('kmix-render', p => kx.apply(p));
- bridge.on('kmix-beat', info => window.createMixer.beat(info));   // 19.5: nền LED FX bật "theo nhịp" chớp theo đồng hồ BPM của KMIX
-bridge.on('mode', () => { bridge.call('kmixRender').then(p => kx.apply(p), () => {}); });   // đổi chế độ: hỏi lại kế hoạch (rời KMIX thì rỗng)
-// Đồng hồ FPS (GĐ18.8): chỉ đo khi cửa sổ KMIX đang mở (main gửi 'kmix-fps-watch'); mỗi giây báo 'kmix-fps' về main. Tắt thì không hẹn khung nào, không tốn máy.
+ bridge.on('kmix-beat', info => window.createMixer.beat(info));   // 19.5: nền LED FX bật "theo nhịp" chớp theo đồng hồ BPM của SMIX
+bridge.on('mode', () => { bridge.call('kmixRender').then(p => kx.apply(p), () => {}); });   // đổi chế độ: hỏi lại kế hoạch (rời SMIX thì rỗng)
+// Đồng hồ FPS (GĐ18.8): chỉ đo khi cửa sổ SMIX đang mở (main gửi 'kmix-fps-watch'); mỗi giây báo 'kmix-fps' về main. Tắt thì không hẹn khung nào, không tốn máy.
 const fpsm = window.createFpsMeter({});
 let fpsT = null;
 function fpsWatch(on) {
@@ -46,7 +49,7 @@ bridge.on('state', ({ snap }) => {
   $('idleText').textContent = playing ? '' : (
     snap.netWait ? 'Mất kết nối mạng, đang thử lại…' :
     st === 'ERROR' ? 'Không phát được bài này, đang chuyển bài…' :
-    st === 'IDLE' ? 'Youtube Player\nChọn bài trên máy tính hoặc điện thoại' : 'Đang tải bài hát…');
+    st === 'IDLE' ? 'Chọn bài trên máy tính hoặc điện thoại' : 'Đang tải bài hát…');
 });
 
 let volT = null;
@@ -65,5 +68,5 @@ sinkApply.apply('default');
 const levelFeed = window.createLevelFeed(player, d => bridge.send('level', d));
 bridge.on('level-watch', on => levelFeed.set(!!on));
 
-bridge.call('kmixRender').then(p => kx.apply(p), () => {});   // cửa sổ vừa mở: dựng lại các lớp KMIX đang chạy
+bridge.call('kmixRender').then(p => kx.apply(p), () => {});   // cửa sổ vừa mở: dựng lại các lớp SMIX đang chạy
 bridge.send('player-ready');

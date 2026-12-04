@@ -26,7 +26,7 @@
     let vol = 100, gain = 1;          // âm lượng chính (0..100) và hệ số mềm (0..1) theo lệnh player gần nhất (của controller)
     let ftbMul = 1, ftbAnim = null;   // 0 khi FTB đang bật
     const level = () => Math.round(vol * gain * ftbMul);
-    const extras = [];   // GĐ18.4: bộ vẽ phụ (các lớp KMIX) đi theo cùng âm lượng / loa ra / tắt tiếng với hộp clip
+    const extras = [];   // GĐ18.4: bộ vẽ phụ (các lớp SMIX) đi theo cùng âm lượng / loa ra / tắt tiếng với hộp clip
     const push = ms => { mx.setGain(level(), ms); extras.forEach(e => { try { e.setGain(level(), ms); } catch (x) { /* ignore */ } }); };
 
     /** Đưa #ftb tới đặc (on) hoặc trong suốt (off) trong ms; thời gian tỉ lệ với đoạn còn lại nên đảo chiều giữa chừng vẫn êm. */

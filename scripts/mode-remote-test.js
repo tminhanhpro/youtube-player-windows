@@ -43,8 +43,8 @@ const { createModeApi } = require('../main/modes');
   // đổi chế độ ở "máy tính": điện thoại theo sau trong lần hỏi trạng thái kế tiếp (~1 giây)
   modeApi.set('FULL'); s = await wait(x => x.data === 'FULL');
   assert.deepEqual(s, { cls: ['m-full'], data: 'FULL', vis: [true, true, false] }, 'FULL: thấy .led-only và .full-only');
-  modeApi.set('KMIX'); s = await wait(x => x.data === 'KMIX');
-  assert.deepEqual(s, { cls: ['m-kmix'], data: 'KMIX', vis: [true, false, true] }, 'KMIX: thấy .led-only và .kmix-only');
+  modeApi.set('SMIX'); s = await wait(x => x.data === 'SMIX');
+  assert.deepEqual(s, { cls: ['m-kmix'], data: 'SMIX', vis: [true, false, true] }, 'SMIX: thấy .led-only và .kmix-only');
   modeApi.set('KARAOKE'); s = await wait(x => x.data === 'KARAOKE');
   assert.deepEqual(s, { cls: ['m-karaoke'], data: 'KARAOKE', vis: [false, false, false] }, 'về KARAOKE: ẩn hết');
   assert.equal(await nodes(), n0, 'đổi chế độ không thêm/xoá phần tử nào của trang');
@@ -58,16 +58,16 @@ const { createModeApi } = require('../main/modes');
   assert.equal(JSON.stringify(ctl.snapshot().queue.map(i => i.itemId)), before, 'R11: hàng đợi không đổi');
 
   // trang vẫn đủ tab/nút cũ ở mọi chế độ
-  for (const m of ['KARAOKE', 'FULL', 'KMIX']) {
+  for (const m of ['KARAOKE', 'FULL', 'SMIX']) {
     modeApi.set(m); await wait(x => x.data === m);
     for (const id of ['tab-search', 'tab-queue', 'tab-favs', 'btn-menu']) assert.equal(await page.locator('#' + id).isVisible(), true, id + ' vẫn hiện ở ' + m);
   }
 
-  // mở trang khi cài đặt đã là KMIX: không chớp KARAOKE quá lâu (đọc /api/mode ngay lúc khởi động)
-  modeApi.set('KMIX');
+  // mở trang khi cài đặt đã là SMIX: không chớp KARAOKE quá lâu (đọc /api/mode ngay lúc khởi động)
+  modeApi.set('SMIX');
   const p2 = await browser.newPage({ viewport: { width: 390, height: 780 }, isMobile: true });
   await p2.setExtraHTTPHeaders({ authorization: 'Bearer ' + settings.token });
-  await p2.goto(base + '/'); await p2.waitForFunction(() => document.body.getAttribute('data-mode') === 'KMIX', null, { timeout: 2500 });
+  await p2.goto(base + '/'); await p2.waitForFunction(() => document.body.getAttribute('data-mode') === 'SMIX', null, { timeout: 2500 });
   assert.deepEqual(await p2.evaluate(() => [...document.body.classList].filter(c => c.startsWith('m-'))), ['m-kmix']);
 
   assert.deepEqual(errors, [], errors.join('|'));

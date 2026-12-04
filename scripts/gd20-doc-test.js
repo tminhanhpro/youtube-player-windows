@@ -23,9 +23,9 @@ assert.equal(S.FILE, 'settings.backup.json');
 assert.deepEqual(S.GROUPS.map(x => x.group), ['Âm thanh', 'Chuyển cảnh', 'Màn LED', 'Dự án']);
 for (const w of ['.ytp.json', '**6 thứ**', '**5 MB**', '**5** mục', '**19 cài đặt**', 'project.backup.json', 'settings.backup.json', '`media`', 'ten (2).mp3', '`Ctrl+S`', '`Ctrl+O`', 'KARAOKE không thấy gì mới', 'không có đường nào từ điện thoại', 'Bị mất', 'N ô đang thiếu file', 'GĐ20 đã xong'])
   assert.ok(sec.includes(w), 'mục Dự án nêu: ' + w);
-for (const k of ['bộ bài', 'lưới clip', 'mẫu của tôi', 'thông tin lễ cưới', 'KMIX', 'Map LED']) assert.ok(sec.includes(k), 'mục Dự án nêu dữ liệu: ' + k);
+for (const k of ['bộ bài', 'lưới clip', 'mẫu của tôi', 'thông tin lễ cưới', 'SMIX', 'Map LED']) assert.ok(sec.includes(k), 'mục Dự án nêu dữ liệu: ' + k);
 
-// 3) nút / nhãn nêu trong tài liệu có thật trong giao diện; KHÔNG có nút mới ở thanh trên (R2) và phím tắt chỉ FULL/KMIX (R6)
+// 3) nút / nhãn nêu trong tài liệu có thật trong giao diện; KHÔNG có nút mới ở thanh trên (R2) và phím tắt chỉ FULL/SMIX (R6)
 const html = read('renderer/dashboard.html'), js = read('renderer/dashboard.js');
 for (const w of ['Lưu dự án…', 'Mở dự án…', 'Hoàn tác mở dự án', 'Về mặc định', 'Dự án gần đây', 'Lưu kèm file nhạc/clip vào thư mục dự án'])
   assert.ok(html.toLowerCase().includes(w.toLowerCase()), 'dashboard.html có: ' + w);
@@ -36,7 +36,7 @@ for (const id of ['ledProjSave', 'ledProjOpen', 'ledProjUndo', 'ledProjPack', 'l
 }
 const topS = html.indexOf('<header class="top">'), topE = html.indexOf('</header>', topS); assert.ok(topS >= 0 && topE > topS, 'có thanh trên <header class="top">');
 assert.ok(!/ledProj|ledReset|projProg/.test(html.slice(topS, topE)), 'thanh trên không có nút dự án/về mặc định');
-assert.ok(/m-full[\s\S]{0,40}m-kmix|m-kmix[\s\S]{0,40}m-full/.test(js.slice(js.indexOf("e.key === 's' || e.key === 'S'") - 100, js.indexOf("e.key === 's' || e.key === 'S'") + 400)), 'Ctrl+S/Ctrl+O chỉ bật ở FULL và KMIX');
+assert.ok(/m-full[\s\S]{0,40}m-kmix|m-kmix[\s\S]{0,40}m-full/.test(js.slice(js.indexOf("e.key === 's' || e.key === 'S'") - 100, js.indexOf("e.key === 's' || e.key === 'S'") + 400)), 'Ctrl+S/Ctrl+O chỉ bật ở FULL và SMIX');
 
 // 4) liên kết với phần khác
 assert.ok(g.includes('**GĐ19 đã xong.**') && g.includes('## Nền động LED FX'), 'mục GĐ19 còn nguyên');
@@ -51,4 +51,4 @@ for (const t of ui) assert.ok(pk['check:ui'].includes('scripts/' + t + '.js'), t
 for (const t of [...node, ...ui]) assert.ok(fs.existsSync(path.join(__dirname, t + '.js')), 'có file scripts/' + t + '.js');
 for (const m of sec.matchAll(/scripts\/([\w-]+\.js)/g)) assert.ok(fs.existsSync(path.join(__dirname, m[1])), 'tài liệu nhắc test có thật: ' + m[1]);
 for (const t of [...node, ...ui]) assert.ok(sec.includes('scripts/' + t + '.js'), 'tài liệu liệt kê test: ' + t);
-console.log('20.8 tài liệu GĐ20: tiến độ, mục Dự án (số liệu = hằng số trong code, nút nằm trong ⚙ Bàn LED, Ctrl+S/O chỉ FULL/KMIX), toàn bộ test GĐ20 nằm trong check / check:ui: đạt');
+console.log('20.8 tài liệu GĐ20: tiến độ, mục Dự án (số liệu = hằng số trong code, nút nằm trong ⚙ Bàn LED, Ctrl+S/O chỉ FULL/SMIX), toàn bộ test GĐ20 nằm trong check / check:ui: đạt');

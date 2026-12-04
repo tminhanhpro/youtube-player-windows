@@ -398,7 +398,7 @@ body.typing .transport,body.typing .mini{display:none}
 .kcard.off{opacity:.35}
 #sheet-deck .kreset{min-height:52px;font-size:17px}
 #sheet-deck .kreset.arm{background:#d32f2f;color:#fff}
-/* Chế độ giao diện (GĐ11.6): class trên <body> do app.js đặt theo /api/mode. .led-only = FULL và KMIX · .full-only = chỉ FULL · .kmix-only = chỉ KMIX. KARAOKE thấy y như cũ. */
+/* Chế độ giao diện (GĐ11.6): class trên <body> do app.js đặt theo /api/mode. .led-only = FULL và SMIX · .full-only = chỉ FULL · .kmix-only = chỉ SMIX. KARAOKE thấy y như cũ. */
 body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.m-kmix .full-only{display:none!important}
 
 /* Bàn LED trên điện thoại (GĐ14.8): lưới 3 cột, mỗi ô một nút lớn; tab clip cuộn ngang. Ẩn ở KARAOKE nhờ .led-only. */

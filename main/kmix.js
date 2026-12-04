@@ -1,17 +1,17 @@
 'use strict';
 /**
- * GĐ18.1 — KMIX (chế độ 3): DỮ LIỆU + LOGIC THUẦN (không Electron, kiểm thử bằng node). Cửa sổ KMIX, bộ vẽ nhiều lớp, nhịp BPM ở các bước sau.
+ * GĐ18.1 — SMIX (chế độ 3): DỮ LIỆU + LOGIC THUẦN (không Electron, kiểm thử bằng node). Cửa sổ SMIX, bộ vẽ nhiều lớp, nhịp BPM ở các bước sau.
  *
  *   store 'kmix' = {
  *     layers: [ { id, name, zoneId, alpha:1, blend:'normal'|'add'|'multiply'|'screen', hidden:false, solo:false, bus:'T'|'A'|'B' } ],   // 1–8 lớp, lớp đầu nằm DƯỚI cùng
  *     decks:  [ { id, name, cols:[{name}], cells:{ "L:C": clipId } } ],                       // L = số thứ tự lớp (0…), C = số thứ tự cột (0…)
  *     deck: <id bộ đang dùng>, ab:0.5, bpm:120, autoEvery:0|4|8|16, quant:'none'|'beat'|'bar', maxVideos:6 }
  *
- * clipId là id clip trong lưới Bàn LED (main/clips.js), nên KMIX không giữ bản sao đường dẫn file: sửa/xoá clip ở lưới thì ô KMIX tự phản ánh
+ * clipId là id clip trong lưới Bàn LED (main/clips.js), nên SMIX không giữ bản sao đường dẫn file: sửa/xoá clip ở lưới thì ô SMIX tự phản ánh
  * (clip bị xoá -> ô được dọn khi đọc, nếu main nối `clipHas`).
  *
- * Phần ĐANG CHẠY (ô nào đang chiếu trên lớp nào, cột hiện tại) chỉ nằm trong bộ nhớ, KHÔNG lưu file: mở lại app thì KMIX bắt đầu sạch,
- * nhưng cấu hình (lớp, bộ, ô) còn nguyên. Rời chế độ KMIX thì main chỉ ẩn đầu ra + đóng cửa sổ, trạng thái này giữ lại (GĐ18.3).
+ * Phần ĐANG CHẠY (ô nào đang chiếu trên lớp nào, cột hiện tại) chỉ nằm trong bộ nhớ, KHÔNG lưu file: mở lại app thì SMIX bắt đầu sạch,
+ * nhưng cấu hình (lớp, bộ, ô) còn nguyên. Rời chế độ SMIX thì main chỉ ẩn đầu ra + đóng cửa sổ, trạng thái này giữ lại (GĐ18.3).
  *
  * Hiển thị:  độ mờ thực = alpha × (bus==='A' ? 1-ab : bus==='B' ? ab : 1);  lớp ẩn hoặc (có lớp solo mà lớp này không solo) -> không hiện.
  * Mọi hàm ghi không ném lỗi: trả { reason } ('NOTFOUND' | 'INVALID' | 'MAX' | 'MIN' | 'RANGE' | 'NOCLIP' | 'EMPTY' | null).
@@ -138,11 +138,11 @@ function pickWithinLimit(entries, max) {
 }
 
 /**
- * GĐ18.4 — KẾ HOẠCH VẼ cho cửa sổ TV (hàm thuần): từ trạng thái KMIX + phần đang chạy ra việc mỗi lớp phải làm.
+ * GĐ18.4 — KẾ HOẠCH VẼ cho cửa sổ TV (hàm thuần): từ trạng thái SMIX + phần đang chạy ra việc mỗi lớp phải làm.
  *   state    = dữ liệu đã sanitize (layers, ab, maxVideos)
  *   running  = [{ layerId, clipId }] (kmix.runningList())
  *   clipOf   = clipId -> clip dùng được cho Bàn LED { id, kind:'video'|'image'|'tpl', url, ... } hoặc null (mất file, chưa phát được)
- *   active   = false khi không ở chế độ KMIX: mọi lớp bị dọn (không giải mã gì), trạng thái giữ ở main
+ *   active   = false khi không ở chế độ SMIX: mọi lớp bị dọn (không giải mã gì), trạng thái giữ ở main
  * Kết quả { active, maxVideos, layers:[{ id, index, state, clip, opacity, blend, zoneId }], skipped:[{layerId,index}], playing }.
  * state: 'play' (đang vẽ) | 'pause' (đã tải nhưng opacity 0 -> tạm dừng, không chiếm chỗ giải mã) | 'skip' (vượt trần video: KHÔNG chạy, có báo) | 'empty' (chưa có clip / clip chưa phát được).
  * Trần video tính theo thứ tự lớp (dưới -> trên): lớp thấp giữ chỗ trước.
@@ -193,13 +193,13 @@ class Kmix {
 
   /** Dữ liệu đã lưu (bản sao an toàn để gửi cho giao diện). */
   get() { return JSON.parse(JSON.stringify(this._load())); }
-  /** Dữ liệu + hiện trạng từng lớp + phần đang chạy: một gói cho cửa sổ KMIX và cửa sổ TV. */
+  /** Dữ liệu + hiện trạng từng lớp + phần đang chạy: một gói cho cửa sổ SMIX và cửa sổ TV. */
   view() {
     const s = this._load();
     return { ...JSON.parse(JSON.stringify(s)), eff: effective(s), running: this.runningList(), curCol: this.curCol };
   }
   effective() { return effective(this._load()); }
-  /** GĐ18.4: kế hoạch vẽ cho cửa sổ TV. clipOf(clipId) -> clip Bàn LED hoặc null; active=false khi rời chế độ KMIX. */
+  /** GĐ18.4: kế hoạch vẽ cho cửa sổ TV. clipOf(clipId) -> clip Bàn LED hoặc null; active=false khi rời chế độ SMIX. */
   plan(clipOf, active) { return renderPlan(this._load(), this.runningList(), clipOf, active); }
 
   // ------------------------------------------------------------ lớp

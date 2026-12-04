@@ -92,7 +92,7 @@ const { runAndMark, makeEnv } = require('../main/deckrun');
   const d1 = decks.get(D); assert.equal(d1.cards.length, before + 2);
   assert.deepEqual(d1.cards.slice(-2).map(c => [c.type, c.clipId, c.label]), [['clip', idA, 'mo man'], ['clip', idC, 'cat banh']]);
   assert.deepEqual((await kinds()).slice(-2), ['Clip LED', 'Clip LED']);
-  assert.ok((await page.getAttribute('.kcrow:nth-last-child(1) .kkind', 'title')).includes('FULL'), 'tooltip nói chạy ở FULL/KMIX');
+  assert.ok((await page.getAttribute('.kcrow:nth-last-child(1) .kkind', 'title')).includes('FULL'), 'tooltip nói chạy ở FULL/SMIX');
   assert.equal(await page.locator('.kcrow:nth-last-child(1) .kmode:not(.none)').count(), 0, 'lá clip không có nút kiểu phát');
 
   // 3) gán vào ô trống (giữ tên ô)

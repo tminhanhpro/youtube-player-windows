@@ -2,8 +2,8 @@
 // GĐ19.6 (node) — test TỔNG của LED FX, nối cả chuỗi cho TỪNG hiệu ứng (không cần Electron/DOM/mạng):
 //  1) mỗi hiệu ứng chạy 2 GIÂY (đồng hồ giả 60 Hz) qua bộ chạy thật: không lỗi, ≥ 55 khung, FPS đo được ≥ 25 và ≤ 30,5, t/dt hợp lệ;
 //     với tốc độ cực trị (0,2× và 3×), đổi màu giữa chừng, đổi cỡ, dt = 0 / dt lớn: không ném lỗi;
-//  2) chuỗi dữ liệu: ô lưới (Clips) → clip Bàn LED (fxClip → normClip) → KMIX (renderPlan): id duy nhất theo hiệu ứng + tham số, không file/URL, tắt tiếng,
-//     không tính vào trần video của KMIX; lưu rồi đọc lại giữ nguyên;
+//  2) chuỗi dữ liệu: ô lưới (Clips) → clip Bàn LED (fxClip → normClip) → SMIX (renderPlan): id duy nhất theo hiệu ứng + tham số, không file/URL, tắt tiếng,
+//     không tính vào trần video của SMIX; lưu rồi đọc lại giữ nguyên;
 //  3) danh sách khớp hằng số trong code: 8 hiệu ứng (5 Nền + 3 Cưới), trần 30 khung/giây, tốc độ 0,2–3.
 const assert = require('assert');
 const F = require('../renderer/fx-gen');
@@ -54,7 +54,7 @@ for (const id of IDS) {
   assert.doesNotThrow(() => { inst.resize(1, 1); inst.frame(1, 0.03); inst.resize(1920, 1080); inst.frame(2, 0.03); }, id + ': đổi cỡ bất kỳ');
 }
 
-// ---- 2) chuỗi dữ liệu: lưới -> Bàn LED -> KMIX, cho từng hiệu ứng
+// ---- 2) chuỗi dữ liệu: lưới -> Bàn LED -> SMIX, cho từng hiệu ứng
 const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? d : JSON.parse(JSON.stringify(m[k]))), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
 const st = mem(), cl = new Clips(st), tab = cl.list().tabs[0].id, CL = {}, ids = new Set();
 IDS.forEach((id, i) => {
@@ -72,7 +72,7 @@ assert.equal(ids.size, 8, '8 clip -> 8 id mixer khác nhau');
   assert.deepEqual(back.slots.slice(0, 8).map(c => c.fxId), IDS, 'đọc lại đúng thứ tự hiệu ứng');
   assert.deepEqual(back.slots.slice(0, 8).map(c => c.params.speed), IDS.map((_, i) => Math.round((1 + i / 10) * 100) / 100), 'đọc lại giữ tốc độ');
 }
-{ // KMIX: cả 8 clip fx chạy cùng lúc trên 4 lớp (tối đa), không tính vào trần video, trần video = 1 vẫn không chặn fx
+{ // SMIX: cả 8 clip fx chạy cùng lúc trên 4 lớp (tối đa), không tính vào trần video, trần video = 1 vẫn không chặn fx
   const km = new K.Kmix(mem(), { clipHas: id => id in CL }); const deck = km.get().deck;
   assert.equal(km.setMaxVideos(1).reason, null);
   for (let r = 0; r < 4; r++) km.cellSet(deck, r, 0, 'c' + r);
@@ -81,10 +81,10 @@ assert.equal(ids.size, 8, '8 clip -> 8 id mixer khác nhau');
   assert.deepEqual(p.layers.map(l => l.clip.fx.id), IDS.slice(0, 4));
   for (let r = 0; r < 4; r++) km.cellSet(deck, r, 1, 'c' + (r + 4));
   km.runCol(1); p = km.plan(id => CL[id] || null, true); assert.deepEqual(p.layers.map(l => l.clip.fx.id), IDS.slice(4, 8), 'cột 2 chạy 4 hiệu ứng còn lại (nhóm Cưới + Sao)');
-  assert.equal(km.plan(id => CL[id] || null, false).layers.length, 0, 'rời KMIX: dọn sạch');
+  assert.equal(km.plan(id => CL[id] || null, false).layers.length, 0, 'rời SMIX: dọn sạch');
 }
 { // hiệu ứng không còn trong app: Bị mất, không phát, không ném lỗi
   const c2 = new Clips(mem()), t2 = c2.list().tabs[0].id; c2.clipSet(t2, 0, { type: 'fx', fxId: 'daxoa' });
   const s = c2.getTab(t2).slots[0]; assert.equal(s.missing, true); assert.equal(fxClip(s, 'x'), null, 'fxClip từ chối hiệu ứng không còn');
 }
-console.log('19.6 LED FX tổng (8 hiệu ứng × 4 bộ tuỳ chọn chạy 2 giây không lỗi, FPS ' + JSON.stringify(fpsOf) + ' trong 25–30; lưới → Bàn LED → KMIX: id duy nhất, không file/URL, không tính vào trần video, lưu/đọc lại, hiệu ứng mất): đạt');
+console.log('19.6 LED FX tổng (8 hiệu ứng × 4 bộ tuỳ chọn chạy 2 giây không lỗi, FPS ' + JSON.stringify(fpsOf) + ' trong 25–30; lưới → Bàn LED → SMIX: id duy nhất, không file/URL, không tính vào trần video, lưu/đọc lại, hiệu ứng mất): đạt');

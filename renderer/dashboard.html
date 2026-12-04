@@ -2,14 +2,14 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>LED CONTROL CENTER</title>
+<title>SLED Control Center</title>
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body class="m-karaoke">
 <div id="dash">
   <header class="top">
     <button id="homeBtn" class="logobtn nav" title="Về kết quả tìm kiếm" aria-label="Về kết quả tìm kiếm"><img src="logo_mark.png" class="logo" alt=""><span class="ic backic" data-i="back"></span></button>
-    <div class="brand"><h1>LED CONTROL CENTER</h1><small>Youtube Player</small></div><span class="tag">MUSIC TV</span>
+    <div class="brand"><h1>SLED Control Center</h1></div><span class="tag">MUSIC TV</span>
     <span id="remoteDot" class="ic dotic"></span><span id="remote" class="remote">Chờ điện thoại kết nối</span>
     <span class="tools">
       <button id="t-fav" class="tbtn nav" data-for="favBtn" style="--c:#c2185b"><span class="ic" data-i="heart"></span><em>Yêu Thích</em></button>
@@ -20,13 +20,13 @@
       <button id="t-dl" class="tbtn nav" data-for="dlBtn" style="--c:#00838f"><span class="ic" data-i="download"></span><em>Tải Sẵn Về Máy</em></button>
     </span>
     <span class="grow"></span>
-    <button id="kmixOpen" class="kmixbtn kmix-only nav" title="Mở cửa sổ KMIX: ma trận lớp × cột (chỉ có ở chế độ KMIX)">Mở KMIX</button>
+    <button id="kmixOpen" class="kmixbtn kmix-only nav" title="Mở cửa sổ SMIX: ma trận lớp × cột (chỉ có ở chế độ SMIX)">Mở SMIX</button>
     <span class="modewrap">
-      <button id="modeBtn" class="modebtn nav" aria-haspopup="menu" aria-expanded="false" title="Chọn chế độ làm việc: KARAOKE, FULL hoặc KMIX"><span class="mtxt"><span class="mlbl">Chế độ</span><b id="modeLbl">KARAOKE</b></span><span class="ic car" data-i="caret"></span></button>
+      <button id="modeBtn" class="modebtn nav" aria-haspopup="menu" aria-expanded="false" title="Chọn chế độ làm việc: KARAOKE, FULL hoặc SMIX"><span class="mtxt"><span class="mlbl">Chế độ</span><b id="modeLbl">KARAOKE</b></span><span class="ic car" data-i="caret"></span></button>
       <div id="modeMenu" class="modemenu" role="menu" aria-label="Chế độ làm việc" hidden>
         <button class="mitem nav" role="menuitemradio" aria-checked="true" data-mode="KARAOKE" title="Chế độ KARAOKE"><b>KARAOKE</b><span>Chỉ tìm và chọn bài để hát</span></button>
         <button class="mitem nav" role="menuitemradio" aria-checked="false" data-mode="FULL" title="Chế độ FULL"><b>FULL</b><span>Karaoke + hình LED</span></button>
-        <button class="mitem nav" role="menuitemradio" aria-checked="false" data-mode="KMIX" title="Chế độ KMIX"><b>KMIX</b><span>Nhiều lớp, nhiều vùng LED</span></button>
+        <button class="mitem nav" role="menuitemradio" aria-checked="false" data-mode="SMIX" title="Chế độ SMIX"><b>SMIX</b><span>Nhiều lớp, nhiều vùng LED</span></button>
       </div>
     </span>
     <span class="mcgrp">
@@ -207,6 +207,9 @@
           <button id="ledSysTest" class="mitem nav" role="menuitem" aria-haspopup="true" aria-expanded="false" title="Hiện hình kiểm tra trên màn LED: ô cờ 1 điểm ảnh, lưới cabinet, thanh màu... (nhạc vẫn phát)"><b>Test pattern ▸</b><span id="ledSysTestSub">Kiểm tra điểm ảnh, cabinet và màu của màn LED.</span></button>
           <div id="ledSysTestBox" class="systest" role="group" aria-label="Test pattern" hidden></div>
           <button id="ledSysAuto" class="mitem nav" role="menuitem" title="Tự chạy: các ô clip lần lượt lên LED, tự sang mục kế (mở hộp thoại riêng)"><b>Tự chạy…</b><span id="ledSysAutoSub">Cho các ô clip lần lượt lên LED, tự sang mục kế.</span></button>
+          <button id="ledSysRec" class="mitem nav" role="menuitem" title="Ghi hình: ghi màn LED kèm tiếng đang ra loa thành file video (mở hộp thoại riêng)"><b>Ghi hình…</b><span id="ledSysRecSub">Ghi màn LED kèm tiếng đang ra loa thành file video.</span></button>
+          <button id="ledSysReplay" class="mitem nav" role="menuitem" title="Phát lại: chiếu lại chậm vài giây vừa qua của màn LED (mở hộp thoại riêng)"><b>Phát lại…</b><span id="ledSysReplaySub">Chiếu lại chậm vài giây vừa qua của màn LED.</span></button>
+          <button id="ledSysLive" class="mitem nav" role="menuitem" title="Phát trực tiếp: phát màn LED kèm tiếng đang ra loa lên YouTube Live (mở hộp thoại riêng)"><b>Phát trực tiếp…</b><span id="ledSysLiveSub">Phát màn LED lên YouTube Live (cần ffmpeg và khoá luồng).</span></button>
           <button id="ledSysLong" class="mitem nav" role="menuitem" title="Mở Long View: số đếm ngược lớn cho bài đang phát (phím L, hoặc bấm vào thời gian ở khung phát)"><b>Long View (L)</b><span>Đếm ngược bài đang phát, chữ lớn cho người đứng xa.</span></button>
           <button id="ledSysBlack" class="mitem nav" role="menuitem" title="Màn LED tối đen ngay, nhạc vẫn phát (giống nút TẮT MÀN HÌNH)"><b>Blackout</b><span>Màn LED tối đen, nhạc vẫn phát.</span></button>
           <button id="ledSysStandby" class="mitem nav" role="menuitem" title="Màn LED hiện video/hình chờ, nhạc vẫn phát (giống nút MÀN HÌNH CHỜ)"><b>Màn chờ</b><span>Màn LED hiện hình chờ, nhạc vẫn phát.</span></button>
@@ -248,15 +251,15 @@
           </div>
           <div class="mcol wide" role="group" aria-label="Dự án">
             <div class="mrow">
-              <button id="ledProjSave" class="mitem nav" role="menuitem" title="Lưu bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED ra một file .ytp.json để sao lưu hoặc mang sang máy khác. Không kèm âm lượng, chuyển cảnh hay cài đặt khác"><b>Lưu dự án…</b></button>
-              <button id="ledProjOpen" class="mitem nav" role="menuitem" title="Mở file .ytp.json: thay bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED đang có (hỏi xác nhận trước). Chỉ nạp dữ liệu, không chạy gì trong file"><b>Mở dự án…</b></button>
+              <button id="ledProjSave" class="mitem nav" role="menuitem" title="Lưu bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED ra một file .ytp.json để sao lưu hoặc mang sang máy khác. Không kèm âm lượng, chuyển cảnh hay cài đặt khác"><b>Lưu dự án…</b></button>
+              <button id="ledProjOpen" class="mitem nav" role="menuitem" title="Mở file .ytp.json: thay bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED đang có (hỏi xác nhận trước). Chỉ nạp dữ liệu, không chạy gì trong file"><b>Mở dự án…</b></button>
             </div>
             <div id="ledProjRecent" role="group" aria-label="Dự án gần đây" hidden></div>
-            <button id="ledProjUndo" class="mitem nav" role="menuitem" hidden title="Đưa bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, KMIX và Map LED về như trước lần Mở dự án gần nhất (hỏi xác nhận trước). Thay đổi làm sau đó sẽ mất"><b>Hoàn tác mở dự án</b><span id="ledProjUndoSub"></span></button>
+            <button id="ledProjUndo" class="mitem nav" role="menuitem" hidden title="Đưa bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED về như trước lần Mở dự án gần nhất (hỏi xác nhận trước). Thay đổi làm sau đó sẽ mất"><b>Hoàn tác mở dự án</b><span id="ledProjUndoSub"></span></button>
             <button id="ledProjPack" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Khi Lưu dự án: chép các file nhạc/clip đang dùng vào thư mục «media» cạnh file dự án và ghi đường dẫn tương đối. Mang file .ytp.json cùng thư mục media sang máy khác thì không mất file. Tốn thêm dung lượng ổ đĩa."><b>Lưu kèm file nhạc/clip vào thư mục dự án</b><span>Chép vào thư mục «media» cạnh file dự án để mang sang máy khác không mất file. Tắt = chỉ nhớ đường dẫn.</span></button>
           </div>
           <div class="mcol wide" role="group" aria-label="Về mặc định"><span class="mhead">CÀI ĐẶT</span>
-            <button id="ledReset" class="mitem nav" role="menuitem" title="Đưa âm thanh, chuyển cảnh, ô T-Bar, Stinger, cỡ màn LED về mặc định (hỏi xác nhận, tự sao lưu trước). Giữ nguyên bộ bài, lưới clip, mẫu của tôi, KMIX và Map LED"><b>Về mặc định</b><span id="ledResetSub">Không đụng bộ bài, clip, mẫu, KMIX, Map LED</span></button>
+            <button id="ledReset" class="mitem nav" role="menuitem" title="Đưa âm thanh, chuyển cảnh, ô T-Bar, Stinger, cỡ màn LED về mặc định (hỏi xác nhận, tự sao lưu trước). Giữ nguyên bộ bài, lưới clip, mẫu của tôi, SMIX và Map LED"><b>Về mặc định</b><span id="ledResetSub">Không đụng bộ bài, clip, mẫu, SMIX, Map LED</span></button>
           </div>
           </div>
           <div class="ocol">
@@ -311,7 +314,7 @@
         <div id="clipMFxRow" class="fxopt" role="group" aria-label="Tuỳ chọn nền động" hidden>
           <div class="fxo"><label for="clipMFxColor">Màu</label><input id="clipMFxColor" class="nav" type="color" value="#18a0ff" title="Màu chủ đạo của nền động"><button id="clipMFxReset" class="mitem nav" role="menuitem" title="Về màu và tốc độ mặc định của hiệu ứng này"><b>↺ Mặc định</b></button></div>
           <div class="fxo"><label for="clipMFxSpeed">Tốc độ</label><input id="clipMFxSpeed" class="nav" type="range" min="0.2" max="3" step="0.1" value="1" title="Tốc độ chuyển động, từ 0,2× đến 3×"><output id="clipMFxSpeedV" for="clipMFxSpeed">1×</output></div>
-          <button id="clipMFxBeat" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Theo nhịp: chớp sáng mỗi nhịp theo đồng hồ BPM của KMIX (nhịp đầu ô nhịp chớp mạnh hơn). Cần bật đồng hồ nhịp trong cửa sổ KMIX."><b>Theo nhịp</b></button>
+          <button id="clipMFxBeat" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Theo nhịp: chớp sáng mỗi nhịp theo đồng hồ BPM của SMIX (nhịp đầu ô nhịp chớp mạnh hơn). Cần bật đồng hồ nhịp trong cửa sổ SMIX."><b>Theo nhịp</b></button>
           <div class="fxhint">Đổi xong có tác dụng ở lần bấm GO kế tiếp.</div>
         </div>
         <button id="clipMRename" class="mitem nav" role="menuitem" title="Đổi tên clip"><b>Đổi tên</b></button>
@@ -369,6 +372,11 @@
 <script src="autorunui.js"></script>
 <script src="capture.js"></script>
 <script src="recorder.js"></script>
+<script src="replaybuf.js"></script>
+<script src="livestream.js"></script>
+<script src="recui.js"></script>
+<script src="replayui.js"></script>
+<script src="liveui.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const { UI_MODES } = require('./store');
 /**
  * @param settings  đối tượng Settings (có uiMode)
  * @param onChange  gọi khi chế độ thật sự đổi: (mode, prev) => broadcast('mode', mode). `prev` là chế độ trước đó:
- *                  GĐ13 dùng để tự về Karaoke khi rời FULL/KMIX đang chiếu clip, GĐ18 dùng để đóng cửa sổ KMIX khi rời KMIX.
+ *                  GĐ13 dùng để tự về Karaoke khi rời FULL/SMIX đang chiếu clip, GĐ18 dùng để đóng cửa sổ SMIX khi rời SMIX.
  *
  * R11: file này CHỈ ghi uiMode + gọi onChange. Cấm require controller/player/mixer/screen ở đây (test mode-keep-test.js kiểm).
  */

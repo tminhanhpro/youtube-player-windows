@@ -1,6 +1,6 @@
 'use strict';
 // GĐ20.5 (Chromium thật) — "Dự án gần đây" trong ⚙ → Dự án (ẩn khi trống, tối đa 5, tên + đường dẫn, bấm mở đúng đường dẫn, tên lạ không chèn HTML, dữ liệu lạ từ main không làm vỡ) và phím Ctrl+S / Ctrl+O
-// (Lưu / Mở dự án, CHỈ ở FULL/KMIX; KARAOKE không bắt phím; không bắt khi đang gõ ô nhập, khi có hộp thoại; không đụng nhạc; không lỗi JS).
+// (Lưu / Mở dự án, CHỈ ở FULL/SMIX; KARAOKE không bắt phím; không bắt khi đang gõ ô nhập, khi có hộp thoại; không đụng nhạc; không lỗi JS).
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 
@@ -69,10 +69,10 @@ const { chromium } = require('playwright');
   // không bắt phím khi đang gõ ô tìm kiếm khác? Ctrl+S trong ô nhập chữ khác bị bỏ qua
   await page.evaluate(() => { const i = document.createElement('input'); i.type = 'text'; i.id = 'tmpIn'; document.body.appendChild(i); i.focus(); });
   calls.length = 0; await page.keyboard.press('Control+s'); await wait(200); assert.deepEqual(names(), [], 'đang gõ ô nhập khác thì không bắt'); await page.evaluate(() => document.getElementById('tmpIn').remove());
-  // 7) KARAOKE: không bắt phím; KMIX: có
+  // 7) KARAOKE: không bắt phím; SMIX: có
   await page.evaluate(() => window.__emit('mode', 'KARAOKE')); await wait(250); calls.length = 0; await page.keyboard.press('Control+s'); await page.keyboard.press('Control+o'); await wait(250); assert.deepEqual(names(), [], 'KARAOKE: không bắt Ctrl+S/Ctrl+O');
-  await page.evaluate(() => window.__emit('mode', 'KMIX')); await wait(250); next = { ok: false, reason: 'CANCEL' }; calls.length = 0; await page.keyboard.press('Control+s'); await wait(250); assert.deepEqual(names(), ['projectSave'], 'KMIX: Ctrl+S = Lưu dự án');
+  await page.evaluate(() => window.__emit('mode', 'SMIX')); await wait(250); next = { ok: false, reason: 'CANCEL' }; calls.length = 0; await page.keyboard.press('Control+s'); await wait(250); assert.deepEqual(names(), ['projectSave'], 'SMIX: Ctrl+S = Lưu dự án');
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));
   await browser.close();
-  console.log('20.5 giao diện Dự án gần đây + Ctrl+S/Ctrl+O (ẩn khi trống, tối đa 5, tên lạ không chèn HTML, bấm mở đúng đường dẫn, lý do lỗi, Ctrl+S/Ctrl+O chỉ ở FULL/KMIX, không bắt khi gõ ô nhập/Shift/Alt, KARAOKE không bắt, không đụng nhạc): đạt');
+  console.log('20.5 giao diện Dự án gần đây + Ctrl+S/Ctrl+O (ẩn khi trống, tối đa 5, tên lạ không chèn HTML, bấm mở đúng đường dẫn, lý do lỗi, Ctrl+S/Ctrl+O chỉ ở FULL/SMIX, không bắt khi gõ ô nhập/Shift/Alt, KARAOKE không bắt, không đụng nhạc): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

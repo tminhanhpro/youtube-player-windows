@@ -1,5 +1,5 @@
 'use strict';
-// GĐ18.4 (node) — renderPlan: kế hoạch vẽ các lớp KMIX cho cửa sổ TV. Hàm thuần: độ mờ thực, blend, solo/ẩn, trần video, lớp trống, rời chế độ KMIX.
+// GĐ18.4 (node) — renderPlan: kế hoạch vẽ các lớp SMIX cho cửa sổ TV. Hàm thuần: độ mờ thực, blend, solo/ẩn, trần video, lớp trống, rời chế độ SMIX.
 const assert = require('assert');
 const K = require('../main/kmix');
 
@@ -79,10 +79,10 @@ p = km3.plan(id => (id === 'gone' ? null : CL[id]), true);
 assert.deepEqual(p.layers.map(l => l.state).slice(0, 2), ['empty', 'play'], 'clip không dùng được -> lớp trống, lớp khác vẫn chạy');
 p = km3.plan(() => { throw new Error('boom'); }, true); assert.ok(p.layers.every(l => l.state === 'empty'), 'clipOf lỗi -> lớp trống, không ném');
 
-// 6) rời chế độ KMIX: kế hoạch rỗng (dọn hết), trạng thái chạy vẫn còn ở main
+// 6) rời chế độ SMIX: kế hoạch rỗng (dọn hết), trạng thái chạy vẫn còn ở main
 p = plan(false);
-assert.equal(p.active, false); assert.deepEqual(p.layers, []); assert.equal(km.runningList().length, 4, 'trạng thái đang chạy KHÔNG mất khi rời KMIX');
-assert.equal(plan(true).playing, 4, 'vào lại KMIX: vẽ lại đúng như cũ');
+assert.equal(p.active, false); assert.deepEqual(p.layers, []); assert.equal(km.runningList().length, 4, 'trạng thái đang chạy KHÔNG mất khi rời SMIX');
+assert.equal(plan(true).playing, 4, 'vào lại SMIX: vẽ lại đúng như cũ');
 
 // 7) kế hoạch chỉ chứa dữ liệu thuần (gửi qua IPC được), không có hàm
 const j = JSON.parse(JSON.stringify(plan(true))); assert.deepEqual(j, plan(true));

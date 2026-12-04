@@ -82,9 +82,8 @@
         scrVideo.src = bg.url; scr.appendChild(scrVideo); scrVideo.play().catch(() => {});
         return;
       }
-      scr.style.background = 'radial-gradient(ellipse at 50% 35%,#3a2a5c,#0d0d16 75%)';
-      const n = document.createElement('div'); n.textContent = '\u266A'; n.style.cssText = 'font-size:34cqmin;line-height:1;color:#ff80ab;text-shadow:0 0 6cqmin #ff4d8d88';
-      scr.appendChild(n);
+      // Màn chờ mặc định (chưa chọn video/hình chờ, chưa chọn mẫu Template): logo SLED Control Center trên nền tối
+      scr.style.background = '#0b0d14 url("standby_default.jpg") center/cover no-repeat';
     }
     cover.append(bgLayer, bgScrim, coverNote, coverTitle);
     box.appendChild(cover); box.appendChild(video); box.appendChild(frame); box.appendChild(audio); box.appendChild(scr);

@@ -1,6 +1,6 @@
 'use strict';
-// GĐ18.3 (node) — nối KMIX vào main: các lệnh kmix*, cửa sổ riêng một bản duy nhất, chỉ mở ở chế độ KMIX, đóng theo dashboard, đẩy kênh 'kmix';
-// R11: các lệnh KMIX và openKmix không đụng nhạc/hàng đợi/Bàn LED/màn hình; HTML đủ phần tử mà kmix.js dùng; nút "Mở KMIX" ở dashboard là .kmix-only (KARAOKE/FULL không thấy, R1/R2).
+// GĐ18.3 (node) — nối SMIX vào main: các lệnh kmix*, cửa sổ riêng một bản duy nhất, chỉ mở ở chế độ SMIX, đóng theo dashboard, đẩy kênh 'kmix';
+// R11: các lệnh SMIX và openKmix không đụng nhạc/hàng đợi/Bàn LED/màn hình; HTML đủ phần tử mà kmix.js dùng; nút "Mở SMIX" ở dashboard là .kmix-only (KARAOKE/FULL không thấy, R1/R2).
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -17,11 +17,11 @@ for (const name of Object.keys(cmds)) {
   if (name !== 'kmixOpen') assert.ok(/kmix\.\w+\(|kmixDone\(|kmixClock\.\w+\(/.test(l), name + ' chỉ gọi Kmix (18.7: chạy ô/cột/dừng hết đi qua đồng hồ nhịp)');
   assert.ok(!/ctl\.|mixer\.|screen|player|tv\./.test(l), name + ' không đụng nhạc/hàng đợi/Bàn LED/màn hình (R11)');
 }
-assert.ok(/kmixOpen:\s*\(\)\s*=>\s*\(settings\.uiMode === 'KMIX' \? openKmix\(\) : false\)/.test(main), 'chỉ mở KMIX khi đang ở chế độ KMIX');
+assert.ok(/kmixOpen:\s*\(\)\s*=>\s*\(settings\.uiMode === 'SMIX' \? openKmix\(\) : false\)/.test(main), 'chỉ mở SMIX khi đang ở chế độ SMIX');
 // lệnh ghi thì báo cửa sổ; lỗi (reason khác null) thì không báo
 assert.ok(/function kmixDone\(res\) \{ if \(res && res\.reason === null\) kmixPush\(\); return res; \}/.test(main), 'ghi xong (reason null) thì đẩy kênh kmix');
 assert.ok(/function kmixPush\(\) \{[^\n]*broadcast\('kmix', kmix\.view\(\)\)/.test(main), "kênh 'kmix' gửi kmix.view()");
-assert.ok(/kmixPush\(\);\s+\/\/ GĐ18\.3/.test(main), 'lưới clip đổi thì KMIX cũng được báo (ô trỏ clip đã xoá được dọn)');
+assert.ok(/kmixPush\(\);\s+\/\/ GĐ18\.3/.test(main), 'lưới clip đổi thì SMIX cũng được báo (ô trỏ clip đã xoá được dọn)');
 // 2) cửa sổ
 const i = main.indexOf('function openKmix()'); assert.ok(i > 0, 'có openKmix');
 const fn = main.slice(i, main.indexOf('function createDashboard()'));
@@ -29,27 +29,27 @@ assert.ok(/kmixWin && !kmixWin\.isDestroyed\(\)/.test(fn) && /kmixWin\.focus\(\)
 assert.ok(/\/ui\/kmix\.html/.test(fn), 'nạp kmix.html từ server cục bộ');
 assert.ok(/nodeIntegration:\s*false/.test(fn) && /contextIsolation:\s*true/.test(fn) && /setWindowOpenHandler/.test(fn), 'cửa sổ an toàn');
 assert.ok(!/ctl\.|mixer\.|screenApply|setScreen|tv\./.test(fn), 'openKmix không đụng nhạc/hàng đợi/Bàn LED/màn hình (R11)');
-assert.ok(/win\.on\('closed'[^\n]*kmixWin\.close\(\)/.test(main), 'đóng dashboard thì đóng cả cửa sổ KMIX');
-assert.ok(/createModeApi\(settings,\s*m\s*=>\s*broadcast\('mode',\s*m\)\)/.test(main), 'onChange chế độ vẫn chỉ broadcast (cửa sổ KMIX tự đóng khi nhận kênh mode)');
+assert.ok(/win\.on\('closed'[^\n]*kmixWin\.close\(\)/.test(main), 'đóng dashboard thì đóng cả cửa sổ SMIX');
+assert.ok(/createModeApi\(settings,\s*m\s*=>\s*broadcast\('mode',\s*m\)\)/.test(main), 'onChange chế độ vẫn chỉ broadcast (cửa sổ SMIX tự đóng khi nhận kênh mode)');
 // 3) cửa sổ chỉ gọi các lệnh đã có ở main
 const calls = [...js.matchAll(/(?:bridge\.call|call)\('(\w+)'/g)].map(m => m[1]);
-assert.deepEqual([...new Set(calls)].sort(), ['clipsList', 'getLedOutput', 'getMode', 'kmixAutoSet', 'kmixBeatGet', 'kmixBeatReset', 'kmixBeatRun', 'kmixBpmDouble', 'kmixBpmHalf', 'kmixBpmSet', 'kmixCellSet', 'kmixDeckAdd', 'kmixDeckUse', 'kmixFpsGet', 'kmixGet', 'kmixLayerSet', 'kmixQuantSet', 'kmixRender', 'kmixRunCell', 'kmixRunCol', 'kmixSetAb', 'kmixStopAll', 'kmixStopLayer', 'kmixTap'], 'kmix.js chỉ gọi lệnh KMIX + đọc (18.7: thêm 9 lệnh hàng BPM; 18.8: thêm kmixFpsGet, chỉ đọc)');
+assert.deepEqual([...new Set(calls)].sort(), ['clipsList', 'getLedOutput', 'getMode', 'kmixAutoSet', 'kmixBeatGet', 'kmixBeatReset', 'kmixBeatRun', 'kmixBpmDouble', 'kmixBpmHalf', 'kmixBpmSet', 'kmixCellSet', 'kmixDeckAdd', 'kmixDeckUse', 'kmixFpsGet', 'kmixGet', 'kmixLayerSet', 'kmixQuantSet', 'kmixRender', 'kmixRunCell', 'kmixRunCol', 'kmixSetAb', 'kmixStopAll', 'kmixStopLayer', 'kmixTap'], 'kmix.js chỉ gọi lệnh SMIX + đọc (18.7: thêm 9 lệnh hàng BPM; 18.8: thêm kmixFpsGet, chỉ đọc)');
 for (const m of new Set(calls)) assert.ok(new RegExp('\\b' + m + ':').test(main), 'main có lệnh ' + m);
 assert.deepEqual([...new Set([...js.matchAll(/bridge\.on\('([\w-]+)'/g)].map(m => m[1]))].sort(), ['clips-list', 'kmix', 'kmix-beat', 'kmix-fps', 'kmix-render', 'led-output', 'mode'], 'chỉ nghe 7 kênh: kmix, kmix-beat (18.7, nhịp), kmix-fps (18.8, số FPS đã lọc ở main), kmix-render (18.4, chỉ lấy danh sách lớp vượt trần), led-output (18.6, danh sách vùng), clips-list, mode');
-assert.ok(/m !== 'KMIX'\) window\.close\(\)/.test(js), 'rời KMIX thì tự đóng');
+assert.ok(/m !== 'SMIX'\) window\.close\(\)/.test(js), 'rời SMIX thì tự đóng');
 // 4) HTML đủ phần tử, không tải gì từ mạng
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 for (const m of js.matchAll(/\$\('([A-Za-z]\w*)'\)/g)) assert.ok(ids.has(m[1]), 'kmix.html thiếu #' + m[1]);
 assert.ok(!/<script[^>]*src="https?:/i.test(html) && !/<link[^>]*href="https?:/i.test(html), 'không tải gì từ mạng');
 for (const c of ['nav']) assert.ok(html.includes('class="tbtn nav"') || html.includes('class="tbtn danger nav"'), 'nút có class nav (R7)');
 assert.ok(/title="/.test(html.match(/<button id="bDeckAdd"[^>]*>/)[0]), 'nút có title tiếng Việt (R7)');
-// 5) dashboard: đúng một nút mới, chỉ ở KMIX (R1/R2)
+// 5) dashboard: đúng một nút mới, chỉ ở SMIX (R1/R2)
 const dh = rd('renderer/dashboard.html'), dj = rd('renderer/dashboard.js');
-assert.equal((dh.match(/id="kmixOpen"/g) || []).length, 1, 'đúng một nút Mở KMIX');
-assert.ok(/<button id="kmixOpen" class="kmixbtn kmix-only nav" title="[^"]+">Mở KMIX<\/button>/.test(dh), 'nút là .kmix-only, có nav và title');
+assert.equal((dh.match(/id="kmixOpen"/g) || []).length, 1, 'đúng một nút Mở SMIX');
+assert.ok(/<button id="kmixOpen" class="kmixbtn kmix-only nav" title="[^"]+">Mở SMIX<\/button>/.test(dh), 'nút là .kmix-only, có nav và title');
 assert.ok(/\$\('kmixOpen'\)\.onclick[^\n]*bridge\.call\('kmixOpen'\)/.test(dj), 'bấm gọi kmixOpen');
 assert.ok(rd('renderer/dashboard.src.css').includes('.top .kmixbtn') && rd('renderer/dashboard.css').includes('.top .kmixbtn'), 'CSS ở .src.css và đã chạy px2rem');
 // 6) gói app + chuỗi test
 const pkg = JSON.parse(rd('package.json')); assert.ok(pkg.build.files.includes('renderer/**/*'), 'renderer/** nằm trong gói');
 assert.ok(pkg.scripts.check.includes('kmix-main-test.js') && pkg.scripts['check:ui'].includes('kmix-ui-test.js'), 'test mới nằm trong check / check:ui');
-console.log('18.3 KMIX nối vào main (10 lệnh, một cửa sổ, chỉ mở ở KMIX, đóng theo dashboard, kênh kmix, HTML đủ phần tử, nút .kmix-only, R1/R11): đạt');
+console.log('18.3 SMIX nối vào main (10 lệnh, một cửa sổ, chỉ mở ở SMIX, đóng theo dashboard, kênh kmix, HTML đủ phần tử, nút .kmix-only, R1/R11): đạt');

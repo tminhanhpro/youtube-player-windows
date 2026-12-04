@@ -9,7 +9,7 @@ input{font:inherit;color:inherit}
 .grow{flex:1}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.muted{color:var(--muted)}
 #dash{display:flex;flex-direction:column;height:100%;background:var(--bg);padding:16px 32px 24px}
 .top{display:flex;align-items:center;height:64px;flex:none}
-.logo{height:48px;display:block}.logobtn{position:relative;flex:none;margin-right:14px;border-radius:12px;display:flex;align-items:center;justify-content:center;min-width:68px;height:52px}.logobtn .backic{display:none;font-size:34px}.logobtn.back{background:var(--red)}.logobtn.back .logo{display:none}.logobtn.back .backic{display:block}.logobtn:hover{filter:brightness(1.15)}.brand{display:flex;flex-direction:column;margin-right:14px;line-height:1.05}h1{font-size:30px;margin:0;letter-spacing:.5px}.brand small{font-size:16px;font-weight:600;color:var(--muted);margin-top:2px}
+.logo{height:32px;display:block;border-radius:6px}.logobtn{position:relative;flex:none;margin-right:12px;border-radius:8px;display:flex;align-items:center;justify-content:center;min-width:48px;height:38px}.logobtn .backic{display:none;font-size:26px}.logobtn.back{background:var(--red)}.logobtn.back .logo{display:none}.logobtn.back .backic{display:block}.logobtn:hover{filter:brightness(1.15)}.brand{display:flex;flex-direction:column;margin-right:14px;line-height:1.05}h1{font-size:19px;margin:0;letter-spacing:.3px}.brand small{font-size:16px;font-weight:600;color:var(--muted);margin-top:2px}
 .tag{background:var(--red);border-radius:8px;padding:4px 12px;font-weight:700;font-size:18px}
 .top{position:relative;z-index:20}
 .tools{display:flex;align-items:center;gap:12px;margin-left:32px}
@@ -407,7 +407,7 @@ input{font:inherit;color:inherit}
 .ledpanel[hidden]{display:none}
 .ledprev{position:relative;flex:none;width:160px;height:90px;border-radius:10px;overflow:hidden;background:#000;border:2px solid var(--border)}
 .ledprevname{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:2px 8px;background:#000b;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Khung theo tỉ lệ canvas LED (GĐ17.9): chỉ ở FULL/KMIX, chỉ khi canvas LED có cỡ cụ thể (dashboard.js đặt --slot-ar/--vb-w/--vb-h/--prev-ar). KARAOKE và canvas Tự động giữ 16:9 như cũ (R1) */
+/* Khung theo tỉ lệ canvas LED (GĐ17.9): chỉ ở FULL/SMIX, chỉ khi canvas LED có cỡ cụ thể (dashboard.js đặt --slot-ar/--vb-w/--vb-h/--prev-ar). KARAOKE và canvas Tự động giữ 16:9 như cũ (R1) */
 body:not(.m-karaoke) #slot.ar{aspect-ratio:var(--slot-ar);background:#000;border-radius:12px}
 body:not(.m-karaoke) #slot.ar .vbox:not(.full){inset:auto;left:50%;top:50%;width:var(--vb-w);height:var(--vb-h);transform:translate(-50%,-50%)}
 body:not(.m-karaoke) #slot.ar .vbox:not(.full) video{object-fit:cover!important}   /* như cửa sổ LED thật (tv.html): phủ kín khung, cắt phần thừa */
@@ -537,7 +537,7 @@ body:not(.m-karaoke) #ledPrev.ar{width:clamp(48px,calc(90px * var(--prev-ar)),32
 .ledtb{width:100%;height:28px;margin:0;accent-color:var(--cyan);cursor:pointer}
 .ledtb:disabled{opacity:.35;cursor:default}
 .ledtb:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
-/* Ẩn/hiện theo chế độ (class trên <body>): .led-only = FULL và KMIX · .full-only = chỉ FULL · .kmix-only = chỉ KMIX. KARAOKE thấy y như bản cũ. */
+/* Ẩn/hiện theo chế độ (class trên <body>): .led-only = FULL và SMIX · .full-only = chỉ FULL · .kmix-only = chỉ SMIX. KARAOKE thấy y như bản cũ. */
 body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.m-kmix .full-only{display:none!important}
 
 /* Master âm thanh (GĐ15.2): popup mở bằng chuột phải vào thanh âm lượng hoặc phím V (nhấp đúp không dùng được: sẽ làm trượt thanh gạt) */
@@ -587,6 +587,33 @@ body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.
 .arck{display:flex;align-items:center;gap:10px;font-size:21px;color:var(--txt2);cursor:pointer;margin-left:14px}
 .dlg .arck input{width:28px;height:28px;padding:0;accent-color:var(--red);cursor:pointer}
 .arstat{min-height:28px}.arstat.lv-ok,.arstat.lv-bad{font-size:20px}
+/* 21G.4 — hộp thoại Ghi hình */
+.rcdlg{min-width:960px;max-width:1120px}
+.pldlg{max-height:94vh;overflow:auto}
+.dlg input.plkey{flex:1;min-width:0;font-size:22px;padding:8px 12px;border-radius:12px}
+.plkeystate[data-kind=ok]{color:var(--green)}.plkeystate[data-kind=bad]{color:var(--bad)}
+.rchint[data-r=ffstate][data-kind=ok]{color:var(--green)}.rchint[data-r=ffstate][data-kind=bad]{color:var(--bad)}
+.plstats{margin-top:12px;font-size:20px;color:var(--txt2)}
+.plload{font-size:20px;font-weight:700}.plload[data-kind=hold]{color:var(--warn)}.plload[data-kind=bad]{color:var(--bad)}
+.rcwarn{margin:12px 0 0;padding:12px 18px 12px 38px;border:2px solid var(--border);border-radius:14px;background:var(--well);font-size:19px;line-height:1.45;color:var(--warn)}
+.rcwarn li{margin:2px 0}
+.rcrow{gap:14px}
+.dlg input.rcnum{width:120px;font-size:22px;padding:8px 12px;border-radius:12px;text-align:right}
+.rchint{font-size:19px;color:var(--muted);min-width:0}
+.rcdir{flex:1;min-width:0;font-size:20px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 14px;border:2px solid var(--border);border-radius:12px;background:var(--well)}
+#ledSysRec.on b{color:var(--red)}
+#ledSysReplay.on b{color:var(--cyan)}
 /* 21A.4 — Tự chạy cả bộ bài */
 .arsrc{margin-top:10px}.arsrc .arsel{max-width:760px}
 .arrow.ardeck.skip{opacity:.5}.arrow.ardeck.skip .arname b{color:var(--muted)}
+
+/* GĐ21R.3 — hộp "Phát lại…" */
+.rpdlg{min-width:960px;max-width:1120px}
+.rpmeter{margin-top:14px;padding:12px 18px;border:2px solid var(--border);border-radius:14px;background:var(--well);font-size:24px;font-weight:700;color:var(--txt2)}
+.rpmeter[data-on=true]{color:var(--cyan)}
+.rpmark{margin-top:8px;font-size:20px;color:var(--muted)}
+.rpbtns{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+.rpbtns .dbtn{font-size:22px;padding:14px 18px;white-space:normal}
+.rpbtns .dbtn:disabled{opacity:0.45;cursor:not-allowed}
+.rpbtns .rpstop{grid-column:1 / -1}
+.rpnote{margin-top:10px;font-size:19px;color:var(--muted);min-height:24px}

@@ -432,7 +432,7 @@ async function toPreview() {
   S.staging = false; $('sPrev').disabled = false;
   if (r && r.ok) { say('Đã đưa \"' + (r.name || d.name) + '\" lên Preview của Bàn LED (' + d.scenes.length + ' cảnh, tự lặp). Chưa lên màn hình LED: bấm CUT hoặc FADE ở Bàn LED khi cần.'); return; }
   const why = r && r.reason;
-  if (why === 'NOMODE') say('Đang ở chế độ KARAOKE nên không có Bàn LED. Chuyển sang FULL hoặc KMIX rồi bấm lại.', true);
+  if (why === 'NOMODE') say('Đang ở chế độ KARAOKE nên không có Bàn LED. Chuyển sang FULL hoặc SMIX rồi bấm lại.', true);
   else if (why === 'INVALID') say('Mẫu này không hợp lệ nên chưa đưa lên Preview được.', true);
   else say('Không đưa lên Preview được. Thử lại sau.', true);
 }
@@ -458,7 +458,7 @@ async function toLed() {
     say('Đã đưa \"' + (r.name || d.name) + '\" lên màn hình LED (' + d.scenes.length + ' cảnh, tự lặp). Về Karaoke bằng nút K ở Bàn LED.' + warn, !!warn); return;
   }
   const why = r && r.reason;
-  if (why === 'NOMODE') say('Đang ở chế độ KARAOKE nên không có Bàn LED. Chuyển sang FULL hoặc KMIX rồi bấm lại.', true);
+  if (why === 'NOMODE') say('Đang ở chế độ KARAOKE nên không có Bàn LED. Chuyển sang FULL hoặc SMIX rồi bấm lại.', true);
   else if (why === 'INVALID') say('Mẫu này không hợp lệ nên chưa đưa lên LED được.', true);
   else say('Không đưa lên LED được. Thử lại sau.', true);
 }

@@ -1,8 +1,8 @@
 'use strict';
-// GĐ18.7 (giao diện) — hàng BPM trong cửa sổ KMIX (renderer/kmix.html): Chromium thật + "main" giả dùng ĐÚNG main/kmix.js + main/kmixclock.js (đồng hồ thật, hẹn giờ thật).
+// GĐ18.7 (giao diện) — hàng BPM trong cửa sổ SMIX (renderer/kmix.html): Chromium thật + "main" giả dùng ĐÚNG main/kmix.js + main/kmixclock.js (đồng hồ thật, hẹn giờ thật).
 // Kiểm: ô BPM (nhập/Enter, sai thì khôi phục, kẹp 30–300), /2 ×2, Chạy nhịp ↔ Dừng hình, 4 chấm nhịp chạy theo, Gõ nhịp (nút + phím T, T không nhảy khi mở hộp/đang ở ô chọn),
 // Về nhịp 1, Tự chuyển cột mỗi N nhịp (cột "đang chạy" đổi theo), Bám nhịp (ô/cột có dấu "chờ", chạy đúng nhịp, lỗi báo ngay không xếp hàng), Dừng hết huỷ lệnh chờ,
-// cảnh báo khi đồng hồ dừng mà đã bật tự chuyển cột/bám nhịp, không tràn ngang ở cỡ nhỏ nhất, chỉ gọi lệnh KMIX (R11).
+// cảnh báo khi đồng hồ dừng mà đã bật tự chuyển cột/bám nhịp, không tràn ngang ở cỡ nhỏ nhất, chỉ gọi lệnh SMIX (R11).
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const { Kmix } = require('../main/kmix');
@@ -18,10 +18,10 @@ const { createKmixClock } = require('../main/kmixclock');
   const slot = (id, name) => ({ id, name, type: 'local', missing: false });
   const grid = { tabs: [{ id: 'tA', name: 'Nền', color: '#e53935', count: 4, slots: [slot('k1', 'Sóng biển'), slot('k2', 'Pháo hoa'), slot('k3', 'Hoa rơi'), slot('k4', 'Logo')] }], max: { tabs: 8, slots: 12 } };
   const km = new Kmix(store, { clipHas: id => grid.tabs[0].slots.some(c => c.id === id) });
-  let mode = 'KMIX';
+  let mode = 'SMIX';
   const push = () => page.evaluate(v => window.__emit('kmix', v), km.view());
   let flight = [];
-  const clk = createKmixClock({ kmix: km, active: () => mode === 'KMIX', onKmix: () => { flight.push(push()); }, onBeat: i => { flight.push(page.evaluate(x => window.__emit('kmix-beat', x), i).catch(() => {})); } });
+  const clk = createKmixClock({ kmix: km, active: () => mode === 'SMIX', onKmix: () => { flight.push(push()); }, onBeat: i => { flight.push(page.evaluate(x => window.__emit('kmix-beat', x), i).catch(() => {})); } });
   const settle = async r => { await Promise.all(flight.splice(0)); return r; };
   await page.exposeFunction('__call', async (m, a) => {
     calls.push(m);
@@ -46,7 +46,7 @@ const { createKmixClock } = require('../main/kmixclock');
       case 'kmixAutoSet': return settle(clk.setAuto(a[0]));
       case 'kmixQuantSet': return settle(clk.setQuant(a[0]));
     }
-    throw new Error('lệnh không được gọi từ cửa sổ KMIX: ' + m);
+    throw new Error('lệnh không được gọi từ cửa sổ SMIX: ' + m);
   });
   await page.addInitScript(() => {
     const h = {}; window.__closed = 0; window.close = () => { window.__closed++; };
@@ -170,15 +170,15 @@ const { createKmixClock } = require('../main/kmixclock');
   for (let i = 0; i < 9; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement.id)); }
   assert.deepEqual(order, ['bTap', 'bHalf', 'bDouble', 'bRun', 'bBeat1', 'autoSel', 'quantSel', 'abSl', 'deckSel'].slice(0, 7).concat(order.slice(7)), 'Tab đi đúng thứ tự: ' + order.join(','));
 
-  // 10) rời KMIX: đồng hồ tự dừng, cửa sổ tự đóng
+  // 10) rời SMIX: đồng hồ tự dừng, cửa sổ tự đóng
   await page.click('#bRun'); await wait(60); assert.equal(km.curCol >= -1, true);
   mode = 'FULL'; await page.evaluate(() => window.__emit('mode', 'FULL')); await wait(500);
-  assert.equal(clk.info().running, false, 'rời KMIX: đồng hồ tự dừng'); assert.ok((await page.evaluate(() => window.__closed)) >= 1, 'cửa sổ tự đóng');
+  assert.equal(clk.info().running, false, 'rời SMIX: đồng hồ tự dừng'); assert.ok((await page.evaluate(() => window.__closed)) >= 1, 'cửa sổ tự đóng');
 
-  // 11) chỉ gọi lệnh KMIX + đọc (R11)
+  // 11) chỉ gọi lệnh SMIX + đọc (R11)
   const allowed = new Set(['getMode', 'clipsList', 'getLedOutput', 'kmixRender', 'kmixGet', 'kmixCellSet', 'kmixRunCell', 'kmixRunCol', 'kmixStopAll', 'kmixBeatGet', 'kmixFpsGet', 'kmixBpmSet', 'kmixTap', 'kmixBpmHalf', 'kmixBpmDouble', 'kmixBeatReset', 'kmixBeatRun', 'kmixAutoSet', 'kmixQuantSet']);
   for (const m of calls) assert.ok(allowed.has(m), 'lệnh không được phép: ' + m);
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join('|'));
   clk.dispose(); await browser.close();
-  console.log('18.7 giao diện hàng BPM (ô BPM + kẹp, /2 ×2, Chạy nhịp ↔ Dừng hình, chấm nhịp, Gõ nhịp nút + phím T, Về nhịp 1, tự chuyển cột, bám nhịp có dấu chờ, Dừng hết huỷ lệnh, cảnh báo, cỡ nhỏ, Tab, rời KMIX, R11): đạt');
+  console.log('18.7 giao diện hàng BPM (ô BPM + kẹp, /2 ×2, Chạy nhịp ↔ Dừng hình, chấm nhịp, Gõ nhịp nút + phím T, Về nhịp 1, tự chuyển cột, bám nhịp có dấu chờ, Dừng hết huỷ lệnh, cảnh báo, cỡ nhỏ, Tab, rời SMIX, R11): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

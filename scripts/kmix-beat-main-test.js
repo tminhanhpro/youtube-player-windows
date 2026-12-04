@@ -1,17 +1,17 @@
 'use strict';
-// GĐ18.7 (node) — hàng BPM nối vào main: 9 lệnh mới chỉ đi qua đồng hồ nhịp (main/kmixclock.js), kênh 'kmix-beat', đồng hồ chỉ chạy khi ở chế độ KMIX và dừng khi thoát app,
+// GĐ18.7 (node) — hàng BPM nối vào main: 9 lệnh mới chỉ đi qua đồng hồ nhịp (main/kmixclock.js), kênh 'kmix-beat', đồng hồ chỉ chạy khi ở chế độ SMIX và dừng khi thoát app,
 // R11 (không đụng nhạc/hàng đợi/Bàn LED/màn hình), kmix.html có đủ phần tử mới (đều có nav + title tiếng Việt, R7), khung không gánh thêm gì ở KARAOKE/FULL (R1/R2).
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 const main = rd('main/main.js'), html = rd('renderer/kmix.html'), js = rd('renderer/kmix.js');
 
-// 1) khởi tạo: sau khi có Kmix, chỉ hoạt động ở chế độ KMIX, báo kênh kmix-beat
+// 1) khởi tạo: sau khi có Kmix, chỉ hoạt động ở chế độ SMIX, báo kênh kmix-beat
 assert.ok(/const \{ createKmixClock \} = require\('\.\/kmixclock'\)/.test(main), 'main nạp createKmixClock');
 const iK = main.indexOf('kmix = new Kmix('), iC = main.indexOf('kmixClock = createKmixClock(');
 assert.ok(iK > 0 && iC > iK, 'dựng đồng hồ SAU khi có Kmix');
 const ctor = main.slice(iC, main.indexOf('\n', iC));
-assert.ok(/kmix,/.test(ctor) && /active:\s*\(\)\s*=>\s*settings\.uiMode === 'KMIX'/.test(ctor), 'đồng hồ chỉ hoạt động khi ở chế độ KMIX');
+assert.ok(/kmix,/.test(ctor) && /active:\s*\(\)\s*=>\s*settings\.uiMode === 'SMIX'/.test(ctor), 'đồng hồ chỉ hoạt động khi ở chế độ SMIX');
 assert.ok(/onKmix:\s*kmixPush/.test(ctor) && /onBeat:\s*info\s*=>\s*broadcast\('kmix-beat',\s*info\)/.test(ctor), "ghi xong báo kênh 'kmix'; nhịp báo kênh 'kmix-beat'");
 assert.ok(/let [^\n]*\bkmixClock\b/.test(main), 'khai báo biến kmixClock');
 assert.ok(/before-quit[^\n]*kmixClock\.dispose\(\)/.test(main), 'thoát app thì dừng đồng hồ');
@@ -44,11 +44,11 @@ assert.ok(/Dừng hình/.test(js) && /Gõ nhịp/.test(html) && />\/2</.test(htm
 assert.ok(!/<script[^>]*src="https?:/i.test(html), 'không tải gì từ mạng');
 
 // 5) R1/R2: dashboard không thêm nút nào cho 18.7
-const dh = rd('renderer/dashboard.html'); assert.equal((dh.match(/id="kmixOpen"/g) || []).length, 1, 'dashboard vẫn chỉ có đúng một nút KMIX');
-assert.ok(!/bpmIn|kmix-beat|kmixTap/.test(dh + rd('renderer/dashboard.js')), 'dashboard không biết gì về nhịp KMIX');
+const dh = rd('renderer/dashboard.html'); assert.equal((dh.match(/id="kmixOpen"/g) || []).length, 1, 'dashboard vẫn chỉ có đúng một nút SMIX');
+assert.ok(!/bpmIn|kmix-beat|kmixTap/.test(dh + rd('renderer/dashboard.js')), 'dashboard không biết gì về nhịp SMIX');
 
 // 6) chuỗi test
 const pkg = JSON.parse(rd('package.json'));
 assert.ok(pkg.scripts.check.includes('kmix-clock-test.js') && pkg.scripts.check.includes('kmix-beat-main-test.js'), 'test node nằm trong check');
 assert.ok(pkg.scripts['check:ui'].includes('kmix-beat-ui-test.js'), 'test giao diện nằm trong check:ui');
-console.log('18.7 hàng BPM nối vào main (12 lệnh chỉ qua đồng hồ nhịp, kênh kmix-beat, chỉ chạy ở KMIX, dừng khi thoát, R11, phần tử + nav + title, dashboard không thêm nút): đạt');
+console.log('18.7 hàng BPM nối vào main (12 lệnh chỉ qua đồng hồ nhịp, kênh kmix-beat, chỉ chạy ở SMIX, dừng khi thoát, R11, phần tử + nav + title, dashboard không thêm nút): đạt');

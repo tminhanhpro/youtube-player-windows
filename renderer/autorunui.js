@@ -85,7 +85,7 @@
       case 'empty': return 'Chưa có mục nào để chạy: thêm clip vào danh sách trước';
       case 'nodeck': return 'Bộ bài này không còn: chọn lại bộ bài';
       case 'nocards': return 'Bộ bài chưa có lá clip hoặc mẫu nào để tự chạy (nhạc, chữ, hiệu ứng và ô trống không tự chạy)';
-      case 'nomode': return 'Chế độ KARAOKE không có Bàn LED: chuyển sang FULL hoặc KMIX để tự chạy';
+      case 'nomode': return 'Chế độ KARAOKE không có Bàn LED: chuyển sang FULL hoặc SMIX để tự chạy';
       case 'mc': return 'MC đang bấm M: thả phím M rồi thử lại';
       case 'running': return 'Đang tự chạy rồi';
       case 'idle': return 'Chưa tự chạy';

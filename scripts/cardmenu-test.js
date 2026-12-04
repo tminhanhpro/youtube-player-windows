@@ -74,7 +74,7 @@ const CS = require('../main/chansearch');
   const cb = await cardA.boundingBox(), mx = cb.x + 40, my = cb.y + 40;
   await p.mouse.move(mx, my); await p.mouse.click(mx, my, { button: 'right' }); await p.waitForTimeout(250);
   assert.equal(await menu.count(), 1, 'chuột phải mở menu');
-  assert.equal(await p.locator('.dlg').count(), 0, 'không còn hộp thoại giữa màn hình');
+  assert.equal(await p.locator('.dlg:visible').count(), 0, 'không còn hộp thoại giữa màn hình');
   let mb = await box();
   assert.ok(Math.abs(mb.x - (mx + 2)) <= 2 && Math.abs(mb.y - (my + 2)) <= 2, 'menu nằm sát con trỏ: ' + JSON.stringify(mb) + ' vs ' + mx + ',' + my);
   assert.deepStrictEqual(await labels(), EXPECT);

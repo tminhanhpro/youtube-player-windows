@@ -53,7 +53,7 @@ const { chromium } = require('playwright');
   assert.equal(await run('#ledProjOpen', { ok: true, name: 'X', droppedTotal: 3, counts: {} }), 'Đã mở dự án «X», bỏ 3 mục sai');
   // 4) huỷ = im lặng; từng lý do lỗi; lỗi gọi lệnh
   assert.equal(await run('#ledProjSave', { ok: false, reason: 'CANCEL' }), '', 'huỷ: không báo gì'); assert.equal(await run('#ledProjOpen', { ok: false, reason: 'CANCEL' }), '');
-  const msgs = { BUSY: 'Đang lưu/mở dự án, đợi một chút', WRITE: 'Không ghi được file (kiểm tra thư mục, quyền ghi, ổ đĩa đầy)', READ: 'Không đọc được file', BAD_JSON: 'File hỏng, không đọc được', NOT_PROJECT: 'Đây không phải file dự án Youtube Player', VERSION: 'File dự án của phiên bản khác, bản này chưa đọc được' };
+  const msgs = { BUSY: 'Đang lưu/mở dự án, đợi một chút', WRITE: 'Không ghi được file (kiểm tra thư mục, quyền ghi, ổ đĩa đầy)', READ: 'Không đọc được file', BAD_JSON: 'File hỏng, không đọc được', NOT_PROJECT: 'Đây không phải file dự án SLED Control Center', VERSION: 'File dự án của phiên bản khác, bản này chưa đọc được' };
   for (const k of Object.keys(msgs)) assert.equal(await run('#ledProjOpen', { ok: false, reason: k }), msgs[k], k);
   assert.equal(await run('#ledProjSave', { ok: false, reason: 'TOO_BIG' }), 'Dự án lớn hơn 5 MB, không lưu được'); assert.equal(await run('#ledProjOpen', { ok: false, reason: 'TOO_BIG' }), 'File lớn hơn 5 MB, không mở');
   assert.equal(await run('#ledProjOpen', { ok: false, reason: 'LA' }), 'Không thực hiện được, thử lại'); assert.equal(await run('#ledProjOpen', 'THROW'), 'Không thực hiện được, thử lại', 'lệnh ném lỗi: báo chung, không vỡ giao diện'); assert.equal(await run('#ledProjOpen', null), 'Không thực hiện được, thử lại');

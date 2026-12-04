@@ -1,7 +1,7 @@
 'use strict';
 /**
- * GĐ18.8 — Đồng hồ FPS cho các lớp KMIX trên cửa sổ TV. Đếm số khung hình THẬT mà từng <video> đưa lên màn bằng `requestVideoFrameCallback`,
- * và nhịp vẽ của cả cửa sổ bằng `requestAnimationFrame`. Từ đó báo lớp nào đang "đuối" (quá tải giải mã/vẽ) để cửa sổ KMIX cảnh báo.
+ * GĐ18.8 — Đồng hồ FPS cho các lớp SMIX trên cửa sổ TV. Đếm số khung hình THẬT mà từng <video> đưa lên màn bằng `requestVideoFrameCallback`,
+ * và nhịp vẽ của cả cửa sổ bằng `requestAnimationFrame`. Từ đó báo lớp nào đang "đuối" (quá tải giải mã/vẽ) để cửa sổ SMIX cảnh báo.
  *
  *   const m = createFpsMeter({ now, raf, caf, hidden, windowMs, warnRatio, warnRate, warnDrop, holdMs, clearMs })   // mọi tuỳ chọn đều có mặc định
  *   m.start() / m.stop()            bật/tắt đo (tắt thì không hẹn khung nào, không tốn máy)
@@ -14,7 +14,7 @@
  *   (3) trình duyệt bỏ > `warnDrop` = 15% khung (getVideoPlaybackQuality).
  * Chỉ báo BAD khi chậm liên tục ≥ `holdMs` (3 giây) và chỉ hết BAD khi ổn định ≥ `clearMs` (2 giây) để không nhấp nháy.
  * Cửa sổ TV đang ẩn/thu nhỏ (trình duyệt không vẽ) thì KHÔNG đánh giá gì (hidden:true), tránh báo oan.
- * Không đụng nhạc, hàng đợi, Bàn LED (R11): chỉ đọc video của các lớp KMIX.
+ * Không đụng nhạc, hàng đợi, Bàn LED (R11): chỉ đọc video của các lớp SMIX.
  */
 (function (root) {
   const DEF = Object.freeze({ windowMs: 2000, warnRatio: 0.75, warnRate: 0.85, warnDrop: 0.15, holdMs: 3000, clearMs: 2000, absFps: 20, minWindowMs: 1000, rafBadFps: 20 });

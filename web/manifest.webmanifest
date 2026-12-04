@@ -1,6 +1,6 @@
 {
-  "name": "Youtube Player Remote",
-  "short_name": "YT Player",
+  "name": "SLED Control Center Remote",
+  "short_name": "SLED",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#121216",

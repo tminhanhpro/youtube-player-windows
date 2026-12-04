@@ -9,7 +9,7 @@ input{font:inherit;color:inherit}
 .grow{flex:1}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.muted{color:var(--muted)}
 #dash{display:flex;flex-direction:column;height:100%;background:var(--bg);padding:1rem 2rem 1.5rem}
 .top{display:flex;align-items:center;height:4rem;flex:none}
-.logo{height:3rem;display:block}.logobtn{position:relative;flex:none;margin-right:0.875rem;border-radius:0.75rem;display:flex;align-items:center;justify-content:center;min-width:4.25rem;height:3.25rem}.logobtn .backic{display:none;font-size:2.125rem}.logobtn.back{background:var(--red)}.logobtn.back .logo{display:none}.logobtn.back .backic{display:block}.logobtn:hover{filter:brightness(1.15)}.brand{display:flex;flex-direction:column;margin-right:0.875rem;line-height:1.05}h1{font-size:1.875rem;margin:0;letter-spacing:0.0312rem}.brand small{font-size:1rem;font-weight:600;color:var(--muted);margin-top:0.125rem}
+.logo{height:2rem;display:block;border-radius:0.375rem}.logobtn{position:relative;flex:none;margin-right:0.75rem;border-radius:0.5rem;display:flex;align-items:center;justify-content:center;min-width:3rem;height:2.375rem}.logobtn .backic{display:none;font-size:1.625rem}.logobtn.back{background:var(--red)}.logobtn.back .logo{display:none}.logobtn.back .backic{display:block}.logobtn:hover{filter:brightness(1.15)}.brand{display:flex;flex-direction:column;margin-right:0.875rem;line-height:1.05}h1{font-size:1.1875rem;margin:0;letter-spacing:0.0187rem}.brand small{font-size:1rem;font-weight:600;color:var(--muted);margin-top:0.125rem}
 .tag{background:var(--red);border-radius:0.5rem;padding:0.25rem 0.75rem;font-weight:700;font-size:1.125rem}
 .top{position:relative;z-index:20}
 .tools{display:flex;align-items:center;gap:0.75rem;margin-left:2rem}
@@ -407,7 +407,7 @@ input{font:inherit;color:inherit}
 .ledpanel[hidden]{display:none}
 .ledprev{position:relative;flex:none;width:10rem;height:5.625rem;border-radius:0.625rem;overflow:hidden;background:#000;border:0.125rem solid var(--border)}
 .ledprevname{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:0.125rem 0.5rem;background:#000b;color:#fff;font-size:0.875rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Khung theo tỉ lệ canvas LED (GĐ17.9): chỉ ở FULL/KMIX, chỉ khi canvas LED có cỡ cụ thể (dashboard.js đặt --slot-ar/--vb-w/--vb-h/--prev-ar). KARAOKE và canvas Tự động giữ 16:9 như cũ (R1) */
+/* Khung theo tỉ lệ canvas LED (GĐ17.9): chỉ ở FULL/SMIX, chỉ khi canvas LED có cỡ cụ thể (dashboard.js đặt --slot-ar/--vb-w/--vb-h/--prev-ar). KARAOKE và canvas Tự động giữ 16:9 như cũ (R1) */
 body:not(.m-karaoke) #slot.ar{aspect-ratio:var(--slot-ar);background:#000;border-radius:0.75rem}
 body:not(.m-karaoke) #slot.ar .vbox:not(.full){inset:auto;left:50%;top:50%;width:var(--vb-w);height:var(--vb-h);transform:translate(-50%,-50%)}
 body:not(.m-karaoke) #slot.ar .vbox:not(.full) video{object-fit:cover!important}   /* như cửa sổ LED thật (tv.html): phủ kín khung, cắt phần thừa */
@@ -537,7 +537,7 @@ body:not(.m-karaoke) #ledPrev.ar{width:clamp(3rem,calc(5.625rem * var(--prev-ar)
 .ledtb{width:100%;height:1.75rem;margin:0;accent-color:var(--cyan);cursor:pointer}
 .ledtb:disabled{opacity:.35;cursor:default}
 .ledtb:focus-visible{outline:0.1875rem solid var(--cyan);outline-offset:0.125rem}
-/* Ẩn/hiện theo chế độ (class trên <body>): .led-only = FULL và KMIX · .full-only = chỉ FULL · .kmix-only = chỉ KMIX. KARAOKE thấy y như bản cũ. */
+/* Ẩn/hiện theo chế độ (class trên <body>): .led-only = FULL và SMIX · .full-only = chỉ FULL · .kmix-only = chỉ SMIX. KARAOKE thấy y như bản cũ. */
 body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.m-kmix .full-only{display:none!important}
 
 /* Master âm thanh (GĐ15.2): popup mở bằng chuột phải vào thanh âm lượng hoặc phím V (nhấp đúp không dùng được: sẽ làm trượt thanh gạt) */
@@ -587,6 +587,33 @@ body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.
 .arck{display:flex;align-items:center;gap:0.625rem;font-size:1.3125rem;color:var(--txt2);cursor:pointer;margin-left:0.875rem}
 .dlg .arck input{width:1.75rem;height:1.75rem;padding:0;accent-color:var(--red);cursor:pointer}
 .arstat{min-height:1.75rem}.arstat.lv-ok,.arstat.lv-bad{font-size:1.25rem}
+/* 21G.4 — hộp thoại Ghi hình */
+.rcdlg{min-width:60rem;max-width:70rem}
+.pldlg{max-height:94vh;overflow:auto}
+.dlg input.plkey{flex:1;min-width:0;font-size:1.375rem;padding:0.5rem 0.75rem;border-radius:0.75rem}
+.plkeystate[data-kind=ok]{color:var(--green)}.plkeystate[data-kind=bad]{color:var(--bad)}
+.rchint[data-r=ffstate][data-kind=ok]{color:var(--green)}.rchint[data-r=ffstate][data-kind=bad]{color:var(--bad)}
+.plstats{margin-top:0.75rem;font-size:1.25rem;color:var(--txt2)}
+.plload{font-size:1.25rem;font-weight:700}.plload[data-kind=hold]{color:var(--warn)}.plload[data-kind=bad]{color:var(--bad)}
+.rcwarn{margin:0.75rem 0 0;padding:0.75rem 1.125rem 0.75rem 2.375rem;border:0.125rem solid var(--border);border-radius:0.875rem;background:var(--well);font-size:1.1875rem;line-height:1.45;color:var(--warn)}
+.rcwarn li{margin:0.125rem 0}
+.rcrow{gap:0.875rem}
+.dlg input.rcnum{width:7.5rem;font-size:1.375rem;padding:0.5rem 0.75rem;border-radius:0.75rem;text-align:right}
+.rchint{font-size:1.1875rem;color:var(--muted);min-width:0}
+.rcdir{flex:1;min-width:0;font-size:1.25rem;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0.625rem 0.875rem;border:0.125rem solid var(--border);border-radius:0.75rem;background:var(--well)}
+#ledSysRec.on b{color:var(--red)}
+#ledSysReplay.on b{color:var(--cyan)}
 /* 21A.4 — Tự chạy cả bộ bài */
 .arsrc{margin-top:0.625rem}.arsrc .arsel{max-width:47.5rem}
 .arrow.ardeck.skip{opacity:.5}.arrow.ardeck.skip .arname b{color:var(--muted)}
+
+/* GĐ21R.3 — hộp "Phát lại…" */
+.rpdlg{min-width:60rem;max-width:70rem}
+.rpmeter{margin-top:0.875rem;padding:0.75rem 1.125rem;border:0.125rem solid var(--border);border-radius:0.875rem;background:var(--well);font-size:1.5rem;font-weight:700;color:var(--txt2)}
+.rpmeter[data-on=true]{color:var(--cyan)}
+.rpmark{margin-top:0.5rem;font-size:1.25rem;color:var(--muted)}
+.rpbtns{display:grid;grid-template-columns:repeat(2,1fr);gap:0.75rem;margin-top:0.875rem}
+.rpbtns .dbtn{font-size:1.375rem;padding:0.875rem 1.125rem;white-space:normal}
+.rpbtns .dbtn:disabled{opacity:0.45;cursor:not-allowed}
+.rpbtns .rpstop{grid-column:1 / -1}
+.rpnote{margin-top:0.625rem;font-size:1.1875rem;color:var(--muted);min-height:1.5rem}

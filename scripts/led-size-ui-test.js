@@ -1,6 +1,6 @@
 'use strict';
 // GĐ17.8 (giao diện) — Cài đặt → "Kích thước xuất ra LED" (Chromium thật, main giả dùng main/outputs.js THẬT):
-// chỉ ở FULL/KMIX (KARAOKE không thấy gì mới, không hỏi main thêm), Tự động / 5 cỡ có sẵn / nhập Rộng × Cao, đánh dấu ✓, nhập sai giữ lại chữ và báo lỗi,
+// chỉ ở FULL/SMIX (KARAOKE không thấy gì mới, không hỏi main thêm), Tự động / 5 cỡ có sẵn / nhập Rộng × Cao, đánh dấu ✓, nhập sai giữ lại chữ và báo lỗi,
 // báo khi số bị ép, Map LED đang dùng thì có ghi chú, cảnh báo Windows Scale, Escape/mũi tên, không lệnh nào đụng nhạc (R11).
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const { chromium } = require('playwright');
@@ -57,7 +57,7 @@ const outputs = require('../main/outputs');
   // 1) KARAOKE: Cài đặt y như cũ — không có mục LED, mở Cài đặt không hỏi main thêm (R1/R9)
   {
     const { page, st } = await open('KARAOKE'); const before = calls(st, 'getLedOutput').length;
-    await openSettings(page); assert.equal(await dlgTitle(page), 'Cài đặt Youtube Player');
+    await openSettings(page); assert.equal(await dlgTitle(page), 'Cài đặt SLED Control Center');
     assert.equal((await items(page)).some(t => /LED/.test(t)), false, 'KARAOKE: không có mục LED trong Cài đặt');
     assert.equal(calls(st, 'getLedOutput').length, before, 'KARAOKE: mở Cài đặt không gọi getLedOutput');
     await page.close();
@@ -132,5 +132,5 @@ const outputs = require('../main/outputs');
   assert.equal(st.calls.some(c => /^(ctl|control|play|pause|next|setScreen|mixer)/i.test(c[0])), false, 'không đụng nhạc/hàng đợi/màn hình (R11)');
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));
   await browser.close();
-  console.log('17.8 giao diện cỡ xuất ra LED (chỉ FULL/KMIX, Tự động/5 cỡ/nhập tay, ✓, nhập sai giữ chữ, báo ép số, Map đang dùng, Scale, Escape, R11): đạt');
+  console.log('17.8 giao diện cỡ xuất ra LED (chỉ FULL/SMIX, Tự động/5 cỡ/nhập tay, ✓, nhập sai giữ chữ, báo ép số, Map đang dùng, Scale, Escape, R11): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

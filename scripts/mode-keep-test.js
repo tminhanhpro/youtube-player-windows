@@ -23,12 +23,12 @@ resolver.resolve = async vid => ({ sources: [{ video: { url: 'http://x/' + vid }
     assert.ok(/createModeApi\(settings,\s*m\s*=>\s*broadcast\('mode',\s*m\)\)/.test(m), 'onChange chỉ broadcast');
     console.log('11.7a modes.js/main.js không chạm nhạc: đạt');
   }
-  // 2) onChange nhận cả chế độ trước đó (để GĐ13/GĐ18 móc vào việc rời FULL/KMIX)
+  // 2) onChange nhận cả chế độ trước đó (để GĐ13/GĐ18 móc vào việc rời FULL/SMIX)
   {
     const st = new Settings(new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-k0-')))), got = [];
     const api = createModeApi(st, (m, prev) => got.push([prev, m]));
-    api.set('FULL'); api.set('KMIX'); api.set('KMIX'); api.set('KARAOKE'); api.set('bậy');
-    assert.deepEqual(got, [['KARAOKE', 'FULL'], ['FULL', 'KMIX'], ['KMIX', 'KARAOKE']]);
+    api.set('FULL'); api.set('SMIX'); api.set('SMIX'); api.set('KARAOKE'); api.set('bậy');
+    assert.deepEqual(got, [['KARAOKE', 'FULL'], ['FULL', 'SMIX'], ['SMIX', 'KARAOKE']]);
     console.log('11.7a onChange(mode, prev): đạt');
   }
   // 3) ngăn Bàn LED nhớ mở/đóng qua các lần đổi chế độ và mở lại app
@@ -36,7 +36,7 @@ resolver.resolve = async vid => ({ sources: [{ video: { url: 'http://x/' + vid }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-k1-')); let store = new Store(dir), st = new Settings(store);
     assert.equal(st.ledDrawerOpen, false, 'mặc định ĐÓNG'); assert.equal(store.get('ledDrawerOpen', null), null, 'đọc không tự ghi');
     const api = createModeApi(st, () => {});
-    st.ledDrawerOpen = true; for (const m of ['FULL', 'KMIX', 'KARAOKE', 'FULL']) { api.set(m); assert.equal(st.ledDrawerOpen, true, 'đổi sang ' + m + ' không làm đóng ngăn'); }
+    st.ledDrawerOpen = true; for (const m of ['FULL', 'SMIX', 'KARAOKE', 'FULL']) { api.set(m); assert.equal(st.ledDrawerOpen, true, 'đổi sang ' + m + ' không làm đóng ngăn'); }
     for (const bad of ['true', 1, 'yes', null, undefined, {}, []]) { st.ledDrawerOpen = true; st.ledDrawerOpen = bad; assert.equal(st.ledDrawerOpen, false, 'giá trị lạ -> đóng: ' + JSON.stringify(bad)); }
     st.ledDrawerOpen = true; store.flush(); store = new Store(dir); st = new Settings(store);
     assert.equal(st.ledDrawerOpen, true, 'mở lại app vẫn nhớ ngăn đang mở');
@@ -62,7 +62,7 @@ resolver.resolve = async vid => ({ sources: [{ video: { url: 'http://x/' + vid }
 
   // (a) đang PLAYING + 3 bài chờ, đổi qua lại 3 vòng
   {
-    const v0 = view(), n0 = cmds.length, order = ['FULL', 'KMIX', 'KARAOKE'];
+    const v0 = view(), n0 = cmds.length, order = ['FULL', 'SMIX', 'KARAOKE'];
     assert.equal(v0.q.length, 3);
     let pos = 30000;
     for (let round = 0; round < 3; round++) for (const m of order) {
@@ -79,7 +79,7 @@ resolver.resolve = async vid => ({ sources: [{ video: { url: 'http://x/' + vid }
   {
     ctl.pause(); ctl.playerEvent('pos', load.key, 70000, 100000);
     assert.equal(ctl.state, 'PAUSED'); const v0 = view(), n0 = cmds.length;
-    for (const m of ['FULL', 'KMIX', 'KARAOKE', 'KMIX', 'FULL']) {
+    for (const m of ['FULL', 'SMIX', 'KARAOKE', 'SMIX', 'FULL']) {
       modeApi.set(m);
       assert.equal(ctl.state, 'PAUSED', '(b) vẫn tạm dừng sau khi sang ' + m); assert.equal(ctl.progress()[0], 70000, '(b) vẫn ở 1:10');
       assert.deepEqual(view(), v0); assert.equal(cmds.length, n0, '(b) không có lệnh nào gửi cho trình phát');

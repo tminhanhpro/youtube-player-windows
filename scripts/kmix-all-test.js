@@ -1,5 +1,5 @@
 'use strict';
-// GĐ18.9 (node) — TEST TỔNG KMIX: chạy cả chuỗi 18.1 → 18.8 với dữ liệu thật (Kmix + đồng hồ nhịp + kế hoạch vẽ + bộ lọc FPS), đồng hồ giả, không cần Electron/mạng.
+// GĐ18.9 (node) — TEST TỔNG SMIX: chạy cả chuỗi 18.1 → 18.8 với dữ liệu thật (Kmix + đồng hồ nhịp + kế hoạch vẽ + bộ lọc FPS), đồng hồ giả, không cần Electron/mạng.
 // Một buổi diễn giả lập: dựng ma trận → chạy cột → chỉnh lớp (độ mờ, trộn, A/B, vùng) → bật nhịp, tự chuyển cột, bám nhịp → quá tải/FPS → Dừng hết → mở lại app (lưu đúng, không lưu phần đang chạy).
 const assert = require('assert');
 const K = require('../main/kmix');
@@ -77,9 +77,9 @@ assert.equal(km.layerSet(ids[0], { zoneId: '../x' }).reason, 'INVALID', 'mã vù
   assert.deepEqual(q.layers.slice(0, 6).map(l => l.state), Array(6).fill('play'), 'lớp thấp chạy trước'); assert.ok(q.layers.slice(6).every(l => l.state !== 'play'), 'lớp cao vượt trần không chạy');
   k2.setMaxVideos(8); assert.equal(U.plan().playing, 8, 'đổi maxVideos thì trần đổi'); }
 
-// 8) Rời KMIX: plan không còn lớp nào hiện, trạng thái giữ nguyên
-p = T.plan(false); assert.equal(p.active, false); assert.equal(p.playing, 0); assert.ok(p.layers.every(l => l.state !== 'play'), 'rời KMIX thì dọn khỏi màn LED');
-assert.equal(km.runningList().length, 4, 'nhưng KMIX vẫn nhớ đang chạy gì'); assert.equal(T.plan(true).playing > 0, true, 'quay lại thì vẽ lại như cũ');
+// 8) Rời SMIX: plan không còn lớp nào hiện, trạng thái giữ nguyên
+p = T.plan(false); assert.equal(p.active, false); assert.equal(p.playing, 0); assert.ok(p.layers.every(l => l.state !== 'play'), 'rời SMIX thì dọn khỏi màn LED');
+assert.equal(km.runningList().length, 4, 'nhưng SMIX vẫn nhớ đang chạy gì'); assert.equal(T.plan(true).playing > 0, true, 'quay lại thì vẽ lại như cũ');
 
 // 9) Nhịp: BPM, gõ nhịp, /2 ×2, tự chuyển cột, bám nhịp, Dừng hết huỷ lệnh chờ
 assert.equal(clk.setBpm(128).reason, null); assert.equal(clk.info().bpm, 128); assert.equal(clk.setBpm('abc').reason, 'INVALID'); assert.equal(clk.setBpm(9999).bpm, 300, 'BPM kẹp về 300'); assert.equal(clk.setBpm(120).bpm, 120);
@@ -90,7 +90,7 @@ assert.equal(clk.setAuto(4).reason, null); assert.equal(clk.setAuto(5).reason, '
 clk.runCol(0); clk.run(true); assert.equal(clk.info().running, true);
 const cols = () => [...new Set(km.runningList().map(r => r.col))].join(',');
 const col0 = cols(); clock.advance(8 * 500 + 10);   // 8 nhịp ở 120 BPM
-assert.notEqual(cols(), col0, 'đủ 4 nhịp thì tự chạy cột kế tiếp'); assert.ok(T.pushes() > 0, 'chuyển cột thì báo cửa sổ KMIX');
+assert.notEqual(cols(), col0, 'đủ 4 nhịp thì tự chạy cột kế tiếp'); assert.ok(T.pushes() > 0, 'chuyển cột thì báo cửa sổ SMIX');
 const seen = new Set(); for (let i = 0; i < 12; i++) { clock.advance(2000); seen.add(cols()); } assert.ok(seen.size >= 2, 'quay vòng qua nhiều cột có clip'); assert.ok([...seen].every(c => !c.split(',').includes('3')), 'không bao giờ rơi vào cột trống');
 clk.setAuto(0); const frozen = cols(); clock.advance(10000); assert.equal(cols(), frozen, 'tắt tự chuyển cột thì đứng yên');
 // bám nhịp
@@ -98,8 +98,8 @@ clk.stopAll(); clk.runCol(1); clk.setQuant('beat'); const before = cols(); asser
 assert.equal(cols(), before, 'chưa tới nhịp thì chưa đổi'); clock.advance(600); assert.notEqual(cols(), before, 'tới nhịp thì chạy'); 
 assert.equal(clk.runCell(3, 5).reason, 'EMPTY', 'lỗi vẫn báo ngay dù đang bám nhịp');
 clk.setQuant('bar'); const r2 = clk.runCol(0); assert.equal(r2.queued, 'bar'); assert.equal(clk.info().pending, 1); clk.stopAll(); assert.equal(clk.info().pending, 0, 'Dừng hết huỷ lệnh đang chờ'); const aft = cols(); clock.advance(5000); assert.equal(cols(), aft, 'lệnh đã huỷ không chạy');
-// rời KMIX thì đồng hồ tự dừng
-clk.run(true); T.setActive(false); clock.advance(1200); assert.equal(clk.info().running, false, 'rời KMIX: đồng hồ tự dừng ở nhịp kế');
+// rời SMIX thì đồng hồ tự dừng
+clk.run(true); T.setActive(false); clock.advance(1200); assert.equal(clk.info().running, false, 'rời SMIX: đồng hồ tự dừng ở nhịp kế');
 
 // 10) FPS: lọc số liệu (lớp lạ bị bỏ, số bị kẹp), lớp chậm thì báo quá tải, số liệu cũ tự hết hạn
 { let now = 5000; const F = createKmixFps({ layerIds: () => ids, now: () => now });
@@ -124,4 +124,4 @@ function FpsStale() { return require('../main/kmixfps').STALE_MS + 1; }
   const U = boot(st), v = U.km.get(); assert.ok(v.layers.length >= 1 && v.layers.length <= 8); assert.ok(v.layers.every(l => l.alpha >= 0 && l.alpha <= 1 && K.BLENDS.includes(l.blend) && K.BUSES.includes(l.bus)), 'lớp hỏng được sửa về giá trị hợp lệ');
   assert.ok(v.bpm >= 30 && v.bpm <= 300); assert.ok(K.AUTO_EVERY.includes(v.autoEvery)); assert.ok(K.QUANTS.includes(v.quant)); assert.ok(v.decks.length >= 1); assert.ok(v.ab >= 0 && v.ab <= 1); assert.ok(v.maxVideos >= 1 && v.maxVideos <= 12); }
 
-console.log('18.9 test tổng KMIX: ô → lớp → A/B → vùng → trần video → nhịp (tự chuyển cột, bám nhịp, Dừng hết) → FPS → lưu/mở lại → dữ liệu hỏng: đạt');
+console.log('18.9 test tổng SMIX: ô → lớp → A/B → vùng → trần video → nhịp (tự chuyển cột, bám nhịp, Dừng hết) → FPS → lưu/mở lại → dữ liệu hỏng: đạt');

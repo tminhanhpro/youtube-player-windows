@@ -26,7 +26,7 @@ const NONDEF = { duckLevel: 50, sfxDuck: true, fadeInSec: 7, fadeOutSec: 9, mast
   quickPlayFx: 'cut', quickPlaySec: 3, ftbSec: 6, tbarSlots: [{ fx: 'merge', ms: 1500, dir: 'up' }, { fx: 'wipe', ms: 900, dir: 'down' }, { fx: 'fade', ms: 400, dir: 'left' }, { fx: 'cubezoom', ms: 2000, dir: 'right' }], tbarActive: 2, ledAutoK: false,
   stingers: [{ file: 'C:\\s1.webm', cutMs: 900 }, { file: '', cutMs: 500 }], ledCanvas: { mode: 'custom', w: 1280, h: 384 }, ledMapActive: 'm1', ledTestCab: { w: 200, h: 200 }, projectPack: true };
 const DATA = { decks: [{ id: 'd1', name: 'Cưới', cards: [] }], clips: { tabs: [{ id: 't1', name: 'A', slots: [null] }] }, tplUser: [{ id: 'u1' }], tplEvent: { bride: 'Lan', groom: 'Minh' }, kmix: { x: 1 },
-  ledMaps: [{ id: 'm1', name: 'Map 1', canvas: { w: 100, h: 50 }, zones: [] }], queue: { items: [1, 2] }, favs: ['a'], cats2: ['b'], localFiles: ['c'], token: 'tok', uiMode: 'KMIX', projectRecent: ['C:\\a.ytp.json'], theme: 'light', ledDrawerOpen: true, dlDir: 'D:\\x', backend: 'STREAM' };
+  ledMaps: [{ id: 'm1', name: 'Map 1', canvas: { w: 100, h: 50 }, zones: [] }], queue: { items: [1, 2] }, favs: ['a'], cats2: ['b'], localFiles: ['c'], token: 'tok', uiMode: 'SMIX', projectRecent: ['C:\\a.ytp.json'], theme: 'light', ledDrawerOpen: true, dlDir: 'D:\\x', backend: 'STREAM' };
 {
   const st = mem({ ...NONDEF, ...DATA }), before = clone(st.raw), fresh = new Settings(mem({})), s = new Settings(st);
   same(Object.keys(SR.current(st)).sort(), Object.keys(NONDEF).sort(), 'current = đúng các khoá đang đặt trong danh sách');
@@ -81,12 +81,12 @@ const DATA = { decks: [{ id: 'd1', name: 'Cưới', cards: [] }], clips: { tabs:
   { const st = mem({ duckLevel: 50 }); const r = SR.createReset({ store: st, confirm: async () => true, onApplied: () => { throw new Error('x'); } }); assert.equal((await r.run()).ok, true); }
 
   // 5) lời xác nhận + nối main.js + điện thoại
-  const t = SR.describe({ count: 7 }); assert.ok(t.message.includes('mặc định')); for (const w of ['7 cài đặt', 'bộ bài', 'lưới clip', 'mẫu của tôi', 'KMIX', 'Map LED', 'settings.backup.json', 'Nhạc đang phát']) assert.ok((t.message + t.detail).includes(w), 'lời xác nhận có «' + w + '»');
+  const t = SR.describe({ count: 7 }); assert.ok(t.message.includes('mặc định')); for (const w of ['7 cài đặt', 'bộ bài', 'lưới clip', 'mẫu của tôi', 'SMIX', 'Map LED', 'settings.backup.json', 'Nhạc đang phát']) assert.ok((t.message + t.detail).includes(w), 'lời xác nhận có «' + w + '»');
   const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8'), server = fs.readFileSync(path.join(__dirname, '..', 'main', 'server.js'), 'utf8');
   assert.ok(/settingsReset:\s*\(\)\s*=>\s*settingsResetter\(\)\.run\(\)/.test(main), 'methods.settingsReset nối đúng');
   assert.ok(main.includes("broadcast('settings-reset'") && main.includes('settingsreset.createReset'), 'main báo lại cửa sổ sau khi đặt lại');
   assert.ok(/onApplied[\s\S]{0,700}ledOutputPush\(\)[\s\S]{0,200}pushState\(\)/.test(main), 'đẩy lại khung LED + trạng thái');
   assert.ok(!/ctl\.(setVolumeAbs|changeVolume)|setScreen|controller\.(next|stop|pause)/.test(main.slice(main.indexOf('function settingsResetter'), main.indexOf('// ---- GĐ20.2'))), 'Về mặc định không đụng âm lượng hiện tại / nhạc / màn hình (R11)');
   assert.ok(!/settingsReset|settings-reset|resetSettings/.test(server), 'điện thoại không có đường nào tới Về mặc định');
-  console.log('20.6 Về mặc định (danh sách khoá cố định, giữ nguyên bộ bài/clip/mẫu/KMIX/Map LED/hàng đợi/token, Store.remove, Huỷ không đổi gì, sao lưu lỗi thì không đặt lại, BUSY, nối main, điện thoại không chạm được): đạt');
+  console.log('20.6 Về mặc định (danh sách khoá cố định, giữ nguyên bộ bài/clip/mẫu/SMIX/Map LED/hàng đợi/token, Store.remove, Huỷ không đổi gì, sao lưu lỗi thì không đặt lại, BUSY, nối main, điện thoại không chạm được): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

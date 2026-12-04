@@ -60,17 +60,17 @@ const outputs = require('../main/outputs');
   assert.equal(await vis(page, '#ledSysMenu'), false, 'menu đóng sẵn');
   assert.equal(await page.getAttribute('#ledSys', 'aria-expanded'), 'false');
 
-  // 2) mở menu: đúng 7 mục cấp một, focus vào mục đầu; Test pattern gập sẵn
+  // 2) mở menu: đúng 10 mục cấp một, focus vào mục đầu; Test pattern gập sẵn
   await page.click('#ledSys'); await wait(200);
   assert.equal(await vis(page, '#ledSysMenu'), true); assert.equal(await page.getAttribute('#ledSys', 'aria-expanded'), 'true');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledSysMenu > .mitem')].map(b => b.querySelector('b').textContent)), ['Mở Map LED…', 'Test pattern ▸', 'Tự chạy…', 'Long View (L)', 'Blackout', 'Màn chờ', 'Tắt LED']);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledSysMenu > .mitem')].map(b => b.querySelector('b').textContent)), ['Mở Map LED…', 'Test pattern ▸', 'Tự chạy…', 'Ghi hình…', 'Phát lại…', 'Phát trực tiếp…', 'Long View (L)', 'Blackout', 'Màn chờ', 'Tắt LED']);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysMap', 'focus vào mục đầu');
   assert.equal(await vis(page, '#ledSysTestBox'), false, 'Test pattern gập sẵn');
   if (shots) await page.screenshot({ path: path.join(shots, 'gd17-7-menu-led.png') });
 
   // 3) mũi tên chạy vòng, Escape đóng và trả focus về nút LED ▾
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysTest');
-  await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysAuto'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLong'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysBlack');
+  await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysAuto'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysRec'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysReplay'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLive'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLong'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysBlack');
   await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysOff');
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysMap', 'chạy vòng');
   await page.keyboard.press('Escape'); await wait(80);

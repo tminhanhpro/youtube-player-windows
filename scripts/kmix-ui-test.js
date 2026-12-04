@@ -1,8 +1,8 @@
 'use strict';
-// GĐ18.3 (giao diện) — cửa sổ KMIX (renderer/kmix.html): Chromium thật + "main" giả dùng ĐÚNG main/kmix.js.
+// GĐ18.3 (giao diện) — cửa sổ SMIX (renderer/kmix.html): Chromium thật + "main" giả dùng ĐÚNG main/kmix.js.
 // Kiểm: ma trận 4 lớp × 6 cột (lớp cao ở hàng đầu), ô trống "+" mở hộp chọn clip, gán/đổi/xoá ô, bấm ô = chạy trên lớp, bấm tên cột = chạy cả cột (ô trống giữ lớp cũ),
-// Ẩn / Riêng / ■ / thanh độ mờ (không dựng lại khi đang kéo), bộ clip (đổi/thêm), Dừng hết, bàn phím (mũi tên, F2, Delete, Escape), clip bị xoá khỏi lưới, tự đóng khi rời KMIX,
-// và nút "Mở KMIX" trên dashboard (chỉ KMIX, không làm thanh trên tràn). Chỉ gọi các lệnh kmix*/getMode/clipsList, KHÔNG gọi nhạc/hàng đợi/Bàn LED (R11).
+// Ẩn / Riêng / ■ / thanh độ mờ (không dựng lại khi đang kéo), bộ clip (đổi/thêm), Dừng hết, bàn phím (mũi tên, F2, Delete, Escape), clip bị xoá khỏi lưới, tự đóng khi rời SMIX,
+// và nút "Mở SMIX" trên dashboard (chỉ SMIX, không làm thanh trên tràn). Chỉ gọi các lệnh kmix*/getMode/clipsList, KHÔNG gọi nhạc/hàng đợi/Bàn LED (R11).
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const { Kmix } = require('../main/kmix');
@@ -23,13 +23,13 @@ const { createKmixClock } = require('../main/kmixclock');
   ], max: { tabs: 8, slots: 12 } };
   const has = id => grid.tabs.some(t => t.slots.some(c => c && c.id === id));
   const km = new Kmix(store, { clipHas: has });
-  let mode = 'KMIX';
+  let mode = 'SMIX';
   let ledInfo = { effective: { canvas: { mode: 'auto' }, zones: [] } };   // 18.6: Output LED/Map LED đang dùng (main thật cũng chỉ nhận vùng có trong đây)
   const push = () => page.evaluate(v => window.__emit('kmix', v), km.view());
   const pushClips = () => page.evaluate(g => window.__emit('clips-list', g), grid);
   // 18.7: chạy ô/cột/Dừng hết đi qua đồng hồ nhịp (đúng như main thật); đồng hồ để dừng nên bấm là chạy ngay như trước
   let flight = [];
-  const clk = createKmixClock({ kmix: km, active: () => mode === 'KMIX', onKmix: () => { flight.push(push()); }, onBeat: i => { flight.push(page.evaluate(x => window.__emit('kmix-beat', x), i).catch(() => {})); } });
+  const clk = createKmixClock({ kmix: km, active: () => mode === 'SMIX', onKmix: () => { flight.push(push()); }, onBeat: i => { flight.push(page.evaluate(x => window.__emit('kmix-beat', x), i).catch(() => {})); } });
   const settle = async r => { await Promise.all(flight.splice(0)); return r; };
   await page.exposeFunction('__call', async (m, a) => {
     calls.push(m);
@@ -50,7 +50,7 @@ const { createKmixClock } = require('../main/kmixclock');
       case 'kmixDeckUse': { const r = km.deckUse(a[0]); if (!r.reason) await push(); return r; }
       case 'kmixDeckAdd': { const r = km.deckAdd(a[0]); if (!r.reason) await push(); return r; }
     }
-    throw new Error('lệnh không được gọi từ cửa sổ KMIX: ' + m);
+    throw new Error('lệnh không được gọi từ cửa sổ SMIX: ' + m);
   });
   await page.addInitScript(() => {
     const h = {}; window.__closed = 0; window.close = () => { window.__closed++; };
@@ -178,10 +178,10 @@ const { createKmixClock } = require('../main/kmixclock');
   const keep = grid; grid = { tabs: [{ id: 'tA', name: 'Nền', color: '#e53935', count: 0, slots: [null] }], max: { tabs: 8, slots: 12 } }; await pushClips();
   await cell(3, 4).click(); assert.equal(await page.locator('#pempty').isVisible(), true); await page.keyboard.press('Escape'); grid = keep; await pushClips();
 
-  // 14) rời KMIX: cửa sổ tự đóng (trạng thái KMIX không đổi)
+  // 14) rời SMIX: cửa sổ tự đóng (trạng thái SMIX không đổi)
   const before = JSON.stringify(km.get());
   assert.equal(await page.evaluate(() => window.__closed), 0); await page.evaluate(() => window.__emit('mode', 'FULL')); assert.equal(await page.evaluate(() => window.__closed), 1, 'sang FULL: đóng'); await page.evaluate(() => window.__emit('mode', 'KARAOKE')); assert.equal(await page.evaluate(() => window.__closed), 2);
-  await page.evaluate(() => window.__emit('mode', 'KMIX')); assert.equal(await page.evaluate(() => window.__closed), 2, 'KMIX: ở lại'); assert.equal(JSON.stringify(km.get()), before, 'đổi chế độ không đụng dữ liệu KMIX');
+  await page.evaluate(() => window.__emit('mode', 'SMIX')); assert.equal(await page.evaluate(() => window.__closed), 2, 'SMIX: ở lại'); assert.equal(JSON.stringify(km.get()), before, 'đổi chế độ không đụng dữ liệu SMIX');
 
   // 14b) GĐ18.4: main báo lớp bị bỏ vì vượt trần video -> cảnh báo ở thanh trạng thái + viền vàng ở tên lớp; hết vượt thì tắt
   const lid = km.get().layers.map(l => l.id);
@@ -246,12 +246,12 @@ const { createKmixClock } = require('../main/kmixclock');
   const rr = await page.evaluate(id => window.ytp.call('kmixLayerSet', [id, { zoneId: 'zMa' }]), layerIds[2]); assert.equal(rr.reason, 'NOZONE'); assert.equal(JSON.stringify(km.get().layers[2]), before2);
   await page.keyboard.press('Escape');
 
-  // 15) chỉ gọi các lệnh KMIX + đọc (R11)
+  // 15) chỉ gọi các lệnh SMIX + đọc (R11)
   const allowed = new Set(['getMode', 'clipsList', 'kmixGet', 'kmixRender', 'kmixSetAb', 'getLedOutput', 'kmixLayerSet', 'kmixCellSet', 'kmixRunCell', 'kmixRunCol', 'kmixStopLayer', 'kmixStopAll', 'kmixDeckUse', 'kmixDeckAdd', 'kmixBeatGet', 'kmixFpsGet']);
   for (const m of calls) assert.ok(allowed.has(m), 'lệnh không được phép: ' + m);
   await page.close();
 
-  // 16) cửa sổ mở khi đang ở chế độ khác KMIX thì tự đóng ngay
+  // 16) cửa sổ mở khi đang ở chế độ khác SMIX thì tự đóng ngay
   mode = 'FULL';
   const p2 = await browser.newPage({ viewport: { width: 1180, height: 640 } });
   await p2.addInitScript(() => { window.__closed = 0; window.close = () => { window.__closed++; }; const h = {}; window.ytp = { on: (c, f) => { (h[c] = h[c] || []).push(f); }, send: () => {}, call: (m, a) => window.__call(m, a || []) }; });
@@ -259,7 +259,7 @@ const { createKmixClock } = require('../main/kmixclock');
   await p2.goto('file://' + path.join(__dirname, '..', 'renderer', 'kmix.html')); await p2.waitForTimeout(200);
   assert.equal(await p2.evaluate(() => window.__closed), 1, 'mở sai chế độ thì đóng ngay'); await p2.close();
 
-  // 17) dashboard: nút "Mở KMIX" chỉ hiện ở KMIX, bấm gọi kmixOpen, thanh trên không tràn
+  // 17) dashboard: nút "Mở SMIX" chỉ hiện ở SMIX, bấm gọi kmixOpen, thanh trên không tràn
   const dcalls = [];
   for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 720]]) {
     const dp = await browser.newPage({ viewport: { width: w, height: h } });
@@ -268,18 +268,18 @@ const { createKmixClock } = require('../main/kmixclock');
     await dp.addInitScript(() => { const hd = {}; window.__emit = (c, d) => (hd[c] || []).forEach(f => f(d)); window.ytp = { on: (c, f) => { (hd[c] = hd[c] || []).push(f); return () => {}; }, send: () => {}, call: (m, a) => window.__dcall(m, a || []) }; });
     await dp.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html')); await dp.waitForTimeout(500);
     const vis = () => dp.$eval('#kmixOpen', e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
-    assert.equal(await vis(), false, `${w}px KARAOKE: không thấy nút Mở KMIX (R1)`);
-    await dp.evaluate(() => window.__emit('mode', 'FULL')); await dp.waitForTimeout(80); assert.equal(await vis(), false, `${w}px FULL: không thấy nút Mở KMIX`);
-    await dp.evaluate(() => window.__emit('mode', 'KMIX')); await dp.waitForTimeout(120); assert.equal(await vis(), true, `${w}px KMIX: thấy nút Mở KMIX`);
+    assert.equal(await vis(), false, `${w}px KARAOKE: không thấy nút Mở SMIX (R1)`);
+    await dp.evaluate(() => window.__emit('mode', 'FULL')); await dp.waitForTimeout(80); assert.equal(await vis(), false, `${w}px FULL: không thấy nút Mở SMIX`);
+    await dp.evaluate(() => window.__emit('mode', 'SMIX')); await dp.waitForTimeout(120); assert.equal(await vis(), true, `${w}px SMIX: thấy nút Mở SMIX`);
     const m = await dp.evaluate(() => { const top = document.querySelector('header.top'); const kids = [...top.children].filter(e => e.getBoundingClientRect().width > 0 && !e.classList.contains('grow')).map(e => e.getBoundingClientRect()); return { sw: top.scrollWidth, cw: top.clientWidth, h: top.getBoundingClientRect().height, kids: kids.map(b => [b.left, b.right, b.top, b.bottom]), vw: innerWidth }; });
-    assert.ok(m.sw <= m.cw + 1, `${w}px KMIX: thanh trên tràn ngang (${m.sw} > ${m.cw})`);
-    for (let i = 1; i < m.kids.length; i++) assert.ok(m.kids[i][0] >= m.kids[i - 1][1] - 1, `${w}px KMIX: nút chồng nhau ở mục ${i}`);
-    for (const k of m.kids) assert.ok(k[3] - k[2] <= m.h + 1 && k[1] <= m.vw + 1, `${w}px KMIX: nút xuống dòng hoặc ra ngoài cửa sổ`);
+    assert.ok(m.sw <= m.cw + 1, `${w}px SMIX: thanh trên tràn ngang (${m.sw} > ${m.cw})`);
+    for (let i = 1; i < m.kids.length; i++) assert.ok(m.kids[i][0] >= m.kids[i - 1][1] - 1, `${w}px SMIX: nút chồng nhau ở mục ${i}`);
+    for (const k of m.kids) assert.ok(k[3] - k[2] <= m.h + 1 && k[1] <= m.vw + 1, `${w}px SMIX: nút xuống dòng hoặc ra ngoài cửa sổ`);
     if (w === 1920) { await dp.click('#kmixOpen'); await dp.waitForTimeout(80); assert.ok(dcalls.includes('kmixOpen'), 'bấm nút gọi kmixOpen'); }
     await dp.close();
   }
 
   assert.deepEqual(errors, [], 'không có lỗi trang: ' + errors.join(' | '));
   await browser.close();
-  console.log('18.3 giao diện KMIX (ma trận 4×6, gán/đổi/xoá ô, chạy ô + cột, Ẩn/Riêng/■/độ mờ, bộ clip, Dừng hết, bàn phím, clip bị xoá, tự đóng khi rời KMIX, nút Mở KMIX chỉ ở KMIX, R11): đạt');
+  console.log('18.3 giao diện SMIX (ma trận 4×6, gán/đổi/xoá ô, chạy ô + cột, Ẩn/Riêng/■/độ mờ, bộ clip, Dừng hết, bàn phím, clip bị xoá, tự đóng khi rời SMIX, nút Mở SMIX chỉ ở SMIX, R11): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

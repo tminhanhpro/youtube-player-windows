@@ -53,9 +53,9 @@ console.log('16.9c giao diện không tự tạo được clip tpl qua prepClip:
   assert.equal(mx.state().preview.clipId, r.id); assert.equal(mx.state().onAir, 'K', 'chỉ soi trước, chưa lên sóng');
   // resolve ném lỗi -> INVALID, không văng
   const bad = createStager({ resolve: () => { throw new Error('boom'); }, mixer: mx, getMode: () => 'FULL' }); assert.deepEqual(bad.toPreview({}), { ok: false, reason: 'INVALID' });
-  // KMIX cũng dùng được Bàn LED
-  mode = 'KMIX'; assert.ok(st.toPreview(draftOf('tan-hon-vang')).ok);
-  console.log('16.9c toPreview: KARAOKE từ chối, mẫu hỏng báo INVALID, FULL/KMIX lên Preview (chưa lên sóng): đạt');
+  // SMIX cũng dùng được Bàn LED
+  mode = 'SMIX'; assert.ok(st.toPreview(draftOf('tan-hon-vang')).ok);
+  console.log('16.9c toPreview: KARAOKE từ chối, mẫu hỏng báo INVALID, FULL/SMIX lên Preview (chưa lên sóng): đạt');
 }
 
 // 5) từ Preview bấm CUT / FADE / Quick Play / T-bar: clip tpl đi tiếp lên LED như clip thường

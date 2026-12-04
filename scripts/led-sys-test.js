@@ -11,9 +11,9 @@ assert.ok(/class="leddrawer full-only"/.test(drawer), 'Bàn LED vẫn chỉ ở 
 assert.ok(drawer.includes('id="ledSys"') && drawer.includes('id="ledSysMenu"'), 'nút LED ▾ + menu nằm trong Bàn LED');
 assert.equal((html.match(/id="ledSys"/g) || []).length, 1, 'chỉ một nút LED ▾');
 const menu = drawer.slice(drawer.indexOf('id="ledSysMenu"'), drawer.indexOf('</div></span>', drawer.indexOf('id="ledSysMenu"')));
-const order = ['ledSysMap', 'ledSysTest', 'ledSysAuto', 'ledSysLong', 'ledSysBlack', 'ledSysStandby', 'ledSysOff'];
-const pos = order.map(id => menu.indexOf('id="' + id + '"')); assert.ok(pos.every(p => p > 0) && pos.every((p, i) => !i || p > pos[i - 1]), '7 mục: Mở Map LED · Test pattern · Tự chạy (21A.3) · Long View (21L.2) · Blackout · Màn chờ · Tắt LED');
-assert.equal((menu.match(/class="mitem nav"/g) || []).length, 7, 'đúng 7 mục cấp một (5 mục của GĐ17.7 + Long View của 21L.2 + Tự chạy của 21A.3)');
+const order = ['ledSysMap', 'ledSysTest', 'ledSysAuto', 'ledSysRec', 'ledSysReplay', 'ledSysLive', 'ledSysLong', 'ledSysBlack', 'ledSysStandby', 'ledSysOff'];
+const pos = order.map(id => menu.indexOf('id="' + id + '"')); assert.ok(pos.every(p => p > 0) && pos.every((p, i) => !i || p > pos[i - 1]), '10 mục: Mở Map LED · Test pattern · Tự chạy (21A.3) · Ghi hình (21G.4) · Phát lại (21R.3) · Phát trực tiếp (21P.4) · Long View (21L.2) · Blackout · Màn chờ · Tắt LED');
+assert.equal((menu.match(/class="mitem nav"/g) || []).length, 10, 'đúng 10 mục cấp một (5 mục của GĐ17.7 + Long View của 21L.2 + Tự chạy của 21A.3 + Ghi hình của 21G.4 + Phát lại của 21R.3 + Phát trực tiếp của 21P.4)');
 assert.ok(/hidden>/.test(drawer.slice(drawer.indexOf('id="ledSysMenu"'), drawer.indexOf('id="ledSysMenu"') + 200)), 'menu đóng sẵn');
 for (const b of drawer.match(/<button [^>]*id="ledSys\w*"[^>]*>/g)) { assert.ok(/class="[^"]*\bnav\b/.test(b), 'có class nav (R7): ' + b.slice(0, 60)); assert.ok(/title="[^"]+"/.test(b), 'có title tiếng Việt (R7)'); }
 // R2: thanh trên (header.top) không thêm nút nào

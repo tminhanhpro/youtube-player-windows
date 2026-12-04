@@ -1,8 +1,8 @@
 'use strict';
-// GĐ18.3 — Cửa sổ KMIX (cửa sổ riêng, mở bằng nút "Mở KMIX" ở chế độ KMIX).
+// GĐ18.3 — Cửa sổ SMIX (cửa sổ riêng, mở bằng nút "Mở SMIX" ở chế độ SMIX).
 // Ma trận lớp × cột (mặc định 4 × 6): bấm ô = chạy clip của ô đó trên lớp, bấm tên cột = chạy cả cột. Mỗi lớp chỉ có: tên, nút Ẩn, nút Riêng, nút ■ dừng, một thanh độ mờ.
 // Blend, bus A/B, vùng LED sẽ nằm trong ⚙ của lớp (18.4–18.6). Trạng thái thật nằm ở main (main/kmix.js); cửa sổ chỉ gửi lệnh và vẽ lại theo kênh 'kmix'.
-// Cửa sổ này KHÔNG đụng nhạc, hàng đợi, Bàn LED (R11). Rời chế độ KMIX thì tự đóng (trạng thái vẫn ở main).
+// Cửa sổ này KHÔNG đụng nhạc, hàng đợi, Bàn LED (R11). Rời chế độ SMIX thì tự đóng (trạng thái vẫn ở main).
 const bridge = window.ytp;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -423,9 +423,9 @@ bridge.on('kmix-beat', setBeat);
 bridge.on('kmix-fps', setFps);
 bridge.on('led-output', setZones);
 bridge.on('clips-list', setClips);
-bridge.on('mode', m => { if (m !== 'KMIX') window.close(); });   // rời KMIX: đóng cửa sổ, trạng thái giữ ở main
+bridge.on('mode', m => { if (m !== 'SMIX') window.close(); });   // rời SMIX: đóng cửa sổ, trạng thái giữ ở main
 (async () => {
-  const m = await call('getMode'); if (typeof m === 'string' && m !== 'KMIX') { window.close(); return; }
+  const m = await call('getMode'); if (typeof m === 'string' && m !== 'SMIX') { window.close(); return; }
   setClips(await call('clipsList'));
   setZones(await call('getLedOutput'));
   setRender(await call('kmixRender'));

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * GĐ18.7 — ĐỒNG HỒ NHỊP CỦA KMIX: nối `Kmix` (main/kmix.js) với `createBeat` (main/beat.js). LOGIC THUẦN (không Electron): đồng hồ và hẹn giờ nhận từ ngoài nên test bằng node.
+ * GĐ18.7 — ĐỒNG HỒ NHỊP CỦA SMIX: nối `Kmix` (main/kmix.js) với `createBeat` (main/beat.js). LOGIC THUẦN (không Electron): đồng hồ và hẹn giờ nhận từ ngoài nên test bằng node.
  *
  *   const clk = createKmixClock({ kmix, active, onKmix, onBeat, now?, setTimer?, clearTimer? })
  *   clk.info()                       // { running, bpm, n, bar, beat, beatsPerBar, quant, pending, autoEvery }
@@ -13,7 +13,7 @@
  *    sau "Dừng hết" thì yên lặng cho tới khi người dùng chạy một ô/cột (không tự bật lại hình vừa tắt).
  *  - Bám nhịp: bấm ô/cột khi đồng hồ đang chạy và quant ≠ 'none' thì lệnh xếp hàng, chạy ở nhịp / nhịp 1 của ô nhịp kế. Lỗi (ô trống, ngoài phạm vi) vẫn báo NGAY.
  *    Lệnh xếp hàng nhớ bộ clip lúc bấm. "Dừng hết" huỷ lệnh đang chờ. Đồng hồ dừng thì lệnh đang chờ chạy luôn (beat.stop).
- *  - Không ở chế độ KMIX (active() = false) thì đồng hồ tự dừng ở nhịp kế tiếp, không chuyển cột; lệnh đang chờ bị huỷ.
+ *  - Không ở chế độ SMIX (active() = false) thì đồng hồ tự dừng ở nhịp kế tiếp, không chuyển cột; lệnh đang chờ bị huỷ.
  *  - Mọi hàm ghi không ném lỗi: trả { reason } như Kmix (null = xong).
  */
 const { createBeat, crossed } = require('./beat');
@@ -48,7 +48,7 @@ function createKmixClock(o) {
     const c = check(); if (c.reason) return c;
     const q = quantNow();
     if (q === 'none') { const r = go(); if (r.reason === null) changed(); return r; }
-    beat.queue(() => { if (!active()) return;   // beat.js chạy lệnh chờ TRƯỚC khi báo nhịp: rời KMIX rồi thì lệnh cuối cũng không chạy
+    beat.queue(() => { if (!active()) return;   // beat.js chạy lệnh chờ TRƯỚC khi báo nhịp: rời SMIX rồi thì lệnh cuối cũng không chạy
       const r = go(); if (r && r.reason === null) changed(); });
     notify();
     return { reason: null, queued: q };

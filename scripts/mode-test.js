@@ -1,5 +1,5 @@
 'use strict';
-// GĐ11 — 3 chế độ giao diện (KARAOKE · FULL · KMIX). Không cần Electron, không cần mạng.
+// GĐ11 — 3 chế độ giao diện (KARAOKE · FULL · SMIX). Không cần Electron, không cần mạng.
 const assert = require('assert'), path = require('path'), fs = require('fs'), os = require('os');
 const { Store, Settings, UI_MODES, normMode } = require('../main/store');
 
@@ -7,25 +7,25 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
 
 // 11.1 — uiMode trong Settings
 {
-  assert.deepEqual(UI_MODES, ['KARAOKE', 'FULL', 'KMIX'], 'đúng 3 chế độ, KARAOKE đứng đầu');
+  assert.deepEqual(UI_MODES, ['KARAOKE', 'FULL', 'SMIX'], 'đúng 3 chế độ, KARAOKE đứng đầu');
   const dir = tmp();
   let store = new Store(dir), st = new Settings(store);
   assert.equal(st.uiMode, 'KARAOKE', 'mặc định = KARAOKE (người dùng cũ thấy y như cũ)');
   assert.equal(store.get('uiMode', null), null, 'đọc không tự ghi vào settings.json');
   for (const m of UI_MODES) { st.uiMode = m; assert.equal(st.uiMode, m); }
   // giá trị lạ -> KARAOKE
-  for (const bad of ['', 'full', 'Karaoke', 'LED', ' FULL', null, undefined, 0, 1, true, {}, [], ['FULL'], 'KMIX\n']) {
+  for (const bad of ['', 'full', 'Karaoke', 'LED', ' FULL', null, undefined, 0, 1, true, {}, [], ['FULL'], 'SMIX\n']) {
     st.uiMode = 'FULL'; st.uiMode = bad;
     assert.equal(st.uiMode, 'KARAOKE', 'giá trị lạ phải về KARAOKE: ' + JSON.stringify(bad));
   }
   // file settings.json bị sửa tay thành giá trị lạ: vẫn đọc ra KARAOKE
   store.set('uiMode', 'HACK'); assert.equal(st.uiMode, 'KARAOKE');
   store.set('uiMode', 42); assert.equal(st.uiMode, 'KARAOKE');
-  assert.equal(normMode('KMIX'), 'KMIX'); assert.equal(normMode('x'), 'KARAOKE');
+  assert.equal(normMode('SMIX'), 'SMIX'); assert.equal(normMode('x'), 'KARAOKE');
   // nhớ lại sau khi mở lại app
-  st.uiMode = 'KMIX'; store.flush();
+  st.uiMode = 'SMIX'; store.flush();
   store = new Store(dir); st = new Settings(store);
-  assert.equal(st.uiMode, 'KMIX', 'mở lại app vẫn nhớ chế độ');
+  assert.equal(st.uiMode, 'SMIX', 'mở lại app vẫn nhớ chế độ');
   // settings.json cũ (chưa có key uiMode) vẫn chạy bình thường, các cài đặt khác không đổi
   const old = tmp();
   fs.writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ theme: 'light', gridCols: 2, token: 'abc' }));
@@ -43,13 +43,13 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
   assert.equal(api.set('FULL'), 'FULL'); assert.equal(api.get(), 'FULL'); assert.deepEqual(sent, ['FULL'], 'đổi chế độ thì báo đúng một lần');
   assert.equal(st.uiMode, 'FULL', 'đã ghi vào cài đặt');
   api.set('FULL'); assert.deepEqual(sent, ['FULL'], 'đặt lại đúng chế độ đang dùng: không báo lại');
-  assert.equal(api.set('KMIX'), 'KMIX'); assert.equal(api.set('KARAOKE'), 'KARAOKE'); assert.deepEqual(sent, ['FULL', 'KMIX', 'KARAOKE']);
+  assert.equal(api.set('SMIX'), 'SMIX'); assert.equal(api.set('KARAOKE'), 'KARAOKE'); assert.deepEqual(sent, ['FULL', 'SMIX', 'KARAOKE']);
   // giá trị lạ: giữ nguyên chế độ cũ, không báo, không ghi
-  api.set('KMIX'); sent.length = 0;
+  api.set('SMIX'); sent.length = 0;
   for (const bad of ['', 'full', 'LED', null, undefined, 5, {}, ['FULL']]) {
-    assert.equal(api.set(bad), 'KMIX', 'giá trị lạ không đổi chế độ: ' + JSON.stringify(bad));
+    assert.equal(api.set(bad), 'SMIX', 'giá trị lạ không đổi chế độ: ' + JSON.stringify(bad));
   }
-  assert.equal(api.get(), 'KMIX'); assert.deepEqual(sent, []);
+  assert.equal(api.get(), 'SMIX'); assert.deepEqual(sent, []);
   // không có onChange vẫn chạy
   assert.equal(createModeApi(st).set('FULL'), 'FULL');
   // main.js đã nối vào methods + broadcast kênh 'mode'
@@ -89,15 +89,15 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
   const { createModeApi } = require('../main/modes');
   const dir = tmp();
   let store = new Store(dir), api = createModeApi(new Settings(store), () => {});
-  api.set('KMIX'); store.flush();                       // app đóng: before-quit gọi store.flush()
+  api.set('SMIX'); store.flush();                       // app đóng: before-quit gọi store.flush()
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
-  assert.equal(saved.uiMode, 'KMIX', 'settings.json có uiMode');
+  assert.equal(saved.uiMode, 'SMIX', 'settings.json có uiMode');
   store = new Store(dir); api = createModeApi(new Settings(store), () => {});   // app mở lại
-  assert.equal(api.get(), 'KMIX', 'mở lại app: nhớ KMIX');
+  assert.equal(api.get(), 'SMIX', 'mở lại app: nhớ SMIX');
   api.set('KARAOKE'); store.flush(); store = new Store(dir);
   assert.equal(createModeApi(new Settings(store)).get(), 'KARAOKE', 'đổi về KARAOKE cũng được nhớ');
   // file hỏng/sửa tay: không làm app lỗi, về KARAOKE
-  fs.writeFileSync(path.join(dir, 'settings.json'), '{"uiMode":"KMIX"');   // JSON cụt
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{"uiMode":"SMIX"');   // JSON cụt
   assert.equal(createModeApi(new Settings(new Store(dir))).get(), 'KARAOKE');
   console.log('11.5 nhớ chế độ khi mở lại app: đạt');
 }
@@ -131,31 +131,31 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
     const music = () => { const s = ctl.snapshot(); return JSON.stringify({ cur: s.current && s.current.itemId, q: (s.queue || []).map(i => i.itemId), paused: s.paused, vol: s.volume }); };
     const before = music(); assert.ok(JSON.parse(before).q.length >= 2, 'có bài chờ để so sánh');
     // đổi chế độ
-    for (const m of ['FULL', 'KMIX', 'KARAOKE', 'FULL']) {
+    for (const m of ['FULL', 'SMIX', 'KARAOKE', 'FULL']) {
       r = await call('POST', '/api/mode', { mode: m }); assert.equal(r.s, 200, m); assert.deepEqual(r.b, { mode: m });
       assert.equal(st.uiMode, m, 'đã ghi vào cài đặt'); assert.equal((await call('GET', '/api/mode')).b.mode, m);
     }
-    assert.deepEqual(sent, ['FULL', 'KMIX', 'KARAOKE', 'FULL'], 'mỗi lần đổi báo đúng một lần (để cửa sổ máy tính đổi theo)');
+    assert.deepEqual(sent, ['FULL', 'SMIX', 'KARAOKE', 'FULL'], 'mỗi lần đổi báo đúng một lần (để cửa sổ máy tính đổi theo)');
     assert.equal(music(), before, 'R11: đổi chế độ qua điện thoại không đụng nhạc/hàng đợi/âm lượng');
     // đặt lại đúng chế độ đang dùng: 200 nhưng không báo lại
     r = await call('POST', '/api/mode', { mode: 'FULL' }); assert.equal(r.s, 200); assert.equal(sent.length, 4);
     // giá trị lạ: 400, giữ nguyên, không báo
-    for (const bad of [{ mode: 'full' }, { mode: 'LED' }, { mode: '' }, { mode: null }, { mode: 5 }, { mode: ['KMIX'] }, {}, { m: 'KMIX' }]) {
+    for (const bad of [{ mode: 'full' }, { mode: 'LED' }, { mode: '' }, { mode: null }, { mode: 5 }, { mode: ['SMIX'] }, {}, { m: 'SMIX' }]) {
       r = await call('POST', '/api/mode', bad); assert.equal(r.s, 400, JSON.stringify(bad)); assert.equal(r.b.error.code, 'INVALID_MODE');
     }
     r = await call('POST', '/api/mode', '{hỏng'); assert.equal(r.s, 400); assert.equal(r.b.error.code, 'INVALID_BODY');
-    r = await call('POST', '/api/mode', 'mode=KMIX', { 'content-type': 'text/plain' }); assert.equal(r.s, 415);
+    r = await call('POST', '/api/mode', 'mode=SMIX', { 'content-type': 'text/plain' }); assert.equal(r.s, 415);
     assert.equal(st.uiMode, 'FULL'); assert.equal(sent.length, 4, 'giá trị lạ không đổi và không báo');
     // origin lạ (trang web khác gửi lén): 403, không đổi
-    r = await call('POST', '/api/mode', { mode: 'KMIX' }, { origin: 'http://evil.example' }); assert.equal(r.s, 403); assert.equal(r.b.error.code, 'BAD_ORIGIN');
-    r = await call('POST', '/api/mode', { mode: 'KMIX' }, { origin: 'http://127.0.0.1:' + port }); assert.equal(r.s, 200, 'origin trùng host thì được');
+    r = await call('POST', '/api/mode', { mode: 'SMIX' }, { origin: 'http://evil.example' }); assert.equal(r.s, 403); assert.equal(r.b.error.code, 'BAD_ORIGIN');
+    r = await call('POST', '/api/mode', { mode: 'SMIX' }, { origin: 'http://127.0.0.1:' + port }); assert.equal(r.s, 200, 'origin trùng host thì được');
     r = await call('POST', '/api/mode', { mode: 'FULL' });
     // đường con / phương thức lạ
     assert.equal((await call('GET', '/api/mode/x')).s, 404);
     assert.equal((await call('DELETE', '/api/mode')).s, 404);
     // /api/state kèm mode: điện thoại biết chế độ ở lần hỏi kế tiếp
     r = await call('GET', '/api/state'); assert.equal(r.s, 200); assert.equal(r.b.mode, 'FULL'); assert.ok(r.b.state, 'vẫn còn state như cũ');
-    await call('POST', '/api/mode', { mode: 'KMIX' }); assert.equal((await call('GET', '/api/state')).b.mode, 'KMIX');
+    await call('POST', '/api/mode', { mode: 'SMIX' }); assert.equal((await call('GET', '/api/state')).b.mode, 'SMIX');
     // server không có modeApi (bản cũ/test cũ): /api/mode = 404, /api/state không có mode, không lỗi
     const srv2 = new KaraokeServer({ ctl, settings: st, store, webDir: path.join(__dirname, '..', 'web'), uiDir: path.join(__dirname, '..', 'renderer') });
     const port2 = await srv2.listen();
@@ -175,9 +175,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
   {
     const g = fs.readFileSync(path.join(__dirname, '..', 'HUONG_DAN_WINDOWS.md'), 'utf8');
     assert.ok(/^- \[x\] GĐ11:/m.test(g), 'tiến độ có dòng GĐ11');
-    const i = g.indexOf('## Chế độ làm việc (KARAOKE · FULL · KMIX)'); assert.ok(i >= 0, 'có mục Chế độ làm việc');
+    const i = g.indexOf('## Chế độ làm việc (KARAOKE · FULL · SMIX)'); assert.ok(i >= 0, 'có mục Chế độ làm việc');
     const sec = g.slice(i, g.indexOf('\n## ', i + 5));
-    for (const w of ['KARAOKE', 'FULL', 'KMIX', 'Enter', 'Escape', '/api/mode', 'uiMode', 'ledDrawerOpen', 'không đụng vào nhạc']) assert.ok(sec.includes(w), 'mục Chế độ nhắc tới: ' + w);
+    for (const w of ['KARAOKE', 'FULL', 'SMIX', 'Enter', 'Escape', '/api/mode', 'uiMode', 'ledDrawerOpen', 'không đụng vào nhạc']) assert.ok(sec.includes(w), 'mục Chế độ nhắc tới: ' + w);
     console.log('11.8 tài liệu HUONG_DAN_WINDOWS.md (mục Chế độ): đạt');
   }
   console.log('mode-test OK');

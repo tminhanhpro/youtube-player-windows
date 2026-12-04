@@ -16,7 +16,7 @@ const assert = require('assert');
   await page.waitForTimeout(200);
   assert.ok((await page.evaluate(() => window.__sent)).some(m => m[0] === 'player-ready'), 'báo sẵn sàng');
   await page.evaluate(() => window.__emit('state', { snap: { state: 'IDLE' } }));
-  assert.ok((await page.locator('#idleText').textContent()).includes('Youtube Player'));
+  assert.ok((await page.locator('#idleText').textContent()).includes('Chọn bài trên máy tính'));
   assert.equal(await page.locator('#idle').evaluate(e => e.classList.contains('off')), false);
   await page.screenshot({ path: '/tmp/tv-idle.png' });
   await page.evaluate(() => window.__emit('state', { snap: { state: 'PLAYING' } }));

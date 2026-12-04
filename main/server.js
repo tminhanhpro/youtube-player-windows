@@ -15,7 +15,7 @@ const { Soundboard } = require('./sfx');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon'
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'
 };
 
 const REMOTE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.ytimg.com data:; " +
@@ -161,7 +161,7 @@ class KaraokeServer {
       this.noteFailure(ip);
       if (uri === '/') {
         const page = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
-          "<body style='font:20px sans-serif;padding:24px'><h2>Youtube Player</h2>" +
+          "<body style='font:20px sans-serif;padding:24px'><h2>SLED Control Center</h2>" +
           '<p>Hãy quét mã QR trên máy tính để kết nối.<br>Scan the QR code on the computer.</p></body>';
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
         return res.end(page);
@@ -398,7 +398,7 @@ class KaraokeServer {
       throw new ApiError(404, 'NOT_FOUND', 'Not found');
     }
 
-    // chế độ giao diện KARAOKE | FULL | KMIX (GĐ11.6). Chỉ đọc/ghi chế độ: tuyệt đối không đụng nhạc, hàng đợi hay màn hình (R11).
+    // chế độ giao diện KARAOKE | FULL | SMIX (GĐ11.6). Chỉ đọc/ghi chế độ: tuyệt đối không đụng nhạc, hàng đợi hay màn hình (R11).
     // POST đã qua kiểm tra origin ở đầu api(). Giá trị lạ: 400, giữ nguyên chế độ cũ.
     if (p0 === 'mode' && !p1) {
       const mo = this.modeApi;

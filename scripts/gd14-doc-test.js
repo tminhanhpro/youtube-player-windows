@@ -42,7 +42,7 @@ const sv = read('main/server.js');
 for (const w of ["p0 === 'mixer'", "'NOT_LED_MODE'", "'CLIP_MISSING'", "this.ledTimes.length >= 5", "p1 === 'take' || p1 === 'tok'"]) assert.ok(sv.includes(w), 'server có: ' + w);
 for (const w of ['GET /api/mixer', 'POST /api/mixer/take', 'POST /api/mixer/tok', '409', 'NOT_LED_MODE', 'CLIP_MISSING', '5 lần', '3 giây', 'viền đỏ', 'không** thấy đường dẫn file', 'Bấm quá nhanh, thử lại']) assert.ok(sec.includes(w), 'tài liệu điện thoại: ' + w);
 const web = read('web/app.js'), wi = read('web/index.html');
-assert.ok(web.includes("'Bấm quá nhanh, thử lại'") || web.includes('Bấm quá nhanh, thử lại'), 'điện thoại có câu bấm quá nhanh'); assert.ok(wi.includes('id="sheet-led"') && /class="sheet led-only"/.test(wi), 'trang điện thoại có bảng LED chỉ hiện ở FULL/KMIX');
+assert.ok(web.includes("'Bấm quá nhanh, thử lại'") || web.includes('Bấm quá nhanh, thử lại'), 'điện thoại có câu bấm quá nhanh'); assert.ok(wi.includes('id="sheet-led"') && /class="sheet led-only"/.test(wi), 'trang điện thoại có bảng LED chỉ hiện ở FULL/SMIX');
 assert.ok(read('web/styles.css').includes('.lslot.live{border-color:#d32f2f'), 'ô đang chiếu trên điện thoại viền đỏ');
 
 // 6) Kịch bản: 5 loại lá bài, có Clip LED; câu "4 loại" cũ đã bỏ
@@ -52,15 +52,15 @@ assert.ok(/clip: 'Clip LED'/.test(dj), 'giao diện Kịch bản có loại Clip
 for (const w of ['Ở chế độ KARAOKE không có Bàn LED', 'đổi sang FULL', 'không bị đánh dấu', 'Bị mất', 'Nạp cả bộ vào hàng đợi']) assert.ok(sec.includes(w), 'mục lưới clip nhắc Kịch bản: ' + w);
 assert.ok(read('main/deckrun.js').includes('Chế độ KARAOKE không có Bàn LED: đổi sang FULL'), 'deckrun báo đúng câu');
 
-// 7) tải về làm clip LED: tài liệu = code (menu chỉ ở FULL/KMIX, ô trống đầu tiên của tab đang mở, các lý do)
-assert.ok(/uiMode !== 'KARAOKE' \? \[\{ icon: 'download', label: 'Tải về làm clip LED'/.test(dj), 'menu chỉ có ở FULL/KMIX');
+// 7) tải về làm clip LED: tài liệu = code (menu chỉ ở FULL/SMIX, ô trống đầu tiên của tab đang mở, các lý do)
+assert.ok(/uiMode !== 'KARAOKE' \? \[\{ icon: 'download', label: 'Tải về làm clip LED'/.test(dj), 'menu chỉ có ở FULL/SMIX');
 for (const w of ['chuột phải', 'ô trống đầu tiên của tab đang mở', 'Nền LED', 'Thêm thể loại gợi ý', 'hàng tải', '403', 'đã đầy 12 ô', 'chỉ có tiếng']) assert.ok(sec.includes(w), 'tài liệu tải clip: ' + w);
 const dc = read('main/data.js'); assert.ok(dc.includes("name: 'Nền LED'"), 'có thể loại Nền LED');
 for (const w of ['FULL', 'NO_TAB', 'AUDIO']) assert.ok(read('main/clipdl.js').includes(w), 'clipdl có lý do ' + w);
 assert.ok(dj.includes('chỉ có tiếng, không dùng làm clip LED được'), 'code báo bài chỉ có tiếng');
 
 // 8) mục Chế độ không còn câu cũ về điện thoại
-assert.ok(!g.includes('Hiện chưa có nút mới nào trên điện thoại'), 'đã bỏ câu cũ'); assert.ok(g.includes('nút **LED** (lưới clip) chỉ hiện ở FULL/KMIX'), 'mục Chế độ nhắc nút LED trên điện thoại');
+assert.ok(!g.includes('Hiện chưa có nút mới nào trên điện thoại'), 'đã bỏ câu cũ'); assert.ok(g.includes('nút **LED** (lưới clip) chỉ hiện ở FULL/SMIX'), 'mục Chế độ nhắc nút LED trên điện thoại');
 assert.ok(g.includes('Lưới 12 clip nằm ngay dưới ngăn này'), 'mục Bàn LED trỏ tới lưới clip'); assert.ok(g.includes('**GĐ13 đã xong.**'), 'GĐ13 vẫn ghi đã xong');
 assert.ok(sec.includes('**GĐ14 đã xong.**'), 'mục lưới clip ghi GĐ14 đã xong');
 
@@ -71,5 +71,5 @@ for (const t of ['clips-ui-test', 'clips-go-ui-test', 'clips-keys-ui-test', 'cli
 for (const t of ['clips-test', 'clipdl-test', 'clips-main-test', 'thumbs-test', 'clips-take-test', 'clips-preload-test', 'mixer-remote-test', 'deck-clip-test', 'gd14-doc-test', 'clips-ui-test', 'clips-go-ui-test', 'clips-keys-ui-test', 'clips-preload-ui-test', 'mixer-remote-ui-test', 'deck-clip-ui-test', 'clipdl-ui-test', 'clips-chain-ui-test']) assert.ok(fs.existsSync(path.join(__dirname, t + '.js')), 'có file scripts/' + t + '.js');
 
 // 10) ảnh nghiệm thu giao diện (R10): lưới clip + KARAOKE vẫn y như cũ
-for (const f of ['gd14-luoi-clip-1920x1080.png', 'gd14-luoi-clip-1280x720.png', 'karaoke-1920x1080.png', 'karaoke-1280x720.png', 'led-drawer-closed-1920x1080.png']) assert.ok(process.env.CI || fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
+for (const f of ['gd14-luoi-clip-1920x1080.png', 'gd14-luoi-clip-1280x720.png', 'karaoke-1920x1080.png', 'karaoke-1280x720.png', 'led-drawer-closed-1920x1080.png']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
 console.log('14.11 tài liệu GĐ14 (tiến độ, mục lưới clip khớp giao diện + hằng số + phím + API điện thoại, Kịch bản 5 loại, tải về làm clip, test nằm trong chuỗi, ảnh nghiệm thu): đạt');

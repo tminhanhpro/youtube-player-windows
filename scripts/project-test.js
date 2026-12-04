@@ -75,11 +75,11 @@ assert.equal(JSON.stringify(store0.raw), snap, 'parse không đụng store');
   assert.equal(x.project.decks[0].cards.length, dataA.decks[0].cards.length + 1, 'lá trùng id vẫn được giữ'); assert.equal(new Set(x.project.decks[0].cards.map(c => c.id)).size, x.project.decks[0].cards.length);
   assert.equal(x.project.clips.tabs.length, dataA.clips.tabs.length + 1, 'tab trùng id vẫn được giữ'); const ids = x.project.clips.tabs.flatMap(t => t.slots.filter(Boolean).map(c => c.id));
   assert.equal(ids.length, 6, '3 clip gốc + 3 clip trùng'); assert.equal(new Set(ids).size, 6, 'id clip duy nhất toàn dự án'); assert.equal(x.dropped.clips, 0); assert.ok(x.reid >= 6, 'đếm số id được cấp lại (' + x.reid + ')');
-  assert.equal(x.project.clips.tabs[0].id, dataA.clips.tabs[0].id, 'mục đầu giữ id cũ'); assert.deepEqual(x.project.kmix, dataA.kmix, 'KMIX vẫn trỏ đúng clip gốc');
+  assert.equal(x.project.clips.tabs[0].id, dataA.clips.tabs[0].id, 'mục đầu giữ id cũ'); assert.deepEqual(x.project.kmix, dataA.kmix, 'SMIX vẫn trỏ đúng clip gốc');
 }
-{ // KMIX trỏ tới clip không có trong dự án -> ô trống
+{ // SMIX trỏ tới clip không có trong dự án -> ô trống
   const raw = JSON.parse(text); raw.clips = { tabs: [] }; const x = P.parse(JSON.stringify(raw));
-  assert.equal(x.ok, true); assert.deepEqual(x.project.kmix.decks[0].cells, {}, 'clip không còn thì ô KMIX trống'); assert.equal(x.project.clips.tabs.length, 3, 'không có tab hợp lệ -> 3 tab trống mặc định');
+  assert.equal(x.ok, true); assert.deepEqual(x.project.kmix.decks[0].cells, {}, 'clip không còn thì ô SMIX trống'); assert.equal(x.project.clips.tabs.length, 3, 'không có tab hợp lệ -> 3 tab trống mặc định');
 }
 { // giới hạn số lượng
   const raw = JSON.parse(text); raw.decks = Array.from({ length: 80 }, (_, i) => ({ id: 'd' + String(i).padStart(5, '0'), name: 'Bộ ' + i, cards: [] }));

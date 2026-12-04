@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Menu, shell, screen, dialog, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, screen, dialog, session, desktopCapturer, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -28,6 +28,12 @@ const { DownloadService } = require('./dlservice');
 const { createModeApi } = require('./modes');
 const { Mixer, prepClip, normClip, tplClip, fxClip } = require('./mixer');
 const recorderMod = require('./recorder');   // GĐ21G.2: bộ ghi file của Ghi hình (nối từng mảnh 1 giây thẳng vào file)
+const replaycmdMod = require('./replaycmd');   // GĐ21R.4: lệnh Phát lại gửi riêng cho cửa sổ TV
+const replayconfMod = require('./replayconf');   // GĐ21R.3: cài đặt Phát lại (số giây bộ đệm, tốc độ)
+const liveconfMod = require('./liveconf');   // GĐ21P.1: cài đặt Phát trực tiếp + khoá luồng mã hoá
+const livecmdMod = require('./livecmd');   // GĐ21P.2: tìm ffmpeg + dựng dòng lệnh phát
+const livesinkMod = require('./livesink');   // GĐ21P.3: bộ phát (tiến trình ffmpeg, stdin, Dừng, nối lại)
+const recconfMod = require('./recconf');   // GĐ21G.3: cài đặt Ghi hình (chất lượng, tự cắt file, thư mục lưu)
 const captureMod = require('./capture');   // GĐ21R.1: nguồn capture dùng chung (Ghi hình / Phát lại / Phát trực tiếp): CHỈ cửa sổ TV + tiếng loa
 const { createAutoRunCtl } = require('./autorunctl');   // GĐ21A.2: Tự chạy (bộ chạy thuần ở autorun.js, phần nối ở autorunctl.js)
 const FXGEN = require('../renderer/fx-gen');   // GĐ19.4: danh sách hiệu ứng (logic thuần) để kiểm id khi đặt clip fx vào lưới
@@ -44,9 +50,16 @@ const projectio = require('./projectio');   // GĐ20.2: Lưu / Mở dự án (lo
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 try { require('dns').setDefaultResultOrder('ipv4first'); } catch (e) { /* ignore */ } // link googlevideo gắn với IP lúc lấy link (yt-dlp -4) -> proxy cũng dùng IPv4
 
+// Đổi tên app sang SLED Control Center: máy đã dùng bản cũ (thư mục dữ liệu %APPDATA%\Youtube Player) thì giữ nguyên thư mục đó,
+// để không mất cài đặt, bộ bài, lưới clip, Map LED... Máy mới hoàn toàn thì dùng thư mục theo tên mới.
+try {
+  const legacyData = path.join(app.getPath('appData'), 'Youtube Player');
+  if (fs.existsSync(legacyData)) app.setPath('userData', legacyData);
+} catch (e) { /* bỏ qua: dùng thư mục mặc định */ }
+
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-let captureCtl, recSink, recSweep, store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, clips, thumbs, dl, clipdl, modeApi, mixer, autorunCtl, templates, kmix, kmixClock, kmixFps, kmixFpsOn = false, win = null, tplWin = null, mapWin = null, mapForce = false, kmixWin = null;
+let captureCtl, recConf, replayConf, liveConf, liveCmd, liveSink, liveSweep, replayPlayer, recSink, recSweep, store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, clips, thumbs, dl, clipdl, modeApi, mixer, autorunCtl, templates, kmix, kmixClock, kmixFps, kmixFpsOn = false, win = null, tplWin = null, mapWin = null, mapForce = false, kmixWin = null;
 let lastQrUrl = null, qrData = null;
 
 /** Đẩy danh sách hiệu ứng mới tới mọi cửa sổ (giao diện quản lý tự cập nhật). */
@@ -136,7 +149,7 @@ function livePush() { try { broadcast('decks-live', decks.getLive()); } catch (e
 function clipsPush() {
   try { const l = clips.list(); broadcast('clips-list', l); pruneThumbs(l); } catch (e) { /* bỏ qua */ }
   decksPush();   // GĐ14.9: lá bài clip trong Kịch bản đổi trạng thái "Bị mất" theo lưới clip
-  kmixPush();    // GĐ18.3: ô KMIX trỏ clip đã xoá thì được dọn
+  kmixPush();    // GĐ18.3: ô SMIX trỏ clip đã xoá thì được dọn
 }
 /** Xoá ảnh thu nhỏ của clip không còn trong lưới (GĐ14.4). */
 function pruneThumbs(l) { try { if (thumbs) thumbs.prune(new Set([].concat(...(l || clips.list()).tabs.map(t => t.slots.filter(Boolean).map(c => c.id))))); } catch (e) { /* bỏ qua */ } }
@@ -144,7 +157,7 @@ function pruneThumbs(l) { try { if (thumbs) thumbs.prune(new Set([].concat(...(l
 function thumbUrl(id) { return thumbs && thumbs.has(id) ? proxy.localFile(thumbs.file(id), 'image/jpeg') : null; }
 function clipsChanged(res, key) { if (res && res.reason === null && (key ? res[key] : true)) clipsPush(); return res; }
 function decksChanged(res) { if (res && (res.deck || res.card)) decksPush(); return res; }
-/** GĐ18.3: đẩy trạng thái KMIX (lớp, bộ, ô, phần đang chạy) tới mọi cửa sổ. Chỉ là dữ liệu KMIX: không đụng nhạc/hàng đợi/Bàn LED (R11). */
+/** GĐ18.3: đẩy trạng thái SMIX (lớp, bộ, ô, phần đang chạy) tới mọi cửa sổ. Chỉ là dữ liệu SMIX: không đụng nhạc/hàng đợi/Bàn LED (R11). */
 function kmixPush() { try { if (kmix) broadcast('kmix', kmix.view()); } catch (e) { /* bỏ qua */ } kmixRenderPush(); }
 /** GĐ18.6: sửa lớp; gán vùng LED chỉ nhận vùng có trong Map LED/canvas đang dùng (NOZONE nếu không), '' = toàn khung. Các trường khác đi thẳng vào Kmix. */
 function kmixLayerPatch(id, patch) {
@@ -157,13 +170,13 @@ function kmixClip(clipId) {
   const f = clips.find(clipId); if (!f || f.clip.missing) return null;
   return gridLedClip(f.clip);
 }
-/** GĐ18.4: kế hoạch vẽ các lớp KMIX cho cửa sổ TV. Không ở chế độ KMIX thì rỗng (dọn hết lớp, trạng thái vẫn giữ ở main). */
-function kmixPlan() { return kmix.plan(kmixClip, settings.uiMode === 'KMIX'); }
+/** GĐ18.4: kế hoạch vẽ các lớp SMIX cho cửa sổ TV. Không ở chế độ SMIX thì rỗng (dọn hết lớp, trạng thái vẫn giữ ở main). */
+function kmixPlan() { return kmix.plan(kmixClip, settings.uiMode === 'SMIX'); }
 function kmixRenderPush() { try { if (kmix) broadcast('kmix-render', kmixPlan()); } catch (e) { /* bỏ qua */ } }
 /** Ghi xong (reason === null) thì báo cửa sổ; luôn trả nguyên kết quả cho giao diện (reason: 'RANGE' | 'EMPTY' | ...). */
 function kmixDone(res) { if (res && res.reason === null) kmixPush(); return res; }
-/** GĐ18.8: đồng hồ FPS chỉ chạy khi cửa sổ KMIX đang mở ở chế độ KMIX. Đổi trạng thái thì báo cửa sổ TV (bật/tắt bộ đo); tắt thì xoá số liệu cũ. */
-function kmixFpsWatchOn() { return !!(kmixWin && !kmixWin.isDestroyed() && settings.uiMode === 'KMIX'); }
+/** GĐ18.8: đồng hồ FPS chỉ chạy khi cửa sổ SMIX đang mở ở chế độ SMIX. Đổi trạng thái thì báo cửa sổ TV (bật/tắt bộ đo); tắt thì xoá số liệu cũ. */
+function kmixFpsWatchOn() { return !!(kmixWin && !kmixWin.isDestroyed() && settings.uiMode === 'SMIX'); }
 function kmixFpsWatchPush() {
   try {
     const on = kmixFpsWatchOn(); if (on === kmixFpsOn) return; kmixFpsOn = on;
@@ -482,7 +495,7 @@ const methods = {
   },
   bgUse: p => (typeof p === 'string' && path.isAbsolute(p) && bgKindOf(p) ? bgApply(p) : bgLabel()),
   bgClear: () => bgApply(''),
-  // chế độ giao diện KARAOKE | FULL | KMIX (GĐ11): lưu vào cài đặt, báo mọi cửa sổ qua kênh 'mode'
+  // chế độ giao diện KARAOKE | FULL | SMIX (GĐ11): lưu vào cài đặt, báo mọi cửa sổ qua kênh 'mode'
   getMode: () => modeApi.get(),
   setMode: m => modeApi.set(m),
   // ngăn Bàn LED nhớ mở/đóng (GĐ11.7a); ngăn thật làm ở GĐ13
@@ -550,6 +563,41 @@ const methods = {
   recChunk: (id, data) => recSink.chunk(id, data),
   recStop: id => recSink.stop(id),
   recState: () => { const s = recSink.state(); return { active: s.active, file: s.file, bytes: s.bytes, startedAt: s.startedAt }; },
+  // Cài đặt Ghi hình (GĐ21G.3): chất lượng (Mbps), tự cắt file mỗi N phút, thư mục lưu. Thư mục CHỈ đổi qua hộp chọn của main (không nhận đường dẫn từ ngoài); đang ghi thì không đổi thư mục.
+  // getRec() -> { rec:{mbps,cutMin,dir}, bps, dir, defaultDir, custom, limits } · setRec({mbps?,cutMin?}) -> như getRec · recPickDir() / recResetDir() -> { ok, ...getRec } | { ok:false, why }
+  // Cài đặt Phát lại (GĐ21R.3): getReplay() -> { bufSec, rate, limits } · setReplay({bufSec?, rate?}) -> như getReplay (ép khoảng; số giây áp dụng từ lần bật bộ đệm sau). Bộ đệm nằm ở bảng điều khiển, main chỉ giữ cài đặt.
+  getReplay: () => replayConf.get(),
+  setReplay: o => replayConf.set(o),
+  // Phát lại (GĐ21R.4): replayPlay({ src:[ArrayBuffer…], mime, rate }) -> { ok, segs, bytes, rate } | { ok:false, why:'nomode'|'notv'|'args'|'empty'|'toomany'|'toobig'|'badseg'|'nosend' } · replayStop() -> { ok } | { ok:false, why:'notv' }.
+  // Lệnh đi bằng kênh `mixer` {type:'replay'} nhưng CHỈ tới cửa sổ TV (không broadcast, main/mixer.js không giữ trạng thái). Điện thoại không có đường vào.
+  replayPlay: o => replayPlayer.play(o),
+  replayStop: () => replayPlayer.stop(),
+  // Phát trực tiếp (GĐ21P.1): getLive() -> { kbps, mbps, fps, ffmpeg, hasKey, canEncrypt, server, limits } (KHÔNG BAO GIỜ có khoá) · setLive({mbps?, fps?}) · liveSetKey(text) -> { ok } | { ok:false, why:'busy'|'empty'|'bad'|'nosafe'|'fail' }
+  // · liveClearKey() · livePickFfmpeg() · liveResetFfmpeg(). Việc lấy khoá chữ rõ CHỈ dành cho bộ phát ở main (bước 21P.3), không có lệnh nào trong `methods`. Điện thoại không có đường vào.
+  getLive: () => liveConf.get(),
+  setLive: o => liveConf.set(o),
+  liveSetKey: t => liveConf.setKey(t),
+  liveClearKey: () => liveConf.clearKey(),
+  livePickFfmpeg: () => liveConf.pickFfmpeg(),
+  liveResetFfmpeg: () => liveConf.resetFfmpeg(),
+  // GĐ21P.2: liveCheck() -> { ok, why?, path, source:'user'|'bin'|'path', version, h264, aac } (why: none|usermissing|run|noh264|noaac). Chỉ dò ffmpeg, KHÔNG đụng khoá luồng; dòng lệnh đầy đủ (có khoá) chỉ do bộ phát ở main dựng (liveCmd.prepare), không có lệnh nào trong `methods`.
+  liveCheck: () => liveCmd.check(),
+  // GĐ21P.3: liveStart({audio:'input'|'silent'}) -> { ok, id, gen, audio } | { ok:false, why } · liveChunk(id, gen, ArrayBuffer) -> { ok, gen, wait?, stale? } | { ok:false, why:'noid'|'ended'|'data'|'toobig', end? }
+  // · liveStop(id, why) -> { ok, why, ms } · liveState() -> { active, status:'idle'|'connecting'|'live'|'retrying', gen, ms, liveMs, retries, retryInMs, stats:{fps,kbps,speed}, load, lastError, lastEnd... } (KHÔNG có dòng lệnh, KHÔNG có khoá) · liveLog() -> các dòng ffmpeg gần nhất (đã che khoá).
+  liveStart: o => liveSink.start(o),
+  liveChunk: (id, gen, data) => liveSink.chunk(id, gen, data),
+  liveStop: (id, why) => liveSink.stop(id, why),
+  liveState: () => liveSink.state(),
+  liveLog: () => liveSink.log(),
+  getRec: () => recConf.get(),
+  setRec: o => recConf.set(o),
+  recPickDir: () => recConf.pickDir(),
+  recResetDir: () => recConf.resetDir(),
+  recOpenFolder: async () => {
+    const d = recConf.dirNow();
+    try { require('fs').mkdirSync(d, { recursive: true }); } catch (e) { /* ignore */ }
+    return (await shell.openPath(d)) === '';
+  },
   getLedQuick: () => ({ fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }),
   setLedQuick: o => { o = o && typeof o === 'object' ? o : {}; if (o.fx !== undefined) settings.quickPlayFx = o.fx; if (o.sec !== undefined) settings.quickPlaySec = o.sec; if (o.ftb !== undefined) settings.ftbSec = o.ftb; return { fx: settings.quickPlayFx, sec: settings.quickPlaySec, ftb: settings.ftbSec }; },
   // Stinger (GĐ13.14): 2 ô video che màn LED lúc chuyển cảnh. Chỉ ghi cài đặt, không đụng nhạc/hàng đợi (R11).
@@ -698,9 +746,9 @@ const methods = {
   tplGet: id => templates.get(id),
   tplResolve: draft => templates.resolveDraft(draft),
   tplEditorOpen: () => openTplEditor(),
-  // KMIX (GĐ18.3): cửa sổ riêng + ma trận lớp × cột. Chỉ đọc/ghi dữ liệu KMIX (main/kmix.js) rồi báo cửa sổ qua kênh 'kmix'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11);
-  // vẽ lên màn LED làm ở 18.4. Chỉ mở được khi đang ở chế độ KMIX (KARAOKE/FULL giữ nguyên như cũ, R1).
-  kmixOpen: () => (settings.uiMode === 'KMIX' ? openKmix() : false),
+  // SMIX (GĐ18.3): cửa sổ riêng + ma trận lớp × cột. Chỉ đọc/ghi dữ liệu SMIX (main/kmix.js) rồi báo cửa sổ qua kênh 'kmix'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11);
+  // vẽ lên màn LED làm ở 18.4. Chỉ mở được khi đang ở chế độ SMIX (KARAOKE/FULL giữ nguyên như cũ, R1).
+  kmixOpen: () => (settings.uiMode === 'SMIX' ? openKmix() : false),
   kmixGet: () => kmix.view(),
   kmixRender: () => kmixPlan(),   // GĐ18.4: cửa sổ TV (vừa mở / vừa đổi chế độ) hỏi kế hoạch vẽ; chỉ đọc
   kmixLayerSet: (id, patch) => kmixDone(kmixLayerPatch(id, patch)),
@@ -712,7 +760,7 @@ const methods = {
   kmixStopAll: () => kmixClock.stopAll(),   // dừng mọi lớp + huỷ lệnh đang chờ nhịp
   kmixDeckUse: id => kmixDone(kmix.deckUse(id)),
   kmixDeckAdd: name => kmixDone(kmix.deckAdd(name)),
-  // GĐ18.7: hàng BPM của cửa sổ KMIX. Đồng hồ nằm ở main (main/kmixclock.js + beat.js), cửa sổ chỉ gửi lệnh và vẽ lại theo kênh 'kmix-beat'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11).
+  // GĐ18.7: hàng BPM của cửa sổ SMIX. Đồng hồ nằm ở main (main/kmixclock.js + beat.js), cửa sổ chỉ gửi lệnh và vẽ lại theo kênh 'kmix-beat'. KHÔNG đụng nhạc/hàng đợi/Bàn LED (R11).
   kmixFpsGet: () => (kmixFps ? kmixFps.info() : null),   // GĐ18.8: số liệu FPS mới nhất (null nếu chưa có/đã cũ)
   kmixBeatGet: () => kmixClock.info(),
   kmixBpmSet: v => kmixClock.setBpm(v),
@@ -751,7 +799,7 @@ const methods = {
   // GĐ20.4: hoàn tác mở dự án. projectUndoInfo() -> { has, name?, savedAt?, counts? }; projectUndo() -> { ok:true, name, counts, undone } | { ok:false, reason }. Cũng chỉ từ cửa sổ chủ (IPC).
   projectUndoInfo: () => projectIO().undoInfo(),
   projectUndo: () => projectIO().undo(),   // 20.3: dừng việc gói media đang chạy (không có gì đang chạy thì false)
-  // GĐ20.6: Về mặc định. settingsReset() -> { ok:true, changed, backup } | { ok:true, changed:0, nothing:true } | { ok:false, reason:'CANCEL'|'BUSY'|'BACKUP' }. Chỉ bỏ các khoá trong settingsreset.KEYS; KHÔNG đụng bộ bài/clip/mẫu/KMIX/Map LED. Chỉ từ cửa sổ chủ (IPC).
+  // GĐ20.6: Về mặc định. settingsReset() -> { ok:true, changed, backup } | { ok:true, changed:0, nothing:true } | { ok:false, reason:'CANCEL'|'BUSY'|'BACKUP' }. Chỉ bỏ các khoá trong settingsreset.KEYS; KHÔNG đụng bộ bài/clip/mẫu/SMIX/Map LED. Chỉ từ cửa sổ chủ (IPC).
   settingsReset: () => settingsResetter().run(),
   getLongViewWarn: () => settings.longViewWarn,
   setLongViewWarn: v => { settings.longViewWarn = v !== false; return settings.longViewWarn; },   // GĐ21L.3: chỉ ghi tuỳ chọn hiển thị, không đụng nhạc
@@ -930,7 +978,7 @@ function createTvWindow(display) {
   const w = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height, frame: false, show: false, skipTaskbar: true,
     focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    hasShadow: false, backgroundColor: '#000000', title: 'Youtube Player - TV',
+    hasShadow: false, backgroundColor: '#000000', title: 'SLED Control Center - TV',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false }
   });
   w.setMenu(null);
@@ -1008,7 +1056,7 @@ function projectIO() {
     store,
     askSave: async name => {
       const parent = win && !win.isDestroyed() ? win : undefined;
-      const r = await dialog.showSaveDialog(parent, { title: 'Lưu dự án', defaultPath: path.join(app.getPath('documents'), name + projectio.EXT), filters: [{ name: 'Dự án Youtube Player (*' + projectio.EXT + ')', extensions: ['json'] }] });
+      const r = await dialog.showSaveDialog(parent, { title: 'Lưu dự án', defaultPath: path.join(app.getPath('documents'), name + projectio.EXT), filters: [{ name: 'Dự án SLED Control Center (*' + projectio.EXT + ')', extensions: ['json'] }] });
       if (r.canceled || !r.filePath) return null;
       const final = projectio.withExt(r.filePath);   // đổi "a.json" thành "a.ytp.json": Windows chỉ hỏi ghi đè tên cũ, nên tự hỏi lại với tên mới nếu đã có file
       if (final !== r.filePath && fs.existsSync(final)) {
@@ -1019,7 +1067,7 @@ function projectIO() {
     },
     askOpen: async () => {
       const parent = win && !win.isDestroyed() ? win : undefined;
-      const r = await dialog.showOpenDialog(parent, { title: 'Mở dự án', defaultPath: app.getPath('documents'), properties: ['openFile'], filters: [{ name: 'Dự án Youtube Player (*' + projectio.EXT + ')', extensions: ['json'] }] });
+      const r = await dialog.showOpenDialog(parent, { title: 'Mở dự án', defaultPath: app.getPath('documents'), properties: ['openFile'], filters: [{ name: 'Dự án SLED Control Center (*' + projectio.EXT + ')', extensions: ['json'] }] });
       return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
     },
     confirmOpen: async info => {
@@ -1039,7 +1087,7 @@ function projectIO() {
       return c.response === 0;
     },
     onProgress: info => broadcast('project-progress', info),   // 20.3: thanh tiến độ gói media ở cửa sổ chủ
-    onApplied: res => {   // dữ liệu mới đã vào store: đẩy lại lưới clip (kéo theo bộ bài + KMIX), bộ bài đang chạy, khung LED, thông tin lễ; cửa sổ chủ tự đọc lại phần còn lại
+    onApplied: res => {   // dữ liệu mới đã vào store: đẩy lại lưới clip (kéo theo bộ bài + SMIX), bộ bài đang chạy, khung LED, thông tin lễ; cửa sổ chủ tự đọc lại phần còn lại
       clipsPush(); livePush(); ledOutputPush(); pushState();
       broadcast('project-applied', { name: res.name });
     }
@@ -1092,12 +1140,12 @@ function openMapLed() {
   return true;
 }
 
-/** GĐ18.3: cửa sổ KMIX (ma trận lớp × cột). Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. Rời chế độ KMIX thì cửa sổ tự đóng (kmix.js lắng nghe kênh 'mode'); trạng thái KMIX nằm ở main nên không mất. */
+/** GĐ18.3: cửa sổ SMIX (ma trận lớp × cột). Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. Rời chế độ SMIX thì cửa sổ tự đóng (kmix.js lắng nghe kênh 'mode'); trạng thái SMIX nằm ở main nên không mất. */
 function openKmix() {
   if (kmixWin && !kmixWin.isDestroyed()) { if (kmixWin.isMinimized()) kmixWin.restore(); kmixWin.focus(); return true; }
   kmixWin = new BrowserWindow({
     width: 1180, height: 640, minWidth: 860, minHeight: 460, backgroundColor: '#08080c',
-    title: 'KMIX', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    title: 'SMIX', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
   const w = kmixWin;
@@ -1112,7 +1160,7 @@ function openKmix() {
 function createDashboard() {
   win = new BrowserWindow({
     width: 1440, height: 860, minWidth: 1100, minHeight: 640, backgroundColor: '#08080c',
-    title: 'Youtube Player', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    title: 'SLED Control Center', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false }
   });
   win.setMenuBarVisibility(false);
@@ -1165,10 +1213,10 @@ app.whenReady().then(async () => {
   decks = new Decks(store, { sfxHas: id => !!soundboard.get(id), clipOk: clipPlayable, tplOk: id => !!templates.get(id) });   // GĐ16.10c: lá Template "Bị mất" khi mẫu bị xoá
   clips = new Clips(store, { tplHas: id => !!templates.get(id) });   // GĐ16.10: clip tpl "Bị mất" khi mẫu bị xoá
   templates = new Templates(store);   // GĐ16: mẫu Template + Thông tin lễ
-  kmix = new Kmix(store, { clipHas: id => !!clips.find(id) });   // GĐ18.3: dữ liệu KMIX; clip bị xoá khỏi lưới thì ô tự trống
-  // GĐ18.7: đồng hồ nhịp (BPM, gõ nhịp, tự chuyển cột, bám nhịp). Không ở chế độ KMIX thì tự dừng; mở lại app là đồng hồ đang dừng.
+  kmix = new Kmix(store, { clipHas: id => !!clips.find(id) });   // GĐ18.3: dữ liệu SMIX; clip bị xoá khỏi lưới thì ô tự trống
+  // GĐ18.7: đồng hồ nhịp (BPM, gõ nhịp, tự chuyển cột, bám nhịp). Không ở chế độ SMIX thì tự dừng; mở lại app là đồng hồ đang dừng.
   kmixFps = createKmixFps({ layerIds: () => kmix.view().layers.map(l => l.id) });   // GĐ18.8: lọc số liệu FPS từ cửa sổ TV
-  kmixClock = createKmixClock({ kmix, active: () => settings.uiMode === 'KMIX', onKmix: kmixPush, onBeat: info => broadcast('kmix-beat', info) });
+  kmixClock = createKmixClock({ kmix, active: () => settings.uiMode === 'SMIX', onKmix: kmixPush, onBeat: info => broadcast('kmix-beat', info) });
   thumbs = new Thumbs(path.join(app.getPath('userData'), 'thumbs'));
   pruneThumbs();
   dl = new DownloadService({
@@ -1238,9 +1286,55 @@ app.whenReady().then(async () => {
     listWindows: () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false })
   });
   captureMod.install(session.defaultSession, captureCtl);
-  // GĐ21G.2: bộ ghi file. Mặc định Videos\Youtube Player (21G.3 sẽ cho đổi trong Cài đặt). Bảng điều khiển biến mất giữa chừng thì tự đóng file sau 15 giây.
+  // GĐ21R.4: đưa đoạn phát lại lên lớp riêng ở cửa sổ TV (chỉ khi màn LED đang mở và không ở KARAOKE)
+  replayPlayer = replaycmdMod.createReplayPlay({
+    hasTv: () => !!(tv && tv.active()), mode: () => settings.uiMode,
+    send: c => { const w = tv && tv.tv; if (!w || w.isDestroyed()) return false; w.webContents.send('mixer', c); return true; }
+  });
+  // GĐ21G.3: cài đặt Ghi hình. Thư mục mặc định Videos\Youtube Player, đổi bằng hộp chọn thư mục (chỉ khi không đang ghi).
+  replayConf = replayconfMod.createReplayConfig({ getBufSec: () => settings.replayBufSec, setBufSec: v => { settings.replayBufSec = v; }, getRate: () => settings.replayRate, setRate: v => { settings.replayRate = v; } });
+  // GĐ21P.1: khoá luồng mã hoá bằng safeStorage của Electron (DPAPI trên Windows). Không mã hoá được thì từ chối lưu, KHÔNG lưu chữ rõ.
+  liveConf = liveconfMod.createLiveConfig({
+    get: () => settings.live, set: v => { settings.live = v; },
+    crypt: { available: () => safeStorage.isEncryptionAvailable(), encrypt: t => safeStorage.encryptString(t).toString('base64'), decrypt: b => safeStorage.decryptString(Buffer.from(b, 'base64')) },
+    pickFile: async defaultPath => { const r = await dialog.showOpenDialog(win, { title: 'Chọn ffmpeg.exe', defaultPath: defaultPath || undefined, properties: ['openFile'], filters: [{ name: 'ffmpeg', extensions: ['exe'] }, { name: 'Tất cả', extensions: ['*'] }] }); return !r.canceled && r.filePaths[0] ? r.filePaths[0] : ''; },
+    exists: p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } },
+    isLive: () => !!(liveSink && liveSink.state().active)   // đang phát thì khoá đổi khoá luồng / ffmpeg
+  });
+  // GĐ21P.2: tìm ffmpeg (file đã chọn > bin\ > PATH) + dựng dòng lệnh. Chạy ffmpeg không qua shell, không hiện cửa sổ console.
+  liveCmd = livecmdMod.createLiveCmd({
+    conf: liveConf, isWin: process.platform === 'win32',
+    binDir: () => resolver.binDir(), pathDirs: () => String(process.env.PATH || '').split(path.delimiter),
+    exists: p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } },
+    run: (file, args, ms) => new Promise(resolve => {
+      let out = '', err = '', done = false, p = null;
+      const end = r => { if (done) return; done = true; clearTimeout(t); resolve(r); };
+      const t = setTimeout(() => { try { p && p.kill(); } catch (e) { /* bỏ qua */ } end({ code: -1, stdout: out, stderr: err }); }, ms);
+      try { p = require('child_process').spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return end({ code: -1, stdout: '', stderr: String(e && e.message || e) }); }
+      p.stdout.on('data', d => { if (out.length < 400000) out += d; }); p.stderr.on('data', d => { if (err.length < 20000) err += d; });
+      p.on('error', e => end({ code: -1, stdout: out, stderr: String(e && e.message || e) })); p.on('close', c => end({ code: c == null ? -1 : c, stdout: out, stderr: err }));
+    })
+  });
+  // GĐ21P.3: bộ phát. ffmpeg chạy không qua shell, không hiện cửa sổ; stdout bỏ qua; khoá chỉ nằm trong dòng lệnh (do liveCmd.prepare dựng) và mọi chuỗi ghi/trả ra đều qua liveConf.redact.
+  liveSink = livesinkMod.createLiveSink({
+    prepare: o => liveCmd.prepare(o),
+    spawn: (file, args) => require('child_process').spawn(file, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }),
+    kill: proc => { try { if (process.platform === 'win32' && proc.pid) require('child_process').spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true }).on('error', () => { try { proc.kill(); } catch (e) { /* bỏ qua */ } }); else proc.kill('SIGKILL'); } catch (e) { /* bỏ qua */ } },
+    redact: t => liveConf.redact(t),
+    log: t => { try { resolver.log(t); } catch (e) { /* bỏ qua */ } },
+    onEnd: info => { try { broadcast('live-end', { why: info.why, msg: info.msg, ms: info.ms }); } catch (e) { /* bỏ qua */ } }
+  });
+  liveSweep = setInterval(() => { liveSink.sweep().catch(() => {}); }, 5000); if (liveSweep.unref) liveSweep.unref();
+  recConf = recconfMod.createRecConfig({
+    get: () => settings.rec, set: v => { settings.rec = v; },
+    defaultDir: () => path.join(app.getPath('videos'), 'Youtube Player'),
+    pick: async defaultPath => { const r = await dialog.showOpenDialog(win, { title: 'Chọn thư mục lưu video ghi hình', defaultPath, properties: ['openDirectory', 'createDirectory'] }); return !r.canceled && r.filePaths[0] ? r.filePaths[0] : ''; },
+    writable: async d => { try { await fs.promises.mkdir(d, { recursive: true }); await fs.promises.access(d, fs.constants.W_OK); return true; } catch (e) { return false; } },
+    isRecording: () => !!(recSink && recSink.state().active)
+  });
+  // GĐ21G.2: bộ ghi file. Thư mục do recConf quyết định mỗi lần mở file mới. Bảng điều khiển biến mất giữa chừng thì tự đóng file sau 15 giây.
   recSink = recorderMod.createRecorderSink({
-    dir: () => path.join(app.getPath('videos'), 'Youtube Player'),
+    dir: () => recConf.dirNow(),
     mkdir: d => fs.promises.mkdir(d, { recursive: true }),
     createWriteStream: f => fs.createWriteStream(f, { flags: 'wx' }),
     unlink: f => fs.promises.unlink(f),
@@ -1262,7 +1356,7 @@ app.whenReady().then(async () => {
     const n = v => { v = Number(v); return Number.isFinite(v) ? Math.min(0, Math.max(-90, Math.round(v * 10) / 10)) : -90; };
     broadcast('level', { peak: n(d.peak), rms: n(d.rms), ok: d.ok === true });
   });
-  // GĐ18.8: số FPS của các lớp KMIX, chỉ nhận từ cửa sổ chủ và chỉ khi đang xem (cửa sổ KMIX mở); lọc lại rồi chỉ đẩy cho cửa sổ KMIX
+  // GĐ18.8: số FPS của các lớp SMIX, chỉ nhận từ cửa sổ chủ và chỉ khi đang xem (cửa sổ SMIX mở); lọc lại rồi chỉ đẩy cho cửa sổ SMIX
   ipcMain.on('kmix-fps', (e, d) => {
     if (!kmixFpsOn || !kmixFps || !d || e.sender.id !== tv.masterId()) return;
     const info = kmixFps.ingest(d);
@@ -1293,7 +1387,7 @@ app.whenReady().then(async () => {
     if (b) { try { e.sender.send('banner', b); } catch (x) { /* ignore */ } }
     // cửa sổ vừa mở phải hiện đúng cảnh Bàn LED đang chiếu (chỉ gửi khi khác mặc định: Karaoke, không FTB)
     { const st = mixer.state(); if (st.onAir !== 'K' || st.ftb) { try { e.sender.send('mixer', mixer.syncCmd()); } catch (x) { /* ignore */ } } }
-    if (kmixFpsOn) { try { e.sender.send('kmix-fps-watch', true); } catch (x) { /* ignore */ } }   // 18.8: cửa sổ TV vừa mở khi KMIX đang xem thì đo ngay
+    if (kmixFpsOn) { try { e.sender.send('kmix-fps-watch', true); } catch (x) { /* ignore */ } }   // 18.8: cửa sổ TV vừa mở khi SMIX đang xem thì đo ngay
     { const o = ledOutputInfo(); if (o.effective.canvas.mode !== 'auto') { try { e.sender.send('led-output', o); } catch (x) { /* ignore */ } } }   // cửa sổ vừa mở đúng khung LED đã đặt (Tự động thì giữ mặc định)
     if (settings.audioSink !== 'default') { try { e.sender.send('audio-sink', settings.audioSink); } catch (x) { /* ignore */ } }   // cửa sổ vừa mở (vd. mới cắm HDMI) ra đúng loa đã chọn
   });
@@ -1315,4 +1409,4 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => { app.quit(); });
-app.on('before-quit', () => { try { if (recSweep) clearInterval(recSweep); if (recSink) recSink.closeAll().catch(() => {}); if (autorunCtl) autorunCtl.dispose(); if (kmixClock) kmixClock.dispose(); if (dl) dl.stop(); ctl.stop(); store.flush(); server.close(); } catch (e) { /* ignore */ } });
+app.on('before-quit', () => { try { if (recSweep) clearInterval(recSweep); if (liveSweep) clearInterval(liveSweep); if (liveSink) liveSink.closeAll().catch(() => {}); if (recSink) recSink.closeAll().catch(() => {}); if (autorunCtl) autorunCtl.dispose(); if (kmixClock) kmixClock.dispose(); if (dl) dl.stop(); ctl.stop(); store.flush(); server.close(); } catch (e) { /* ignore */ } });

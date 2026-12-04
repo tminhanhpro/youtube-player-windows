@@ -37,7 +37,7 @@
       react_title: 'Reactions', react_hint: 'Tap to send to the TV screen', react_fail: 'Could not send. Check the connection.',
       sfx_title: 'My sounds (plays on the TV)', sfx_stop: 'Stop all', sfx_missing: 'This sound file is no longer on the computer', sfx_stopped: 'Sounds stopped',
       l_led: 'LED', led_title: 'LED screen (tap a clip to show it on the TV)', led_empty: 'Empty slot', led_nofile: 'This clip has no file yet', led_missing: 'File not found on the computer', led_tplgone: 'Template was deleted on the computer', led_fxgone: 'Effect is no longer in the app', led_busy: 'Too fast, try again',
-      led_k: 'Back to Karaoke', led_none: 'No clips yet. Add clips on the computer (LED desk).', led_off: 'LED desk is off. Switch to FULL or KMIX on the computer.', led_gone: 'This clip no longer exists', led_tok: 'Karaoke lyrics on screen',
+      led_k: 'Back to Karaoke', led_none: 'No clips yet. Add clips on the computer (LED desk).', led_off: 'LED desk is off. Switch to FULL or SMIX on the computer.', led_gone: 'This clip no longer exists', led_tok: 'Karaoke lyrics on screen',
       l_deck: 'Script', deck_title: 'Scripts (run on the TV)', deck_empty: 'No scripts yet. Create one on the computer (Script button).',
       deck_cards: '{n} cards', deck_missing_n: '{n} missing', deck_back: '‹ All', deck_next_l: '▶ Next: {n}', deck_done: 'No more cards to run',
       deck_reset: 'Reset (start over)', deck_reset_confirm: 'Tap again to reset', deck_reset_ok: 'Reset', deck_nocards: 'This script has no cards yet.',
@@ -82,7 +82,7 @@
       react_title: 'Bộ sưu tập', react_hint: 'Bấm để gửi hiệu ứng lên màn hình TV', react_fail: 'Gửi không được. Kiểm tra kết nối nhé.',
       sfx_title: 'Âm thanh của bạn (phát trên TV)', sfx_stop: 'Dừng hết', sfx_missing: 'File âm thanh này không còn trên máy tính', sfx_stopped: 'Đã dừng các hiệu ứng',
       l_led: 'LED', led_title: 'Màn LED (bấm clip để chiếu lên TV)', led_empty: 'Ô trống', led_nofile: 'Clip này chưa có file', led_missing: 'Không tìm thấy file trên máy tính', led_tplgone: 'Mẫu đã bị xoá trên máy tính', led_fxgone: 'Hiệu ứng không còn trong app', led_busy: 'Bấm quá nhanh, thử lại',
-      led_k: 'Về Karaoke', led_none: 'Chưa có clip nào. Hãy thêm clip trên máy tính (ngăn Bàn LED).', led_off: 'Bàn LED đang tắt. Hãy chuyển sang FULL hoặc KMIX trên máy tính.', led_gone: 'Clip này không còn', led_tok: 'Đang hiện lời karaoke',
+      led_k: 'Về Karaoke', led_none: 'Chưa có clip nào. Hãy thêm clip trên máy tính (ngăn Bàn LED).', led_off: 'Bàn LED đang tắt. Hãy chuyển sang FULL hoặc SMIX trên máy tính.', led_gone: 'Clip này không còn', led_tok: 'Đang hiện lời karaoke',
       l_deck: 'Kịch bản', deck_title: 'Kịch bản (chạy trên TV)', deck_empty: 'Chưa có kịch bản nào. Hãy tạo trên máy tính (nút Kịch Bản).',
       deck_cards: '{n} lá', deck_missing_n: 'thiếu {n}', deck_back: '‹ Tất cả', deck_next_l: '▶ Kế tiếp: {n}', deck_done: 'Hết lá để chạy',
       deck_reset: 'Đặt lại (chạy từ đầu)', deck_reset_confirm: 'Bấm lần nữa để đặt lại', deck_reset_ok: 'Đã đặt lại', deck_nocards: 'Bộ này chưa có lá bài nào.',
@@ -418,7 +418,7 @@
 
   // ------------------------------------------------------------ chế độ giao diện (GĐ11.6)
   // Chỉ đổi class trên <body> (m-karaoke | m-full | m-kmix); CSS lo ẩn/hiện .led-only/.full-only/.kmix-only. Không dựng lại gì, nhạc/hàng đợi không bị đụng (R11).
-  var UI_MODE_CLS = { KARAOKE: 'm-karaoke', FULL: 'm-full', KMIX: 'm-kmix' };   // (không dùng tên MODES: đã có MODES của ô chọn kiểu tìm kiếm)
+  var UI_MODE_CLS = { KARAOKE: 'm-karaoke', FULL: 'm-full', SMIX: 'm-kmix' };   // (không dùng tên MODES: đã có MODES của ô chọn kiểu tìm kiếm)
   function applyMode(m) {
     var key = (typeof m === 'string' && UI_MODE_CLS.hasOwnProperty(m)) ? m : 'KARAOKE';
     var b = document.body;
@@ -790,7 +790,7 @@
   }
 
   // ------------------------------------------------------------ Bàn LED (GĐ14.8): xem lưới clip, bấm để chiếu lên TV, nút về Karaoke
-  // Chỉ đổi cảnh LED, không đụng nhạc/hàng đợi (R11). Nút "LED" chỉ hiện ở FULL/KMIX (class led-only theo chế độ).
+  // Chỉ đổi cảnh LED, không đụng nhạc/hàng đợi (R11). Nút "LED" chỉ hiện ở FULL/SMIX (class led-only theo chế độ).
   var LED = { data: null, tab: null, timer: null };
   function stopLedTimer() { if (LED.timer) { clearInterval(LED.timer); LED.timer = null; } }
   function ledText() {
@@ -1468,7 +1468,7 @@
       lines.push(t('res') + ': ' + S.settings.maxHeight + 'p');
       lines.push('Ticker: ' + S.settings.tickerMode);
     }
-    lines.push(t('about') + ': Youtube Player');
+    lines.push(t('about') + ': SLED Control Center');
     $('d-info').textContent = lines.join('\n');
     $('d-info').style.whiteSpace = 'pre-line';
   }

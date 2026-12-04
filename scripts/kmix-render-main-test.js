@@ -1,19 +1,19 @@
 'use strict';
 // GĐ18.4 (node) — nối bộ vẽ nhiều lớp vào main + cửa sổ TV: kênh 'kmix-render', lệnh kmixRender (chỉ đọc), clip đi qua ledClip (không tin đường dẫn từ cửa sổ),
-// rời KMIX thì kế hoạch rỗng, tv.html nạp kmixlayers.js sau mixer.js, #kmixbox đúng tầng, R11 (không đụng nhạc/hàng đợi/Bàn LED).
+// rời SMIX thì kế hoạch rỗng, tv.html nạp kmixlayers.js sau mixer.js, #kmixbox đúng tầng, R11 (không đụng nhạc/hàng đợi/Bàn LED).
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 const main = rd('main/main.js'), tvh = rd('renderer/tv.html'), tvj = rd('renderer/tv.js'), kl = rd('renderer/kmixlayers.js'), led = rd('renderer/ledout.js'), mx = rd('renderer/mixer.js');
 
 // main
-assert.ok(/function kmixClip\(clipId\) \{[\s\S]*?ledClip\(\{ id: f\.clip\.id[\s\S]*?\}\n/.test(main), 'clip KMIX đi qua ledClip (kiểm file thật, URL cục bộ do proxy cấp)');
+assert.ok(/function kmixClip\(clipId\) \{[\s\S]*?ledClip\(\{ id: f\.clip\.id[\s\S]*?\}\n/.test(main), 'clip SMIX đi qua ledClip (kiểm file thật, URL cục bộ do proxy cấp)');
 assert.ok(/f\.clip\.missing\) return null/.test(main), 'clip mất file -> null (lớp trống, không phát clip ma)');
-assert.ok(/function kmixPlan\(\) \{ return kmix\.plan\(kmixClip, settings\.uiMode === 'KMIX'\); \}/.test(main), "kế hoạch rỗng khi không ở chế độ KMIX");
+assert.ok(/function kmixPlan\(\) \{ return kmix\.plan\(kmixClip, settings\.uiMode === 'SMIX'\); \}/.test(main), "kế hoạch rỗng khi không ở chế độ SMIX");
 assert.ok(/function kmixRenderPush\(\) \{[^\n]*broadcast\('kmix-render', kmixPlan\(\)\)/.test(main), "kênh 'kmix-render'");
-assert.ok(/function kmixPush\(\) \{[^\n]*\}\s*kmixRenderPush\(\); \}/.test(main), 'mọi lần KMIX đổi (kmixDone/lưới clip đổi) đều đẩy kế hoạch vẽ');
+assert.ok(/function kmixPush\(\) \{[^\n]*\}\s*kmixRenderPush\(\); \}/.test(main), 'mọi lần SMIX đổi (kmixDone/lưới clip đổi) đều đẩy kế hoạch vẽ');
 const l = main.split('\n').find(x => /^\s{2}kmixRender:/.test(x)); assert.ok(l && /kmixPlan\(\)/.test(l) && !/ctl\.|mixer\.|screen|player|tv\./.test(l), 'kmixRender chỉ đọc kế hoạch (R11)');
 const fnBlock = main.slice(main.indexOf('function kmixClip('), main.indexOf('function kmixRenderPush'));
-assert.ok(!/ctl\.|mixer\.|screenApply|setScreen/.test(fnBlock), 'phần vẽ KMIX không đụng nhạc/hàng đợi/Bàn LED (R11)');
+assert.ok(!/ctl\.|mixer\.|screenApply|setScreen/.test(fnBlock), 'phần vẽ SMIX không đụng nhạc/hàng đợi/Bàn LED (R11)');
 // GĐ18.6: gán lớp -> vùng: chỉ nhận vùng có trong Map LED/canvas đang dùng
 const lp = main.slice(main.indexOf('function kmixLayerPatch('), main.indexOf('/** GĐ18.4: clip trong lưới'));
 assert.ok(/outputs\.effective\(settings\.ledCanvas, settings\.ledMaps, settings\.ledMapActive\)\.zones\.some\(x => x\.id === z\)/.test(lp) && /reason: 'NOZONE'/.test(lp), 'vùng không có trong Map đang dùng -> NOZONE');
@@ -39,4 +39,4 @@ assert.ok(/setPaused\(on\)/.test(mx) && /autoplay = !paused/.test(mx), 'mixer c�
 const pkg = JSON.parse(rd('package.json'));
 for (const t of ['kmix-plan-test.js', 'kmix-render-main-test.js']) assert.ok(pkg.scripts.check.includes(t), t + ' nằm trong check');
 assert.ok(pkg.scripts['check:ui'].includes('kmix-layers-ui-test.js'), 'kmix-layers-ui-test nằm trong check:ui');
-console.log('18.4 vẽ nhiều lớp KMIX (kế hoạch thuần, kênh kmix-render, clip qua ledClip, rời KMIX thì rỗng, #kmixbox đúng tầng, âm lượng theo TV, R11): đạt');
+console.log('18.4 vẽ nhiều lớp SMIX (kế hoạch thuần, kênh kmix-render, clip qua ledClip, rời SMIX thì rỗng, #kmixbox đúng tầng, âm lượng theo TV, R11): đạt');

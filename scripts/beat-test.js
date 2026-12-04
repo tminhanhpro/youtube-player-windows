@@ -1,5 +1,5 @@
 'use strict';
-// GĐ18.2 — đồng hồ nhịp KMIX (main/beat.js) với ĐỒNG HỒ GIẢ: bù trôi (hẹn giờ trễ không cộng dồn), nhảy qua nhịp lỡ, đổi BPM giữ pha, /2 ×2,
+// GĐ18.2 — đồng hồ nhịp SMIX (main/beat.js) với ĐỒNG HỒ GIẢ: bù trôi (hẹn giờ trễ không cộng dồn), nhảy qua nhịp lỡ, đổi BPM giữ pha, /2 ×2,
 // gõ nhịp (trung vị 4 lần, bỏ quãng nghỉ > 2 giây), Về nhịp 1, quantize theo nhịp / ô nhịp, tự chuyển cột mỗi N nhịp (crossed).
 const assert = require('assert');
 const B = require('../main/beat');

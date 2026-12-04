@@ -32,7 +32,7 @@ const draftOf = id => { const t = T.get(id); return { id: t.id, name: t.name, gr
     await cmd({ type: 'screen', mode: 'STANDBY', bg: null, tpl: t2 }); await wait(400); o = await scr(); assert.equal(o.tp, 1); assert.ok(o.cv <= 1); assert.ok(!o.txt.includes('LỄ VU QUY'), 'đã đổi sang mẫu khác');
     // bỏ mẫu (tpl null) -> về hình chờ / mặc định
     await cmd({ type: 'screen', mode: 'STANDBY', bg: { type: 'image', url: png }, tpl: null }); await wait(200); o = await scr(); assert.equal(o.tp, 0); assert.ok(o.bg.includes('data:image/png'), 'bỏ mẫu: trở về hình chờ');
-    await cmd({ type: 'screen', mode: 'STANDBY', bg: null, tpl: null }); o = await scr(); assert.equal(o.tp, 0); assert.ok(/♪/.test(await page.evaluate(() => [...__box.children].find(c => c.style.zIndex === '2').textContent)), 'mặc định nền tím nốt nhạc');
+    await cmd({ type: 'screen', mode: 'STANDBY', bg: null, tpl: null }); o = await scr(); assert.equal(o.tp, 0); assert.ok((await page.evaluate(() => [...__box.children].find(c => c.style.zIndex === '2').style.background)).includes('standby_default.jpg'), 'mặc định: logo SLED Control Center trên nền tối');
     // BLACK / LIVE dọn sạch (kể cả canvas hiệu ứng)
     await cmd({ type: 'screen', mode: 'STANDBY', bg: null, tpl: t1 }); await wait(300);
     await cmd({ type: 'screen', mode: 'BLACK', tpl: t1 }); o = await scr(); assert.ok(o.show && o.tp === 0, 'BLACK: tối đen, không vẽ mẫu');
