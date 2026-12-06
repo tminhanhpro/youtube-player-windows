@@ -86,7 +86,8 @@
     const isMuted = () => (role === 'preview' ? !monitor : extMuted);
     let gain = 100, shown = null, pending = null, seq = 0;   // (leaving/anim/gainT khai báo ngay dưới applyAudio)
 
-    const audible = clip => !isMuted() && !!(clip && clip.audio);
+    let audioForce = null;   // U4.6 (SMIX, nút A của lớp): true = lớp có tiếng · false = lớp câm · null = theo cờ `audio` của clip (như cũ). Vẫn tôn trọng tắt tiếng của cửa sổ (muted) và âm lượng.
+    const audible = clip => !isMuted() && (audioForce === null ? !!(clip && clip.audio) : audioForce);
     const applyAudio = layer => {
       if (layer.el.tagName !== 'VIDEO') return;
       layer.el.muted = !audible(layer.clip);
@@ -443,6 +444,7 @@
       transitioning() { return !!anim || !!tb; },
       tbarActive() { return !!tb; },
       setMuted(on) { extMuted = !!on; allLayers().forEach(applyAudio); },
+      setAudioForce(v) { const nv = v === true || v === false ? v : null; if (nv === audioForce) return; audioForce = nv; allLayers().forEach(applyAudio); },   // U4.6: đổi tại chỗ, không dựng lại/không phát lại từ đầu
       /** Nghe trước (15.7): chỉ role preview có tác dụng; program bỏ qua. */
       setMonitor(on) { if (role !== 'preview') return; monitor = !!on; allLayers().forEach(applyAudio); myWarm().forEach(applyAudio); },
       monitor() { return role === 'preview' && monitor; },

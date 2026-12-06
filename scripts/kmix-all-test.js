@@ -30,7 +30,7 @@ function boot(store) {
 let T = boot(), { km, clk, clock } = T;
 let s = km.get(); const deck = s.deck, ids = s.layers.map(l => l.id);
 assert.equal(s.layers.length, K.DEFAULT_LAYERS); assert.equal(s.layers.length, 4); assert.equal(K.COLS, 6); assert.equal(s.decks[0].cols.length, 6, 'mặc định 4 lớp × 6 cột');
-assert.equal(K.MAX_LAYERS, 8); assert.equal(K.MAX_DECKS, 6); assert.equal(K.MAX_VIDEOS_DEF, 6); assert.deepEqual([...K.BLENDS], ['normal', 'add', 'multiply', 'screen']); assert.deepEqual([...K.BUSES], ['T', 'A', 'B']); assert.deepEqual([...K.AUTO_EVERY], [0, 4, 8, 16]);
+assert.equal(K.MAX_LAYERS, 8); assert.equal(K.MAX_DECKS, 6); assert.equal(K.MAX_VIDEOS_DEF, 6); assert.deepEqual([...K.BLENDS], ['normal', 'add', 'multiply', 'screen', 'lighten', 'overlay', 'difference', 'color-dodge']); assert.deepEqual([...K.BUSES], ['T', 'A', 'B']); assert.deepEqual([...K.AUTO_EVERY], [0, 4, 8, 16]);
 assert.deepEqual([K.BPM_MIN, K.BPM_MAX, K.BPM_DEF], [30, 300, 120]);
 assert.equal(clk.info().running, false); assert.deepEqual(T.plan().layers.map(l => l.state), ['empty', 'empty', 'empty', 'empty']);
 

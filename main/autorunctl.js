@@ -55,6 +55,7 @@ function createAutoRunCtl(env) {
     return r && r.clip ? r : null;
   };
   const getCard = id => toInfo(cardResolve(id));
+  const nextOfCard = id => { const r = id ? cardResolve(id) : null; return r && r.clip && r.clip.id != null ? String(r.clip.id) : ''; };   // UX.3: lá kế -> id clip trong lưới (để tô «TIẾP»)
   function takeCard(id, fx) {
     const r = cardResolve(id); if (!r) return false;
     if (!takeResolved(r, fx)) return false;
@@ -68,7 +69,7 @@ function createAutoRunCtl(env) {
   const view = () => {
     const s = cur().state(), deck = src === 'deck';
     return {
-      running: s.running, total: s.total, index: s.index, clipId: deck ? '' : s.clipId, waitingEnded: s.waitingEnded, holding: s.locked === true, mcLocked: isMcOn(), cycle: s.cycle, reason: s.running ? '' : (why || s.reason || ''),
+      running: s.running, total: s.total, index: s.index, clipId: deck ? '' : s.clipId, nextClipId: deck ? nextOfCard(s.nextClipId) : s.nextClipId, waitingEnded: s.waitingEnded, holding: s.locked === true, mcLocked: isMcOn(), cycle: s.cycle, reason: s.running ? '' : (why || s.reason || ''),
       source: src, deckId: deck && deckRun ? deckRun.deckId : '', deckName: deck && deckRun ? deckRun.name : '', cardId: deck ? s.clipId : '', ignored: deck && deckRun ? deckRun.ignored : 0
     };
   };

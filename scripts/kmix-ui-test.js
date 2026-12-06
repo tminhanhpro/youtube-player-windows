@@ -130,7 +130,7 @@ const { createKmixClock } = require('../main/kmixclock');
   assert.deepEqual(km.runningList().map(r => r.index), [0, 2], 'dừng đúng lớp 2'); assert.ok(!(await cls(1, 0)).includes('on'));
 
   // 7) thanh độ mờ: kéo không dựng lại khung; giá trị lưu đúng
-  const rg = head(0).locator('input[type=range]'); const keepNode = await rg.elementHandle();
+  const rg = head(0).locator('.l2 input[type=range]'); const keepNode = await rg.elementHandle();
   await rg.fill('40'); await wait(150);
   assert.equal(km.get().layers[0].alpha, 0.4); assert.equal(await head(0).locator('.pc').textContent(), '40%');
   assert.equal(await keepNode.evaluate(n => n.isConnected), true, 'thanh độ mờ không bị dựng lại khi đổi giá trị');

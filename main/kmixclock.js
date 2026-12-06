@@ -11,6 +11,7 @@
  *  - BPM, "tự chuyển cột mỗi N nhịp", "bám nhịp" (quant) được LƯU trong store 'kmix' (qua Kmix). Đồng hồ chạy/dừng thì KHÔNG lưu: mở lại app là đồng hồ đang dừng.
  *  - Tự chuyển cột: cứ qua nhịp là bội của N thì chạy cột kế tiếp có clip (Kmix.nextCol), kể cả khi lỡ nhịp (beat.crossed). CHỈ khi đang có lớp chạy:
  *    sau "Dừng hết" thì yên lặng cho tới khi người dùng chạy một ô/cột (không tự bật lại hình vừa tắt).
+ *  - U4.7 Autopilot từng lớp: lớp có `auto.every` > 0 thì mỗi N nhịp chuyển clip kế/trước/ngẫu nhiên trong hàng của lớp (kmix.autoStep). Cũng CHỈ khi lớp đang chạy clip và không tạm dừng; độc lập với «Tự chuyển cột».
  *  - Bám nhịp: bấm ô/cột khi đồng hồ đang chạy và quant ≠ 'none' thì lệnh xếp hàng, chạy ở nhịp / nhịp 1 của ô nhịp kế. Lỗi (ô trống, ngoài phạm vi) vẫn báo NGAY.
  *    Lệnh xếp hàng nhớ bộ clip lúc bấm. "Dừng hết" huỷ lệnh đang chờ. Đồng hồ dừng thì lệnh đang chờ chạy luôn (beat.stop).
  *  - Không ở chế độ SMIX (active() = false) thì đồng hồ tự dừng ở nhịp kế tiếp, không chuyển cột; lệnh đang chờ bị huỷ.
@@ -34,11 +35,23 @@ function createKmixClock(o) {
   function notify() { try { onBeat(info()); } catch (e) { /* bỏ qua */ } }
   function changed() { try { onKmix(); } catch (e) { /* bỏ qua */ } }
 
+  const snap = () => new Map(kmix.runningList().map(x => [x.layerId, x.clipId + '|' + x.col]));
+
   function handleBeat(ev) {
     if (!active()) { beat.cancelPending(); beat.stop(); notify(); return; }
+    const before = snap();
+    let moved = false;
     if (crossed(ev.prev, ev.n, kmix.get().autoEvery) && kmix.runningList().length) {
-      const r = kmix.nextCol(); if (r.reason === null) changed();
+      const r = kmix.nextCol(); if (r.reason === null) moved = true;
     }
+    // U4.7: Autopilot từng lớp (mỗi N nhịp). Lớp vừa bị «Tự chuyển cột» đổi clip ở CHÍNH nhịp này thì bỏ qua nhịp này (không chuyển hai lần liền).
+    for (const a of kmix.autoBeatLayers()) {
+      if (!crossed(ev.prev, ev.n, a.every)) continue;
+      const now = kmix.runningList().find(x => x.layerId === a.id);
+      if (now && before.get(a.id) !== now.clipId + '|' + now.col) continue;
+      if (kmix.autoStep(a.id).reason === null) moved = true;
+    }
+    if (moved) changed();
     notify();
   }
 
@@ -90,6 +103,8 @@ function createKmixClock(o) {
       const r = kmix.stopAll(); changed(); if (had) notify();
       return r;
     },
+    /** U4.2: đổi cấu trúc lớp (xoá / đổi chỗ / nhân bản) thì lệnh đang chờ nhịp (đã nhớ theo số thứ tự lớp) có thể trỏ nhầm lớp -> huỷ chúng. Trả true nếu có lệnh bị huỷ. */
+    cancelPending() { const had = beat.cancelPending(); if (had) notify(); return !!had; },
     dispose() { beat.cancelPending(); beat.stop(); }
   };
 }

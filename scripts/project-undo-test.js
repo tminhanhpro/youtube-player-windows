@@ -131,7 +131,7 @@ const same = (a, b, msg) => assert.deepStrictEqual(a, b, msg);
 
   // ---- main.js nối đúng; không có đường từ điện thoại
   { const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), main = rd('main/main.js');
-    assert.ok(main.includes("require('./projectundo')") && main.includes('projectUndoInfo: () => projectIO().undoInfo()') && main.includes('projectUndo: () => projectIO().undo()'), 'lệnh IPC');
+    assert.ok(main.includes("require('./projectundo')") && main.includes('projectUndoInfo: () => projectIO().undoInfo()') && main.includes('projectUndo: () => projectFlow().undo()'), 'lệnh IPC');
     assert.ok(main.includes('backupFile: path.join(path.dirname(store.file), projectundo.FILE)') && main.includes('confirmUndo:') && main.includes("buttons: ['Hoàn tác', 'Huỷ']") && main.includes('removeFile:'), 'bản sao lưu cạnh settings.json, hộp xác nhận mặc định Huỷ');
     assert.ok(/buttons: \['Hoàn tác', 'Huỷ'\], defaultId: 1, cancelId: 1/.test(main), 'mặc định là Huỷ, Escape = Huỷ');
     for (const f of ['main/server.js', 'main/controller.js']) assert.ok(!/projectUndo|projectUndoInfo/.test(rd(f)), f + ' không có đường hoàn tác');

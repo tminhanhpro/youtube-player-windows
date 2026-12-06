@@ -120,10 +120,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   }, [sel, id]);
   const got = p => p.evaluate(() => window.__w);
   const gear = async () => { await dash.click('#ledGear'); await wait(80); };
+  const prep = async () => { await dash.keyboard.press('Escape'); await wait(40); await dash.click('#prepBtn'); await wait(80); };   // UX.5a: Stinger ở ngăn CHUẨN BỊ
   const setFx = async fx => { await gear(); await dash.click(`#ledOpts [data-qfx="${fx}"]`); await wait(80); await dash.keyboard.press('Escape'); await wait(60); };
-  const setCut = async (slot, ms) => { await gear(); await dash.fill(`#ledOpts [data-stcut="${slot}"]`, String(ms)); await dash.keyboard.press('Tab'); await wait(100); await dash.keyboard.press('Escape'); await wait(60); };
-  const pickSt = async (slot, file) => { pickFile = file; await gear(); await dash.click(`#ledOpts [data-stpick="${slot}"]`); await wait(120); await dash.keyboard.press('Escape'); await wait(60); pickFile = null; };
-  const clearSt = async slot => { await gear(); await dash.click(`#ledOpts [data-stclr="${slot}"]`); await wait(100); await dash.keyboard.press('Escape'); await wait(60); };
+  const setCut = async (slot, ms) => { await prep(); await dash.fill(`#prepPop [data-stcut="${slot}"]`, String(ms)); await dash.keyboard.press('Tab'); await wait(100); await dash.keyboard.press('Escape'); await wait(60); };
+  const pickSt = async (slot, file) => { pickFile = file; await prep(); await dash.click(`#prepPop [data-stpick="${slot}"]`); await wait(120); await dash.keyboard.press('Escape'); await wait(60); pickFile = null; };
+  const clearSt = async slot => { await prep(); await dash.click(`#prepPop [data-stclr="${slot}"]`); await wait(100); await dash.keyboard.press('Escape'); await wait(60); };
   const pickClip = async c => { nextClip = c; await dash.click('#ledPick'); await wait(350); };
   const quick = async () => { await dash.click('#ledQuick'); };
   const quickLocked = () => dash.locator('#ledQuick').isDisabled();

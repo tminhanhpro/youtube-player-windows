@@ -25,7 +25,7 @@ const GROUPS = [
 const KEYS = GROUPS.reduce((a, g) => a.concat(g.keys), []);
 /** Dữ liệu và thiết lập KHÔNG BAO GIỜ bị Về mặc định đụng tới (test kiểm: không khoá nào ở đây nằm trong KEYS). */
 const KEPT = ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'queue', 'favs', 'cats2', 'localFiles', 'localFolders', 'welcomeTemplates', 'standbyTpl', 'bgFile',
-  'token', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput'];
+  'token', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput', 'outputDisplay', 'tvFullscreen', 'statusBar', 'sectionsConf', 'uiUsage', 'uiLayout', 'uiTopbar', 'onboarding'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
 /** Các khoá trong KEYS đang được đặt tay (khác undefined) với giá trị thô hiện có. */

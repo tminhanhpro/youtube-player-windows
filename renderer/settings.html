@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cài đặt</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#08080c;--panel:#111119;--panel2:#1a1a26;--border:#262634;--muted:#9a9ab0;--cyan:#29b6f6;--fg:#fff;--txt2:#d6d6e2;--dim:#6a6a80}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
+#app{display:flex;flex-direction:column;height:100%}
+#main{flex:1;display:flex;min-height:0}
+#menu{flex:none;width:236px;padding:10px 8px;background:var(--panel);border-right:1px solid var(--border);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:9px 12px;border-radius:8px;color:var(--txt2);border:1px solid transparent}
+.mi:hover{background:var(--panel2)}
+.mi[aria-selected=true]{background:#0f2330;border-color:var(--cyan);color:var(--cyan)}
+.mi .soon{font-size:11px;color:var(--dim)}
+#pane{flex:1;min-width:0;padding:22px 26px;overflow:auto}
+#pane h1{margin:0 0 6px;font-size:18px}
+#pane p{margin:6px 0;color:var(--muted);line-height:1.5}
+#pane .badge{display:inline-block;margin-top:14px;padding:6px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--txt2)}
+#foot{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:10px 14px;border-top:1px solid var(--border);background:var(--panel)}
+.tbtn{padding:7px 18px;border-radius:8px;background:var(--panel2);border:1px solid var(--border)}
+.tbtn:hover{border-color:var(--cyan)}
+.tbtn.primary{background:#0f2330;border-color:var(--cyan);color:var(--cyan)}
+.tbtn.warn{background:#3a1212;border-color:#ff5252;color:#ff8a80}
+.tbtn:disabled{opacity:.5;cursor:default}
+.sizenow{margin:12px 0 8px;color:var(--txt2)}
+.sizenow b{color:var(--cyan)}
+.note{margin:6px 0;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--txt2);line-height:1.45}
+.note.warn{border-color:#6b5a2a;color:#ffcc80}
+.opts{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-width:460px}
+.opt{text-align:left;padding:9px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--txt2)}
+.opt:hover{border-color:var(--cyan)}
+.opt.on{background:#0f2330;border-color:var(--cyan);color:var(--cyan)}
+.custom{margin:16px 0 4px;padding:12px 14px;max-width:460px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.ctitle{font-weight:600;margin-bottom:8px}
+.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crow input{width:96px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit}
+.crow input:focus{outline:0;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(41,182,246,.35)}
+.times{color:var(--muted)}
+.hint{margin-top:8px;font-size:12px;color:var(--dim);line-height:1.45}
+.smsg{min-height:20px;margin-top:10px;color:var(--cyan)}
+.krows{display:grid;grid-template-columns:180px 1fr;gap:6px 16px;margin:14px 0;max-width:760px}
+.krows dt{color:var(--muted)}
+.krows dd{margin:0;color:var(--txt2);overflow-wrap:anywhere}
+#aboutBtns{margin:10px 0}
+.smsg.bad{color:#ff8a80}
+#secPane{margin-top:26px;max-width:760px}#secPane h2{font-size:16px;margin:0 0 6px}
+.pinrow,.toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;padding:6px 10px;border:1px solid var(--border);border-radius:8px}
+.pinnm{font-weight:700}.topn{opacity:.8}
+#pinPane .opt.danger{border-color:#e53935;color:#ff8a80}
+#tbPane{margin-top:26px;max-width:760px}#tbPane h2{font-size:16px;margin:0 0 6px}#tbPane h3{font-size:14px;margin:14px 0 6px;color:var(--txt2)}#tbPane .opts{max-width:460px}#layPane{margin-top:26px;max-width:760px}#layPane h2{font-size:16px;margin:0 0 6px}#layPane .opts{flex-direction:row;flex-wrap:wrap;max-width:none}#layPane .opt{flex:1 1 150px;min-width:0}#layPane .opt:disabled{opacity:.45;cursor:default}#layPane .lrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.secrow{display:flex;align-items:flex-start;gap:10px;margin:8px 0;padding:8px;border:1px solid var(--border);border-radius:8px}
+.secname,#secAddName{width:150px;flex:none;padding:6px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--border);color:var(--txt2)}
+.secchips{flex:1;display:flex;flex-wrap:wrap;gap:5px}
+.chip{padding:4px 9px;border-radius:14px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:12px}
+.chip:hover{border-color:var(--cyan)}.chip.on{background:#0f2330;border-color:var(--cyan);color:var(--cyan)}
+.secadd{display:flex;gap:8px;align-items:center;margin-top:10px}.secdel{flex:none;padding:6px 10px}
+.recitems{display:flex;flex-direction:column;gap:12px;margin:14px 0;max-width:640px}.recrow{display:flex;align-items:center;gap:14px}.recrow .tbtn{flex:none;min-width:170px}.recrow .hint{margin:0}
+#projFile h2,#projDangerHead{font-size:16px;margin:22px 0 6px}#projFile h3{font-size:14px;margin:16px 0 6px;color:var(--txt2)}#projFile .opt{max-width:640px;display:block;width:100%}#projFile .recrow{margin:10px 0}.recentlist{display:flex;flex-direction:column;gap:6px;max-width:640px}.recentlist .opt b{display:block;color:var(--fg)}.recentlist .opt span{display:block;font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="main">
+    <nav id="menu" role="tablist" aria-label="Mục Cài đặt" aria-orientation="vertical"></nav>
+    <section id="pane" role="tabpanel" aria-live="polite"></section>
+  </div>
+  <div id="foot"><button id="close" class="tbtn" title="Đóng cửa sổ Cài đặt (Esc)">Đóng</button></div>
+</div>
+<script src="sections.js"></script>
+<script src="commands.js"></script>
+<script src="usage.js"></script>
+<script src="layout.js"></script>
+<script src="topbar.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

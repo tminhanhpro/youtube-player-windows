@@ -25,6 +25,10 @@ function fpsWatch(on) {
   else { clearInterval(fpsT); fpsT = null; fpsm.stop(); }
 }
 bridge.on('kmix-fps-watch', on => fpsWatch(on === true));
+// U4.4: lệnh phát riêng từng lớp (chạy lại/tua) + báo ngược giờ phát mỗi ~500 ms, CHỈ khi cửa sổ SMIX đang mở (main gửi 'kmix-tp-watch'); tắt thì không hẹn khung nào.
+bridge.on('kmix-transport', c => kx.command(c));
+let tpT = null;
+bridge.on('kmix-tp-watch', on => { if (on === true) { if (!tpT) tpT = setInterval(() => bridge.send('kmix-tp', kx.transportInfo()), 500); } else { clearInterval(tpT); tpT = null; } });
 bridge.on('player', c => { if (c && c.type === 'screen') kx.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });   // như hộp clip: màn đen/chờ/TEST che các lớp, clip vẫn chạy bên dưới   // GĐ17.5: màn TEST sạch, không có hiệu ứng cổ vũ/chữ chạy đè lên mẫu
 // Khung LED (GĐ17.3): canvas Tự động (cả cửa sổ) hoặc đúng W×H điểm ảnh sát góc trên-trái; main gửi 'led-output' khi đổi cài đặt và khi cửa sổ vừa mở. Chỉ đổi kích thước #stage.
 const stage = window.createStage($('stage'), () => window.devicePixelRatio);

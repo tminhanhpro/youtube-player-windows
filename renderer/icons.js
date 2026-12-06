@@ -4,6 +4,8 @@ window.ICONS = (function () {
   const w = (b, vb) => '<svg viewBox="' + (vb || '0 0 24 24') + '" fill="currentColor" aria-hidden="true">' + b + '</svg>';
   return {
     dot: w('<circle cx="12" cy="12" r="7"/>'),
+    more: w('<circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/>'),
+    pin: w('<path d="M16 9V4h1V2H7v2h1v5c0 1.66-1.34 3-3 3v2h5.97v7h2.06v-7H19v-2c-1.66 0-3-1.34-3-3z"/>'),
     wifi: w('<path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 0 0-6 0zm-4-4l2 2a7.074 7.074 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/>'),
     lan: w('<path d="M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z"/>'),
     search: w('<path fill-rule="evenodd" d="M10 3a7 7 0 1 0 4.2 12.6l4.8 4.8 1.4-1.4-4.8-4.8A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>'),

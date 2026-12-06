@@ -22,18 +22,18 @@ const { chromium } = require('playwright');
   });
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html')); await page.waitForTimeout(500);
   const wait = ms => page.waitForTimeout(ms);
-  const open = async r => { next = r; await page.click('#ledGear'); await wait(80); await page.click('#ledProjOpen'); await wait(250); return page.locator('#toast').textContent(); };
+  const open = async r => { next = r; await page.click('#projOpen'); await wait(250); return page.locator('#toast').textContent(); };
   const base = { ok: true, name: 'Tiệc A', droppedTotal: 0, counts: {} };
   const HINT = ' (giữ lại, hiện «Bị mất» để gán lại)';
 
   assert.equal(await open({ ...base, missing: { clips: 2, cards: 1, total: 3 } }), 'Đã mở dự án «Tiệc A», 3 ô đang thiếu file' + HINT);
-  assert.equal(await open({ ...base, missing: { clips: 1, cards: 0, total: 1 }, undo: true }), 'Đã mở dự án «Tiệc A», 1 ô đang thiếu file' + HINT + '. Hoàn tác được trong ⚙ → Dự án');
-  assert.equal(await open({ ...base, droppedTotal: 2, missing: { clips: 0, cards: 4, total: 4 }, undo: true }), 'Đã mở dự án «Tiệc A», bỏ 2 mục sai, 4 ô đang thiếu file' + HINT + '. Hoàn tác được trong ⚙ → Dự án', 'thứ tự: mục sai, ô thiếu file, hoàn tác');
+  assert.equal(await open({ ...base, missing: { clips: 1, cards: 0, total: 1 }, undo: true }), 'Đã mở dự án «Tiệc A», 1 ô đang thiếu file' + HINT + '. Hoàn tác được trong Cài đặt → Dự án');
+  assert.equal(await open({ ...base, droppedTotal: 2, missing: { clips: 0, cards: 4, total: 4 }, undo: true }), 'Đã mở dự án «Tiệc A», bỏ 2 mục sai, 4 ô đang thiếu file' + HINT + '. Hoàn tác được trong Cài đặt → Dự án', 'thứ tự: mục sai, ô thiếu file, hoàn tác');
   // không thiếu / dữ liệu lạ: như cũ
   for (const miss of [undefined, null, {}, { total: 0 }, { total: -2 }, { total: 1.5 }, { total: '3' }, 'rác', 7]) assert.equal(await open({ ...base, missing: miss }), 'Đã mở dự án «Tiệc A»', 'missing = ' + JSON.stringify(miss) + ' thì không nhắc');
   assert.equal(await open({ ...base, droppedTotal: 1 }), 'Đã mở dự án «Tiệc A», bỏ 1 mục sai');
   // Lưu và Hoàn tác không nhắc
-  next = { ok: true, path: 'C:\\a.ytp.json', name: 'K', bytes: 2048, counts: {}, missing: { total: 5 } }; await page.click('#ledGear'); await wait(80); await page.click('#ledProjSave'); await wait(250); assert.equal(await page.locator('#toast').textContent(), 'Đã lưu dự án «K» (2 KB)');
+  next = { ok: true, path: 'C:\\a.ytp.json', name: 'K', bytes: 2048, counts: {}, missing: { total: 5 } }; await page.click('#projSave'); await wait(250); assert.equal(await page.locator('#toast').textContent(), 'Đã lưu dự án «K» (2 KB)');
   next = { ok: true, name: 'Tiệc A', counts: {}, undone: true, missing: { total: 5 } }; await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
   assert.equal(await page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length), 0, 'không đụng nhạc');
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));

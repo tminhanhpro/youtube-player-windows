@@ -71,6 +71,24 @@ const path = require('path'), assert = require('assert');
   assert.deepEqual(['A', 'B', 'C', 'D'].map(k => s.layers[k].clip), ['v1', 'i1', 'v2', 'i2'], 'mỗi lớp đúng clip');
   assert.deepEqual(['A', 'B', 'C', 'D'].map(k => s.layers[k].op), ['1', '0.5', '0.8', '1']);
   assert.deepEqual(['A', 'B', 'C', 'D'].map(k => s.layers[k].blend), ['normal', 'plus-lighter', 'multiply', 'screen'], 'blend: cộng = plus-lighter');
+  // U4.3: 4 chế độ trộn mới -> CSS mix-blend-mode tương ứng (lớp A/B/C/D đổi blend, vẫn cùng clip, không dựng lại)
+  await emit('kmix-render', plan([
+    lay('A', 0, { state: 'play', clip: V('v1', vurl), blend: 'lighten' }),
+    lay('B', 1, { state: 'play', clip: I('i1', imgR), opacity: 0.5, blend: 'overlay' }),
+    lay('C', 2, { state: 'play', clip: V('v2', vurl2), opacity: 0.8, blend: 'difference' }),
+    lay('D', 3, { state: 'play', clip: I('i2', imgG), blend: 'color-dodge' })
+  ]));
+  await page.waitForTimeout(300);
+  s = await info();
+  assert.deepEqual(['A', 'B', 'C', 'D'].map(k => s.layers[k].blend), ['lighten', 'overlay', 'difference', 'color-dodge'], 'U4.3: 4 blend mới -> mix-blend-mode');
+  await emit('kmix-render', plan([
+    lay('A', 0, { state: 'play', clip: V('v1', vurl) }),
+    lay('B', 1, { state: 'play', clip: I('i1', imgR), opacity: 0.5, blend: 'add' }),
+    lay('C', 2, { state: 'play', clip: V('v2', vurl2), opacity: 0.8, blend: 'multiply' }),
+    lay('D', 3, { state: 'play', clip: I('i2', imgG), blend: 'screen' })
+  ]));
+  await page.waitForTimeout(300);
+  s = await info();
   assert.equal(s.base, true, 'có lớp hiện: nền đen phía dưới bật'); assert.equal(s.videos, 2, '2 video đang giải mã');
   assert.equal(s.layers.A.paused, false); assert.equal(s.layers.C.paused, false);
 

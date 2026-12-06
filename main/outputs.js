@@ -3,7 +3,7 @@
  * GĐ17.1 — Output LED: canvas xuất ra LED + các "vùng" (zone) + bản Map LED. LOGIC THUẦN (không Electron), test bằng node.
  *
  *  canvas  = { mode:'auto' }                      lấp đầy cửa sổ LED như hiện nay
- *          | { mode:'custom', w, h }              đúng W×H điểm ảnh, đặt sát góc trên-trái
+ *          | { mode:'custom', w, h, x?, y? }      đúng W×H điểm ảnh; (x,y) = lệch so với góc trên-trái của màn (U2.5; thiếu/0 = sát góc như trước, phần còn lại của màn đen)
  *  zone    = { id, name, x, y, w, h }             hình chữ nhật trong canvas (điểm ảnh, số nguyên)
  *  map     = { id, name, canvas:{w,h}, zones:[zone] }   một cấu hình có tên ("Sân khấu A"); canvas của map luôn là kích thước cụ thể
  *
@@ -40,11 +40,28 @@ function normSize(w, h) {
   if (w * h > CANVAS_MAX_AREA) { const k = Math.sqrt(CANVAS_MAX_AREA / (w * h)); w = Math.max(CANVAS_MIN, Math.floor(w * k)); h = Math.max(CANVAS_MIN, Math.floor(h * k)); }
   return { w, h };
 }
-/** Giá trị lạ -> { mode:'auto' }. Chỉ 'custom' có đủ W×H mới giữ. */
+/** Lệch (x, y) của canvas (U2.5): số nguyên 0..CANVAS_MAX-1; không phải số -> null. */
+function normOffset(x, y) {
+  x = num(x); y = num(y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x: clampInt(x, 0, CANVAS_MAX_W - 1), y: clampInt(y, 0, CANVAS_MAX_H - 1) };
+}
+/** Giá trị lạ -> { mode:'auto' }. Chỉ 'custom' có đủ W×H mới giữ. x,y (U2.5) chỉ có mặt khi khác 0: dữ liệu cũ không có x,y vẫn giữ nguyên dạng. */
 function normCanvas(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || v.mode !== 'custom') return { mode: 'auto' };
   const s = normSize(v.w, v.h);
-  return s ? { mode: 'custom', w: s.w, h: s.h } : { mode: 'auto' };
+  if (!s) return { mode: 'auto' };
+  const o = normOffset(v.x === undefined ? 0 : v.x, v.y === undefined ? 0 : v.y) || { x: 0, y: 0 };
+  const c = { mode: 'custom', w: s.w, h: s.h };
+  if (o.x) c.x = o.x;
+  if (o.y) c.y = o.y;
+  return c;
+}
+/** Canvas cùng cỡ nhưng đổi lệch (chỉ có nghĩa với 'custom'; 'auto' giữ nguyên). */
+function withOffset(canvas, x, y) {
+  const c = normCanvas(canvas);
+  if (c.mode !== 'custom') return c;
+  return normCanvas({ mode: 'custom', w: c.w, h: c.h, x, y });
 }
 /** Tỉ lệ W/H của canvas (để Preview/Program giữ đúng tỉ lệ), null nếu 'auto' (theo cửa sổ). */
 const aspectOf = c => (c && c.mode === 'custom' && c.w > 0 && c.h > 0 ? c.w / c.h : null);
@@ -165,11 +182,11 @@ function removeMap(list, id) {
 /**
  * Kết quả cuối cùng cho màn LED: có Map đang dùng thì lấy canvas (đúng W×H) + các vùng của Map đó; không thì lấy `canvas` trong cài đặt.
  * Không có Map: 'custom' -> 1 vùng toàn canvas; 'auto' -> zones rỗng (nghĩa là "cả cửa sổ", hành vi y như trước GĐ17).
- * Trả { canvas:{mode,w?,h?}, zones:[...], mapId|null, aspect:number|null }.
+ * Trả { canvas:{mode,w?,h?,x?,y?}, zones:[...], mapId|null, aspect:number|null }. Lệch (x,y) lấy từ cài đặt canvas và áp cả khi có Map (Map chỉ quyết định cỡ + vùng).
  */
 function effective(canvas, maps, activeId) {
   const m = activeMap(normMaps(maps), activeId);
-  if (m) return { canvas: { mode: 'custom', w: m.canvas.w, h: m.canvas.h }, zones: m.zones.map(z => ({ ...z })), mapId: m.id, aspect: m.canvas.w / m.canvas.h };
+  if (m) return { canvas: withOffset({ mode: 'custom', w: m.canvas.w, h: m.canvas.h }, normCanvas(canvas).x || 0, normCanvas(canvas).y || 0), zones: m.zones.map(z => ({ ...z })), mapId: m.id, aspect: m.canvas.w / m.canvas.h };
   const c = normCanvas(canvas);
   return { canvas: c, zones: c.mode === 'custom' ? [fullZone(c)] : [], mapId: null, aspect: aspectOf(c) };
 }
@@ -222,7 +239,10 @@ function stageCss(canvas, dpr) {
   const c = normCanvas(canvas);
   if (c.mode !== 'custom') return { auto: true };
   const k = typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  return { auto: false, w: c.w / k, h: c.h / k };
+  const r = { auto: false, w: c.w / k, h: c.h / k };
+  if (c.x) r.x = c.x / k;   // U2.5: lệch (px CSS) — chỉ có khi khác 0
+  if (c.y) r.y = c.y / k;
+  return r;
 }
 /** scaleFactor của màn hình LED khác 1 thì pixel không còn 1:1: trả câu cảnh báo tiếng Việt (null nếu đúng 100%). */
 function scaleWarning(scaleFactor) {
@@ -241,12 +261,13 @@ function cropWarning(canvas, display) {
   const ok = v => v && typeof v === 'object' && Number.isFinite(v.w) && Number.isFinite(v.h) && v.w > 0 && v.h > 0;
   if (!ok(canvas) || !ok(display)) return null;
   const w = Math.round(canvas.w), h = Math.round(canvas.h), dw = Math.round(display.w), dh = Math.round(display.h);
-  const cropW = Math.max(0, w - dw), cropH = Math.max(0, h - dh);
+  const ox = Number.isFinite(canvas.x) && canvas.x > 0 ? Math.round(canvas.x) : 0, oy = Number.isFinite(canvas.y) && canvas.y > 0 ? Math.round(canvas.y) : 0;   // U2.5: canvas lệch thì phần nằm ngoài màn là x+w / y+h
+  const cropW = Math.max(0, ox + w - dw), cropH = Math.max(0, oy + h - dh);
   if (!cropW && !cropH) return null;
   const parts = [];
   if (cropW) parts.push('bên phải ' + cropW + ' điểm ảnh');
   if (cropH) parts.push('phía dưới ' + cropH + ' điểm ảnh');
-  const text = 'Canvas ' + w + ' × ' + h + ' lớn hơn màn LED ' + dw + ' × ' + dh + ': ' + parts.join(' và ') + ' nằm ngoài màn nên bị cắt, bộ xử lý LED không nhận được. Giảm canvas xuống không quá ' + dw + ' × ' + dh + ' hoặc kiểm tra lại độ phân giải màn LED trong Windows.';
+  const text = 'Canvas ' + w + ' × ' + h + (ox || oy ? ' (lệch ' + ox + ', ' + oy + ')' : '') + ' ' + (ox || oy ? 'vượt ra ngoài' : 'lớn hơn') + ' màn LED ' + dw + ' × ' + dh + ': ' + parts.join(' và ') + ' nằm ngoài màn nên bị cắt, bộ xử lý LED không nhận được. ' + (ox || oy ? 'Giảm lệch hoặc giảm canvas cho Lệch + cỡ không quá ' : 'Giảm canvas xuống không quá ') + dw + ' × ' + dh + ' hoặc kiểm tra lại độ phân giải màn LED trong Windows.';
   return { over: true, w, h, dw, dh, cropW, cropH, text };
 }
 
@@ -291,5 +312,5 @@ function testPayload(pattern, cab, canvasEffective) {
 module.exports = {
   MIN_ZONE, MAX_ZONES, MAX_MAPS, NAME_MAX, FULL_ZONE_ID, CANVAS_MIN, CANVAS_MAX_W, CANVAS_MAX_H, CANVAS_MAX_AREA, PRESETS,
   PATTERNS, PATTERN_IDS, DEFAULT_PATTERN, CAB_MIN, CAB_MAX, CAB_DEFAULT, normPattern, normCab, testPayload,
-  normSize, normCanvas, aspectOf, parseSizeText, sizeLabel, sizeSource, presetIdOf, fullZone, checkZone, normZone, clampZone, overlaps, overlapPairs, fit, normMap, normMaps, uniqueName, activeMap, upsertMap, removeMap, effective, stageCss, scaleWarning, cropWarning
+  normSize, normOffset, withOffset, normCanvas, aspectOf, parseSizeText, sizeLabel, sizeSource, presetIdOf, fullZone, checkZone, normZone, clampZone, overlaps, overlapPairs, fit, normMap, normMaps, uniqueName, activeMap, upsertMap, removeMap, effective, stageCss, scaleWarning, cropWarning
 };

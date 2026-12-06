@@ -1,7 +1,7 @@
 'use strict';
-// GĐ20.4 (Chromium thật) — nút "Hoàn tác mở dự án" trong nhóm Dự án của ⚙ Bàn LED: ẩn khi main không có bản sao lưu; hiện (kèm tên dự án và giờ mở) khi có;
-// bấm gọi đúng lệnh projectUndo, báo đúng mọi kết quả (đã hoàn tác, huỷ = im lặng, từng lý do lỗi), xong thì hỏi lại main để ẩn/hiện; Mở dự án báo "hoàn tác được"
-// và cũng hỏi lại; bàn phím; KARAOKE không thấy (R1); không lệnh trình phát nào; không lỗi JS.
+// GĐ20.4 → UX.5d (Chromium thật) — Hoàn tác mở dự án: nút đã rời ⚙ Bàn LED sang Cài đặt → Dự án (UX.5c/5d). Ở cửa sổ chính chỉ còn đường chạy: sự kiện «project-run»
+// {kind:'undo'} từ Cài đặt gọi đúng projectUndo (hộp xác nhận ở main), báo đúng mọi kết quả (đã hoàn tác, huỷ = im lặng, từng lý do lỗi); Mở dự án báo «hoàn tác được trong Cài đặt → Dự án»;
+// ⚙ không còn nút Hoàn tác; cửa sổ chính không tự hỏi projectUndoInfo nữa (Cài đặt tự hỏi); KARAOKE bỏ qua (R15); không lệnh trình phát nào; không lỗi JS.
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 
@@ -36,54 +36,32 @@ const { chromium } = require('playwright');
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html')); await page.waitForTimeout(500);
   const wait = ms => page.waitForTimeout(ms), vis = sel => page.locator(sel).isVisible();
   const toastText = async () => { const t = page.locator('#toast'); return (await t.isVisible()) ? await t.textContent() : ''; };
-  async function run(btn, result) {   // mở ⚙, bấm nút, trả chữ thông báo
-    next = result; calls.length = 0; await page.evaluate(() => { const t = document.getElementById('toast'); t.hidden = true; t.textContent = ''; });
-    await page.click('#ledGear'); await wait(60); assert.equal(await vis('#ledOpts'), true);
-    await page.click(btn); await wait(200); assert.equal(await vis('#ledOpts'), false, 'bấm xong thì menu ⚙ đóng');
-    return toastText();
-  }
-  const emitApplied = async () => { await page.evaluate(() => window.__emit('project-applied', { name: 'x' })); await wait(150); };
-  const gearVis = async sel => { await page.click('#ledGear'); await wait(60); const v = await vis(sel); await page.keyboard.press('Escape'); await wait(60); return v; };
+  const clear = () => page.evaluate(() => { const t = document.getElementById('toast'); t.hidden = true; t.textContent = ''; });
+  async function runUndo(result) { next = result; calls.length = 0; await clear(); await page.evaluate(() => window.__emit('project-run', { kind: 'undo' })); await wait(250); return toastText(); }
+  async function runBtn(btn, result) { next = result; calls.length = 0; await clear(); await page.click(btn); await wait(200); return toastText(); }
 
-  // 1) chưa có bản sao lưu: nút ẩn (không chiếm chỗ), nhóm vẫn đủ nút đã có
-  assert.equal(await page.locator('#ledProjUndo').isHidden(), true); assert.equal(await gearVis('#ledProjUndo'), false, 'chưa có bản sao lưu: không hiện nút');
-  assert.equal(await gearVis('#ledProjOpen'), true, 'Mở dự án vẫn hiện');
-  assert.ok(calls.includes('projectUndoInfo'), 'lúc khởi động đã hỏi main có bản sao lưu không');
-  // 2) có bản sao lưu: hiện, kèm tên + giờ mở; tooltip nói rõ việc sẽ làm
-  const iso = '2026-12-03T10:05:00.000Z', d = new Date(iso), z = n => String(n).padStart(2, '0'), when = z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
-  undoInfo = { has: true, name: 'Dự án B', savedAt: iso, counts: {} }; await emitApplied();
-  assert.equal(await gearVis('#ledProjUndo'), true, 'có bản sao lưu: hiện nút'); assert.equal(await page.locator('#ledProjUndo b').textContent(), 'Hoàn tác mở dự án'); assert.equal(await page.locator('#ledProjUndoSub').textContent(), '«Dự án B» · mở lúc ' + when);
-  { const t = await page.locator('#ledProjUndo').getAttribute('title'); assert.ok(t.includes('hỏi xác nhận') && t.includes('mất'), 'tooltip: hỏi xác nhận, thay đổi sau đó sẽ mất'); }
-  undoInfo = { has: true, name: 'Không giờ', savedAt: '', counts: {} }; await emitApplied(); assert.equal(await page.locator('#ledProjUndoSub').textContent(), '«Không giờ»', 'thiếu giờ thì chỉ hiện tên');
-  undoInfo = { has: true, name: 'Dự án B', savedAt: iso, counts: {} }; await emitApplied();
-  undoInfo = { has: true }; await emitApplied(); assert.equal(await gearVis('#ledProjUndo'), false, 'dữ liệu lạ từ main (thiếu tên): ẩn, không vỡ'); undoInfo = { has: true, name: 'Dự án B', savedAt: iso, counts: {} }; await emitApplied();
-  // 3) bấm: gọi projectUndo, báo đã hoàn tác, rồi hỏi lại main (không còn bản sao lưu -> ẩn)
-  undoInfo = { has: true, name: 'Dự án B', savedAt: iso, counts: {} };
-  { next = { ok: true, name: 'Dự án B', counts: {}, undone: true }; calls.length = 0; await page.evaluate(() => { const t = document.getElementById('toast'); t.hidden = true; t.textContent = ''; });
-    await page.click('#ledGear'); await wait(60); undoInfo = { has: false, reason: 'NO_BACKUP' }; await page.click('#ledProjUndo'); await wait(250); assert.equal(await vis('#ledOpts'), false);
-    assert.equal(await toastText(), 'Đã hoàn tác: về như trước khi mở dự án «Dự án B»'); assert.deepEqual(calls.filter(c => c !== 'tplEventGet'), ['projectUndo', 'projectUndoInfo'], 'hoàn tác rồi hỏi lại main'); assert.equal(await gearVis('#ledProjUndo'), false, 'xong thì nút ẩn'); }
-  // 4) huỷ = im lặng (nút còn); từng lý do lỗi
-  undoInfo = { has: true, name: 'Dự án B', savedAt: iso, counts: {} }; await emitApplied();
-  assert.equal(await run('#ledProjUndo', { ok: false, reason: 'CANCEL' }), '', 'huỷ: không báo gì'); assert.equal(await gearVis('#ledProjUndo'), true, 'huỷ: nút còn');
-  assert.equal(await run('#ledProjUndo', { ok: false, reason: 'BUSY' }), 'Đang lưu/mở dự án, đợi một chút');
-  assert.equal(await run('#ledProjUndo', { ok: false, reason: 'BAD_BACKUP' }), 'Bản sao lưu bị hỏng, không hoàn tác được');
-  assert.equal(await run('#ledProjUndo', { ok: false, reason: 'READ' }), 'Không đọc được file');
-  assert.equal(await run('#ledProjUndo', { ok: false, reason: 'LA' }), 'Không thực hiện được, thử lại'); assert.equal(await run('#ledProjUndo', 'THROW'), 'Không thực hiện được, thử lại', 'lệnh ném lỗi: báo chung, không vỡ giao diện'); assert.equal(await run('#ledProjUndo', null), 'Không thực hiện được, thử lại');
-  undoInfo = { has: false, reason: 'NO_BACKUP' }; assert.equal(await run('#ledProjUndo', { ok: false, reason: 'NO_BACKUP' }), 'Không có gì để hoàn tác'); assert.equal(await gearVis('#ledProjUndo'), false, 'main nói không có: nút ẩn');
-  // 5) Mở dự án: lý do mới BACKUP; thành công kèm undo thì nhắc cách hoàn tác và hỏi lại main
-  assert.equal(await run('#ledProjOpen', { ok: false, reason: 'BACKUP' }), 'Không tạo được bản sao lưu để hoàn tác nên chưa mở dự án (kiểm tra quyền ghi, ổ đĩa đầy)');
-  undoInfo = { has: true, name: 'Tiệc', savedAt: iso, counts: {} };
-  assert.equal(await run('#ledProjOpen', { ok: true, name: 'Tiệc', droppedTotal: 0, counts: {}, undo: true }), 'Đã mở dự án «Tiệc». Hoàn tác được trong ⚙ → Dự án'); assert.ok(calls.includes('projectUndoInfo'), 'mở xong thì hỏi lại main'); assert.equal(await gearVis('#ledProjUndo'), true, 'mở xong: nút Hoàn tác hiện');
-  assert.equal(await run('#ledProjOpen', { ok: true, name: 'X', droppedTotal: 2, counts: {}, undo: true }), 'Đã mở dự án «X», bỏ 2 mục sai. Hoàn tác được trong ⚙ → Dự án');
-  assert.equal(await run('#ledProjOpen', { ok: true, name: 'Y', droppedTotal: 0, counts: {} }), 'Đã mở dự án «Y»', 'không có bản sao lưu (undo false) thì không nhắc');
-  // Lưu không hỏi lại bản sao lưu (không liên quan)
-  assert.equal((await run('#ledProjSave', { ok: true, path: 'C:\\a.ytp.json', name: 'K', bytes: 2048, counts: {} })), 'Đã lưu dự án «K» (2 KB)'); assert.ok(!calls.includes('projectUndoInfo'), 'Lưu không đụng bản sao lưu');
-  // 6) bàn phím: Enter trên nút chạy được
-  undoInfo = { has: true, name: 'Tiệc', savedAt: iso, counts: {} }; await emitApplied(); next = { ok: false, reason: 'CANCEL' }; calls.length = 0; await page.click('#ledGear'); await page.focus('#ledProjUndo'); await page.keyboard.press('Enter'); await wait(200); assert.ok(calls.includes('projectUndo'));
-  // 7) không lệnh trình phát nào; KARAOKE không thấy menu (R1)
+  // 1) UX.5d: ⚙ không còn nút Hoàn tác / công tắc Lưu kèm file / Dự án gần đây; cửa sổ chính không tự hỏi bản sao lưu
+  for (const id of ['ledProjUndo', 'ledProjPack', 'ledProjRecent', 'ledProjSave', 'ledProjOpen']) assert.equal(await page.locator('#' + id).count(), 0, id + ' đã rời ⚙ Bàn LED');
+  assert.ok(!calls.includes('projectUndoInfo'), 'cửa sổ chính không hỏi projectUndoInfo (Cài đặt → Dự án tự hỏi)');
+  // 2) Cài đặt gửi project-run undo: gọi projectUndo, báo đã hoàn tác
+  assert.equal(await runUndo({ ok: true, name: 'Dự án B', counts: {}, undone: true }), 'Đã hoàn tác: về như trước khi mở dự án «Dự án B»'); assert.ok(calls.includes('projectUndo'), 'gọi projectUndo');
+  // 3) huỷ = im lặng; từng lý do lỗi
+  assert.equal(await runUndo({ ok: false, reason: 'CANCEL' }), '', 'huỷ: không báo gì');
+  assert.equal(await runUndo({ ok: false, reason: 'BUSY' }), 'Đang lưu/mở dự án, đợi một chút');
+  assert.equal(await runUndo({ ok: false, reason: 'BAD_BACKUP' }), 'Bản sao lưu bị hỏng, không hoàn tác được');
+  assert.equal(await runUndo({ ok: false, reason: 'READ' }), 'Không đọc được file');
+  assert.equal(await runUndo({ ok: false, reason: 'LA' }), 'Không thực hiện được, thử lại'); assert.equal(await runUndo('THROW'), 'Không thực hiện được, thử lại', 'lệnh ném lỗi: báo chung, không vỡ giao diện'); assert.equal(await runUndo(null), 'Không thực hiện được, thử lại');
+  assert.equal(await runUndo({ ok: false, reason: 'NO_BACKUP' }), 'Không có gì để hoàn tác');
+  // 4) Mở dự án (thanh Dự án): lý do mới BACKUP; thành công kèm undo thì nhắc đúng nơi hoàn tác
+  assert.equal(await runBtn('#projOpen', { ok: false, reason: 'BACKUP' }), 'Không tạo được bản sao lưu để hoàn tác nên chưa mở dự án (kiểm tra quyền ghi, ổ đĩa đầy)');
+  assert.equal(await runBtn('#projOpen', { ok: true, name: 'Tiệc', droppedTotal: 0, counts: {}, undo: true }), 'Đã mở dự án «Tiệc». Hoàn tác được trong Cài đặt → Dự án');
+  assert.equal(await runBtn('#projOpen', { ok: true, name: 'X', droppedTotal: 2, counts: {}, undo: true }), 'Đã mở dự án «X», bỏ 2 mục sai. Hoàn tác được trong Cài đặt → Dự án');
+  assert.equal(await runBtn('#projOpen', { ok: true, name: 'Y', droppedTotal: 0, counts: {} }), 'Đã mở dự án «Y»', 'không có bản sao lưu (undo false) thì không nhắc');
+  assert.equal(await runBtn('#projSave', { ok: true, path: 'C:\\a.ytp.json', name: 'K', bytes: 2048, counts: {} }), 'Đã lưu dự án «K» (2 KB)'); assert.ok(!calls.includes('projectUndo'), 'Lưu không đụng bản sao lưu');
+  // 5) không lệnh trình phát nào; KARAOKE bỏ qua project-run (R15)
   assert.equal(await page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length), 0, 'Hoàn tác không đụng nhạc');
-  await page.evaluate(() => window.__emit('mode', 'KARAOKE')); await wait(200); assert.equal(await vis('#ledProjUndo'), false); assert.equal(await vis('#ledDrawer'), false);
+  await page.evaluate(() => window.__emit('mode', 'KARAOKE')); await wait(200); assert.equal(await runUndo({ ok: true, name: 'Z', counts: {}, undone: true }), '', 'KARAOKE: bỏ qua'); assert.ok(!calls.includes('projectUndo'), 'KARAOKE không gọi projectUndo'); assert.equal(await vis('#ledDrawer'), false);
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));
   await browser.close();
-  console.log('20.4 giao diện Hoàn tác mở dự án (⚙ → Dự án: ẩn khi không có bản sao lưu, hiện kèm tên + giờ, bấm gọi projectUndo rồi hỏi lại main, thông báo đủ mọi kết quả và lý do lỗi, Mở dự án nhắc cách hoàn tác, bàn phím, không đụng nhạc, KARAOKE không thấy): đạt');
+  console.log('20.4/UX.5d hoàn tác mở dự án ở cửa sổ chính (project-run undo từ Cài đặt gọi projectUndo, thông báo đủ mọi kết quả và lý do lỗi, Mở dự án nhắc «Cài đặt → Dự án», ⚙ không còn nút, KARAOKE bỏ qua, không đụng nhạc): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -69,8 +69,10 @@ const { chromium } = require('playwright');
   }
   // không có lệnh nào gửi lên main ngoài setMode (không load/seek/pause/play/screen/volume...)
   const calls = await page.evaluate(n => window.__calls.slice(n).map(c => c[0]), callsBase);
+  // U2.2/U2.4: projectState và tvInfo chỉ ĐỌC trạng thái cho thanh Dự án / chip Output (không đụng phát)
+  // U3.2: sysmon và kmixFpsGet chỉ ĐỌC số đo cho thanh trạng thái dưới đáy (không đụng phát)
   // GĐ21R: rời FULL thì bộ đệm Phát lại tự tắt nên có thêm replayStop (chỉ dừng lớp chiếu lại trên LED, không đụng nhạc / hàng đợi / màn hình)
-  assert.ok(calls.length > 0 && calls.includes('setMode') && calls.every(m => m === 'setMode' || m === 'replayStop'), 'chỉ được gọi setMode (và replayStop khi rời FULL), thấy: ' + [...new Set(calls)].join(','));
+  assert.ok(calls.length > 0 && calls.includes('setMode') && calls.every(m => m === 'setMode' || m === 'replayStop' || m === 'projectState' || m === 'tvInfo' || m === 'sysmon' || m === 'kmixFpsGet'), 'chỉ được gọi setMode (và replayStop khi rời FULL), thấy: ' + [...new Set(calls)].join(','));
   assert.equal(await page.evaluate(n => window.__sends.length - n, sendsBase), 0, 'không gửi player-event hay lệnh nào khác');
   assert.deepEqual(errors, [], errors.join('|'));
   await browser.close();

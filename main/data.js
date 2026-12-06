@@ -55,6 +55,24 @@ const Cats = {
   save(store, list) { store.set('cats2', list); },
   toJson(list) { return list.map((c, i) => { const o = { index: i, name: c.name, q: c.q, custom: c.custom }, kar = normKar(c.kar); if (kar) o.kar = kar; return o; }); },
   normKar,
+  /** UX.11d — đổi TÊN thể loại ở vị trí idx. Thuần: không sửa mảng truyền vào. `oldName` để chắc đúng mục (danh sách có thể đã đổi từ nơi khác).
+   *  Tên mới: gọn khoảng trắng, 1–40 ký tự, không trùng tên mục khác (không phân biệt hoa thường). Giữ nguyên `custom` và `kar`.
+   *  Câu tìm `q`: nếu trước đó câu tìm CHÍNH LÀ tên (thể loại tự tạo — «tên cũng là từ khoá tìm») thì đổi theo tên mới; còn lại giữ nguyên.
+   *  Trả { ok, changed, reason, list }. reason: 'range' | 'stale' | 'empty' | 'dup' | undefined. Đầu vào rác không ném lỗi (R4). */
+  rename(list, idx, oldName, newName) {
+    const src = Array.isArray(list) ? list : [];
+    const out = src.map(c => ({ ...c })), i = (typeof idx === 'number' || (typeof idx === 'string' && idx.trim() !== '')) ? Number(idx) : NaN;   // null/undefined/'' KHÔNG được ép thành 0
+    const fail = reason => ({ ok: false, changed: false, reason, list: out });
+    if (!Number.isInteger(i) || i < 0 || i >= out.length) return fail('range');
+    if (oldName != null && out[i].name !== oldName) return fail('stale');
+    const n = String(newName == null ? '' : newName).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!n) return fail('empty');
+    if (n === out[i].name) return { ok: true, changed: false, list: out };
+    if (out.some((c, j) => j !== i && c.name.toLowerCase() === n.toLowerCase())) return fail('dup');
+    const synced = out[i].q === out[i].name;
+    out[i].name = n; if (synced) out[i].q = n;
+    return { ok: true, changed: true, list: out };
+  },
   /** Nối các thể loại gợi ý còn thiếu vào CUỐI danh sách (không đổi/xoá/đảo cái đã có). Thiếu = chưa có tên trùng (không phân biệt hoa thường) và chưa có câu tìm trùng.
    *  Dừng khi đủ MAX_CATS. Trả về { list: danh sách mới, added: số mục đã thêm }. Không sửa mảng truyền vào. */
   withSuggested(list, extra) {

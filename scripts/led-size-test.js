@@ -46,7 +46,7 @@ assert.deepEqual(O.sizeSource({ mode: 'auto' }, [MAP], 'khong-co'), { label: 'T�
   const main = rd('main/main.js');
   const i = main.indexOf('setLedSize: t =>'); assert.ok(i > 0, 'có methods.setLedSize');
   const fn = main.slice(i, main.indexOf('ledMapSave:', i));
-  assert.ok(/outputs\.parseSizeText\(t\)/.test(fn) && /settings\.ledCanvas = r\.canvas/.test(fn) && /ledOutputPush\(\)/.test(fn), 'parse -> ghi ledCanvas -> báo cửa sổ');
+  assert.ok(/outputs\.parseSizeText\(t\)/.test(fn) && /settings\.ledCanvas = keepOffset\(r\.canvas\)/.test(fn) && /ledOutputPush\(\)/.test(fn), 'parse -> ghi ledCanvas -> báo cửa sổ');
   assert.ok(/!r\.ok/.test(fn) && /error:\s*r\.error/.test(fn) && fn.indexOf('!r.ok') < fn.indexOf('settings.ledCanvas'), 'chuỗi sai thì trả lỗi và chưa ghi gì');
   assert.ok(!/controller|ctl\.|player|mixer|screenApply|setScreen/.test(fn), 'setLedSize không đụng nhạc/hàng đợi/Bàn LED/màn hình (R11)');
   assert.ok(/size:\s*outputs\.sizeSource\(/.test(main) && /presetId:\s*outputs\.presetIdOf\(/.test(main), 'getLedOutput trả size + presetId');

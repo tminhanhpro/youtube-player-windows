@@ -6,12 +6,16 @@ const { chromium } = require('playwright');
 (async () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'dashboard.html'), 'utf8');
   // R2: thanh trên cùng chỉ hơn bản gốc đúng 1 nút vĩnh viễn (bản gốc: 13 nút); các mục menu nằm trong popup
-  const head = html.slice(html.indexOf('<header class="top">'), html.indexOf('</header>'));
+  const head0 = html.slice(html.indexOf('<header class="top">'), html.indexOf('</header>'));
+  const head = head0.slice(0, head0.indexOf('<span id="prepBar"')) + head0.slice(head0.indexOf('<span id="outBar"'));   // UX.5a: ngăn CHUẨN BỊ (nhóm chỉ-FULL/SMIX, mở bằng nút prepBtn) không phải nút vĩnh viễn của KARAOKE
   const inMenu = head.slice(head.indexOf('id="modeMenu"'), head.indexOf('</div>', head.indexOf('id="modeMenu"')));
   const byMode = (head.match(/<button\b[^>]*class="[^"]*\b(?:kmix-only|full-only|led-only)\b/g) || []).length;   // GĐ18.3: nút "Mở SMIX" chỉ hiện ở SMIX (class kmix-only) nên không phải nút vĩnh viễn
   const lvBtn = (head.match(/<button\b[^>]*id="lvClose"/g) || []).length;   // GĐ21L: nút ✕ nằm trong popup Long View (lvPop, ẩn sẵn) nên không phải nút vĩnh viễn của thanh trên
-  const permanent = (head.match(/<button\b/g) || []).length - (inMenu.match(/<button\b/g) || []).length - byMode - lvBtn;
-  assert.equal(byMode, 1, 'thanh trên cùng có đúng 1 nút chỉ-theo-chế độ (Mở SMIX)');
+  const moreBtn = (head.match(/<button\b[^>]*id="tMore"/g) || []).length;   // UX.11b: «… Thêm» chỉ hiện ở FULL/SMIX khi thanh trên hẹp (KARAOKE luôn ẩn) nên không phải nút vĩnh viễn của KARAOKE
+  const grp = head.slice(head.indexOf('id="projBar"'), head.lastIndexOf('<button', head.indexOf('id="kmixOpen"')));   // U2.2/U2.4: hai nhóm chỉ-FULL/SMIX (thanh Dự án, chip Output + khung bật lên) — không phải nút vĩnh viễn của KARAOKE
+  const groupBtn = (grp.match(/<button\b/g) || []).length;
+  const permanent = (head.match(/<button\b/g) || []).length - (inMenu.match(/<button\b/g) || []).length - byMode - lvBtn - moreBtn - groupBtn;
+  assert.equal(byMode, 2, 'thanh trên cùng có đúng 2 nút chỉ-theo-chế độ (Mở SMIX + công tắc ĐANG DIỄN liveSw của UX.6b)');
   assert.equal(permanent, 14, 'thanh trên cùng: 13 nút cũ + 1 nút "Chế độ" (nút Mở SMIX chỉ ở SMIX, không tính)');
 
   const browser = await chromium.launch();
@@ -91,9 +95,9 @@ const { chromium } = require('playwright');
   await page.click('#modeBtn'); await page.click('#modeMenu .mitem[data-mode=SMIX]'); await page.waitForTimeout(150);
   b = await body(); assert.deepEqual(b.cls, ['m-kmix'], 'chọn SMIX trong menu: body đổi class');
   // đổi chế độ không xoá node nào của giao diện
-  const nodes = await page.evaluate(() => document.querySelectorAll('*').length);
+  const nodes = await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey)').length);   // UX.11c: nhãn phím trên thanh trên (kbd.tkey) cố ý thêm/gỡ theo chế độ
   await setMode('FULL'); await setMode('KARAOKE');
-  assert.equal(await page.evaluate(() => document.querySelectorAll('*').length), nodes, 'đổi chế độ không thêm/xoá phần tử nào');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey)').length), nodes, 'đổi chế độ không thêm/xoá phần tử nào');
   // KARAOKE: nút "Chế độ" vẫn thấy được, các nút cũ vẫn ở đó
   assert.equal(await page.locator('#modeBtn').isVisible(), true);
   for (const id of ['t-fav', 't-bnr', 't-lib', 't-sfx', 't-deck', 't-dl', 'b-mc', 'b-fade', 'qrBtn', 'gear', 'themeBtn', 'catBtn', 'karaoke']) assert.equal(await page.locator('#' + id).isVisible(), true, id + ' vẫn hiện ở KARAOKE');

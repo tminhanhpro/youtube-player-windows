@@ -83,7 +83,15 @@ function createRunner(o) {
   const seed0 = Number.isFinite(o.seed) ? o.seed : (Date.now() & 0x7fffffff);
   let cfg = DEFAULT(), running = false, order = [], pos = -1, timer = null, token = 0, waiting = null, cycle = 0, okInCycle = 0, current = null, lastDeadline = 0, lastReason = '', deferred = false;
 
-  const state = () => ({ running, total: order.length, index: running ? pos : -1, clipId: running && current ? current.clipId : '', waitingEnded: !!waiting, locked: running && deferred, cycle, reason: lastReason });
+  // UX.3: mục SẼ chạy kế tiếp (bỏ qua mục bị mất file) để lưới clip tô viền vàng «TIẾP». Chỉ NHÌN, không đổi gì. Trộn ngẫu nhiên + lặp: vòng sau xáo lại nên không biết trước -> ''.
+  const peekNext = () => {
+    if (!running) return '';
+    const ok = it => { const c = getClip(it.clipId); return !!c && !c.missing; };
+    for (let k = pos + 1; k < order.length; k++) if (ok(order[k])) return order[k].clipId;
+    if (cfg.loop && !cfg.shuffle) for (let k = 0; k <= pos && k < order.length; k++) if (ok(order[k])) return order[k].clipId;
+    return '';
+  };
+  const state = () => ({ running, total: order.length, index: running ? pos : -1, clipId: running && current ? current.clipId : '', nextClipId: peekNext(), waitingEnded: !!waiting, locked: running && deferred, cycle, reason: lastReason });
   const emit = () => { if (typeof o.onState === 'function') { try { o.onState(state()); } catch (e) { /* người nghe lỗi không làm hỏng bộ hẹn giờ */ } } };
   const clearTimerNow = () => { if (timer !== null) { clearT(timer); timer = null; } };
   function finish(reason) { clearTimerNow(); token++; waiting = null; deferred = false; running = false; current = null; lastReason = reason; emit(); }

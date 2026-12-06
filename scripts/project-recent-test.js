@@ -57,7 +57,7 @@ function rig(store, o) {
   assert.equal((await rig(S).io.open(5)).ok, false, 'tham số lạ (không phải chuỗi) coi như không có: hộp chọn file'); 
   // 4) main.js
   const main = fs.readFileSync(path.join(__dirname, '..', 'main/main.js'), 'utf8');
-  assert.ok(main.includes('projectOpen: p => projectIO().open(p)') && main.includes('projectRecent: () => projectIO().recent()'));
+  assert.ok(main.includes('projectOpen: p => projectFlow().open(p)') && main.includes('projectRecent: () => projectIO().recent()'));
   for (const f of ['main/server.js', 'main/controller.js', 'web/app.js', 'web/index.html']) assert.ok(!/projectRecent|projectOpen/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ': điện thoại không có đường');
   console.log('20.5 Dự án gần đây (projectrecent.js + projectio.js): tối đa 5, mới nhất đầu, không trùng, dữ liệu lạ bị bỏ; Lưu/Mở thành công đưa lên đầu, huỷ/lỗi/hỏng không đổi; mở từ danh sách chỉ nhận đường dẫn có trong danh sách, vẫn xác nhận + sao lưu, file mất thì bỏ khỏi danh sách; main.js nối đúng, không có đường từ điện thoại: đạt');
 })().catch(e => { console.error(e); process.exit(1); });

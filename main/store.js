@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { newToken } = require('./util');
 const outputs = require('./outputs');
+const tvpick = require('./tvpick');
 const autorun = require('./autorun');
 const recconf = require('./recconf');
 const liveconf = require('./liveconf');
@@ -14,6 +15,8 @@ class Store {
   constructor(dir) {
     this.file = path.join(dir, 'settings.json');
     this.data = {};
+    // UX.12b: true = máy MỚI (chưa có settings.json lúc mở app) — dùng để quyết định hướng dẫn lần đầu; file có nhưng hỏng vẫn coi là máy cũ.
+    this.fresh = !fs.existsSync(this.file);
     try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {}; } catch (e) { this.data = {}; }
     this._t = null;
   }
@@ -130,6 +133,12 @@ class Settings {
   // AUTO: có màn hình ngoài thì xuất ra; OFF: không bao giờ xuất
   get tvOutput() { return this.s.get('tvOutput', 'AUTO'); }
   set tvOutput(v) { this.s.set('tvOutput', v === 'OFF' ? 'OFF' : 'AUTO'); }
+  // U2.4: màn hình Output chọn tay { id, x, y, w, h } (id Electron + vị trí/cỡ để nhận lại khi đổi cổng) | null = Tự động (màn ngoài đầu tiên). Cài đặt của MÁY này, không thuộc dự án.
+  /** U2.6: công tắc «Toàn màn hình» của Output (phủ cả màn điều khiển). Mặc định TẮT; nhớ lựa chọn. */
+  get tvFullscreen() { return this.s.get('tvFullscreen', false) === true; }
+  set tvFullscreen(v) { this.s.set('tvFullscreen', v === true); }
+  get outputDisplay() { return tvpick.normPick(this.s.get('outputDisplay', null)); }
+  set outputDisplay(v) { this.s.set('outputDisplay', tvpick.normPick(v)); }
   // tải sẵn bài YouTube về máy: thư mục ('' = mặc định <Nhạc>\Youtube Player) và kiểu tải (video = hình + tiếng | audio = chỉ tiếng)
   get dlDir() { const v = this.s.get('dlDir', ''); return typeof v === 'string' ? v : ''; }
   set dlDir(v) { this.s.set('dlDir', typeof v === 'string' ? v.slice(0, 500) : ''); }
@@ -148,6 +157,24 @@ class Settings {
   // Long View (GĐ21L.3): 30 giây cuối đổi cam, 10 giây cuối đỏ. Mặc định BẬT; chỉ đúng `false` mới tắt. Là tuỳ chọn hiển thị nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
   get longViewWarn() { return this.s.get('longViewWarn', true) !== false; }
   set longViewWarn(v) { this.s.set('longViewWarn', v !== false); }
+  // Thanh trạng thái dưới đáy (U3.2): { KARAOKE, FULL, SMIX } bật/tắt theo chế độ (mặc định tắt ở KARAOKE, bật ở FULL/SMIX). Tuỳ chọn hiển thị của máy: KHÔNG nằm trong \"Về mặc định\" (xem KEPT ở settingsreset.js) và không đi theo file Dự án.
+  get statusBar() { return require('./statusbarconf').normalize(this.s.get('statusBar', undefined)); }
+  set statusBar(v) { this.s.set('statusBar', require('./statusbarconf').normalize(v)); }
+  // Đoạn của buổi tiệc & gợi ý nút (UX.2c): { on, sections:[{id,name,hints}] }. Tuỳ chọn của máy: KHÔNG đi theo file Dự án, KHÔNG nằm trong "Về mặc định" (KEPT ở settingsreset.js).
+  get sectionsConf() { return require('../renderer/sections').normalize(this.s.get('sectionsConf', undefined)); }
+  set sectionsConf(v) { this.s.set('sectionsConf', require('../renderer/sections').normalize(v)); }
+  // Mức dùng lệnh + nút đã ghim ra ngoài (UX.9): { on, pins, counts, hinted, since } — chỉ id lệnh + số lần bấm, ở lại trên máy này. Tuỳ chọn của máy: KHÔNG đi theo file Dự án, KHÔNG nằm trong "Về mặc định" (KEPT ở settingsreset.js).
+  get uiUsage() { return require('../renderer/usage').normalize(this.s.get('uiUsage', undefined)); }
+  set uiUsage(v) { this.s.set('uiUsage', require('../renderer/usage').normalize(v)); }
+  // Bố cục giao diện (UX.10): { v:1, FULL:slot, SMIX:slot } — thu gọn Hàng đợi, bề rộng các cột, cỡ ô clip, khoá kích thước, bố cục mẫu. Tuỳ chọn của máy: KHÔNG đi theo file Dự án, KHÔNG nằm trong "Về mặc định" (KEPT ở settingsreset.js). KARAOKE không có bố cục riêng (R15).
+  get uiLayout() { return require('../renderer/layout').normalize(this.s.get('uiLayout', undefined)); }
+  set uiLayout(v) { this.s.set('uiLayout', require('../renderer/layout').normalize(v)); }
+  // Thanh trên (UX.11): { labels, openBy } — hiện chữ cạnh biểu tượng, cách mở thêm các menu (bấm / di chuột / chuột phải). Tuỳ chọn của máy: KHÔNG đi theo file Dự án, KHÔNG nằm trong «Về mặc định» (KEPT).
+  get uiTopbar() { return require('../renderer/topbar').normalize(this.s.get('uiTopbar', undefined)); }
+  set uiTopbar(v) { this.s.set('uiTopbar', require('../renderer/topbar').normalize(v)); }
+  // Hướng dẫn lần đầu (UX.12b): { v, status, step, at } — chỉ FULL/SMIX; ở lại trên máy này (không theo file Dự án, KEPT ở settingsreset.js, không có trên remote).
+  get onboarding() { return require('../renderer/onboard').normalize(this.s.get('onboarding', undefined)); }
+  set onboarding(v) { this.s.set('onboarding', require('../renderer/onboard').normalize(v)); }
   get projectPack() { return this.s.get('projectPack', false) === true; }
   set projectPack(v) { this.s.set('projectPack', v === true); }
   // "Dự án gần đây" (GĐ20.5): tối đa 5 đường dẫn file .ytp.json, mới nhất ở đầu; dữ liệu lạ -> bỏ.

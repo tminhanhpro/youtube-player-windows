@@ -140,6 +140,11 @@ assert.equal(runLayers(km), '0:0:a', 'lệnh chờ chạy bộ clip lúc bấm (
 // Dừng hết huỷ lệnh đang chờ
 clk.stopAll(); clk.setQuant('beat'); clock.advance(100); clk.runCell(0, 0); assert.equal(clk.info().pending, 1);
 clk.stopAll(); assert.equal(clk.info().pending, 0, 'Dừng hết huỷ lệnh chờ'); clock.advance(2000); assert.equal(runLayers(km), '', 'lệnh cũ không bật lại hình');
+// U4.2: đổi cấu trúc lớp (xoá/đổi chỗ/nhân bản) -> huỷ lệnh chờ nhịp (nhớ lớp theo số thứ tự, sẽ trỏ nhầm), KHÔNG dừng lớp đang chạy
+clk.setQuant('beat'); clock.advance(100); assert.ok(!clk.runCell(0, 0).reason); assert.equal(clk.info().pending, 1);
+const beatsBefore = log.beats.length; assert.equal(clk.cancelPending(), true, 'có lệnh bị huỷ'); assert.equal(clk.info().pending, 0); assert.ok(log.beats.length > beatsBefore, 'cửa sổ được báo hết lệnh chờ');
+clock.advance(2000); assert.equal(runLayers(km), '', 'lệnh đã huỷ không chạy nữa'); assert.equal(clk.cancelPending(), false, 'không còn gì để huỷ');
+km.runCell(0, 0); const live = runLayers(km); assert.ok(live !== ''); assert.equal(clk.cancelPending(), false); assert.equal(runLayers(km), live, 'huỷ lệnh chờ không dừng lớp đang chạy'); clk.stopAll();
 // đồng hồ dừng thì lệnh đang chờ chạy luôn
 km.deckUse(d2); clock.advance(100); clk.runCell(0, 0); assert.equal(runLayers(km), ''); clk.run(false); assert.equal(runLayers(km), '0:0:a', 'Dừng hình: lệnh đang chờ chạy luôn, không treo mãi'); assert.equal(clk.info().pending, 0);
 // đổi kiểu bám nhịp không ảnh hưởng lệnh đã xếp

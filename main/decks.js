@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const { clean, ID_RE } = require('./util');
 const { kindOf, titleOf } = require('./localfiles');
 const { sanitize: sanitizeBanner } = require('./banner');
+const { cleanId: cleanSection } = require('../renderer/sections');   // UX.2c: đoạn của buổi tiệc (logic thuần)
 
 const KEY = 'decks';
 const LIVE_KEY = 'decksLive'; // chế độ dùng khi diễn ra buổi tiệc: { deckId, played: { [deckId]: [cardId] }, last: { [deckId]: cardId } }
@@ -109,7 +110,8 @@ function sanitizeCard(o) {
   const ref = parseRef(o);
   if (!ref) return null;
   const hold = HOLD_TYPES.includes(ref.type) ? cleanHold(o.holdSec) : 0;
-  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref, ...(hold > 0 ? { holdSec: hold } : {}) };
+  const section = cleanSection(o.section);   // UX.2c: tuỳ chọn, thiếu = không đánh dấu đoạn (bộ bài cũ mở như cũ)
+  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref, ...(hold > 0 ? { holdSec: hold } : {}), ...(section ? { section } : {}) };
 }
 
 function sanitizeDeck(o) {
@@ -313,6 +315,30 @@ class Decks {
   }
 
   /**
+   * UX.2b — "Lùi một lá": bỏ dấu "đã chạy" của lá chạy gần nhất (lá đó thành lá kế tiếp khi chạy tuần tự) và đưa "vị trí hiện tại"
+   * về lá chạy trước nó. KHÔNG chạy lại gì, KHÔNG phát gì. Trả { undone: id lá vừa bỏ dấu, last: id lá hiện tại hoặc null }; null nếu chưa chạy lá nào / bộ không có.
+   */
+  stepBack(deckId) {
+    const list = this._load(), d = list.find(x => x.id === String(deckId));
+    if (!d) return null;
+    const live = this._loadLive(list), arr = live.played[d.id];
+    if (!arr || !arr.length) return null;
+    const undone = arr.pop();
+    if (arr.length) live.last[d.id] = arr[arr.length - 1]; else { delete live.played[d.id]; delete live.last[d.id]; }
+    this._saveLive(live);
+    return { undone, last: live.last[d.id] || null };
+  }
+
+  /**
+   * UX.2b — "Bỏ qua": đánh dấu lá kế tiếp là đã qua mà KHÔNG chạy nó (vị trí hiện tại nhảy tới lá đó). Trả lá bị bỏ qua, hoặc null nếu không còn lá nào.
+   */
+  skipNext(deckId) {
+    const n = this.next(deckId);
+    if (!n || !n.card) return null;
+    return this.markPlayed(deckId, n.card.id) ? n.card : null;
+  }
+
+  /**
    * Lá kế tiếp để chạy, như bấm clicker: lá chưa chạy và dùng được (không phải ô trống, không bị mất file/hiệu ứng)
    * nằm sau lá vừa chạy; hết thì quay lại từ đầu bộ. Chưa chạy lá nào thì bắt đầu từ lá đầu tiên.
    * Trả về { card, skipped, left }:
@@ -416,6 +442,7 @@ class Decks {
     if (patch.icon !== undefined) next.icon = customIcon(patch.icon);
     if (patch.mode !== undefined && (cur.type === 'local' || cur.type === 'yt') && MODES.includes(patch.mode)) next.mode = patch.mode;
     if (patch.holdSec !== undefined && HOLD_TYPES.includes(cur.type)) { const h = cleanHold(patch.holdSec); if (h > 0) next.holdSec = h; else delete next.holdSec; }   // 21A.4: 0/rỗng = bỏ (dùng mặc định)
+    if (patch.section !== undefined) { const s = cleanSection(patch.section); if (s) next.section = s; else delete next.section; }   // UX.2c: rỗng/lạ = bỏ đánh dấu
     d.cards[i] = next; this._save(list);
     return this._viewCard(next);
   }
@@ -432,6 +459,7 @@ class Decks {
     if (!ref) return null;
     const cur = d.cards[i];
     const next = { id: cur.id, label: cur.label, icon: cur.icon, ...ref };
+    if (cur.section) next.section = cur.section;   // UX.2c: đổi nội dung vẫn giữ đoạn đã đánh dấu
     if (HOLD_TYPES.includes(ref.type) && cur.holdSec > 0) next.holdSec = cur.holdSec;   // 21A.4: đổi clip khác (hoặc clip <-> mẫu) vẫn giữ số giây đã đặt; đổi sang loại khác thì bỏ
     d.cards[i] = next; this._save(list);
     return this._viewCard(next);

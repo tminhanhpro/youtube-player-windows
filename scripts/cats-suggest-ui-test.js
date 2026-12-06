@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
   // 1) nút nằm trong menu Danh Mục (không phải khu mới), nằm ngay dưới "Tạo Thể Loại Mới", có class nav (điều khiển được bằng phím/remote)
   await page.click('#catBtn'); await page.waitForTimeout(150);
   assert.equal(await page.evaluate(() => !!document.querySelector('#catMenu #suggestCat.nav')), true);
-  assert.deepEqual(await page.$$eval('#catMenu > button', bs => bs.map(b => b.id)), ['addCat', 'suggestCat']);
+  assert.deepEqual(await page.$$eval('#catMenu > button', bs => bs.map(b => b.id)), ['addCat', 'suggestCat', 'resetCat']);   // UX.11d: thêm nút «Khôi phục thể loại mặc định» (led-only, ẩn ở KARAOKE)
   assert.equal((await names()).length, 5);
 
   // 2) bấm: gọi catsSuggest đúng 1 lần, danh sách thành 20 với 5 mục cũ giữ nguyên ở đầu, 15 gợi ý nối cuối; toast báo số mục; menu vẫn mở

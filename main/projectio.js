@@ -16,6 +16,7 @@
  *   open(path?)  -> { ok:true, path, name, counts, dropped, droppedTotal, reid, missing, undo } | { ok:false, reason }
  *        20.4: sau khi người dùng xác nhận và TRƯỚC khi thay dữ liệu, ghi 6 khoá hiện có ra backupFile (main/projectundo.js); không ghi được thì KHÔNG mở ('BACKUP'). undo = có thể hoàn tác.
  *        20.5: open(path) mở thẳng một mục trong "Dự án gần đây" (không hộp chọn file; path lạ -> 'NOT_RECENT', file không còn -> 'MISSING' và bỏ khỏi danh sách). Lưu/Mở thành công thì đưa đường dẫn lên đầu danh sách (store khoá projectRecent, tối đa 5).
+ *   newProject() -> { ok:true, name:'Dự án mới', counts, isNew:true, undo } | { ok:false, reason:'BUSY'|'BACKUP' }   (U2.2) nạp dự án TRỐNG: 6 khoá về mặc định (project.sanitizeAll({})); sao lưu như Mở dự án để Hoàn tác được; không hỏi gì (việc hỏi "chưa lưu" nằm ở projectflow.js)
  *   recent()     -> [{ path, name }] mới nhất trước
  *   undoInfo()   -> { has:true, name, savedAt, counts } | { has:false, reason? }     (chỉ đọc, không hỏi gì, không đụng store)
  *   undo()       -> { ok:true, name, counts, undone:true } | { ok:false, reason }   (hỏi xác nhận; xong thì xoá bản sao lưu để không hoàn tác hai lần)
@@ -28,7 +29,7 @@ const PACK = require('./projectpack');
 const U = require('./projectundo');
 const R = require('./projectrecent');
 
-const EXT = '.ytp.json';
+const EXT = '.ytp.json', NEW_NAME = 'Dự án mới';
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Tên dự án -> tên file an toàn trên Windows (bỏ ký tự cấm, dấu chấm/khoảng trắng cuối, tên thiết bị đặc biệt). */
@@ -174,6 +175,20 @@ function createProjectIO(deps) {
     return res;
   });
 
+
+  /** U2.2: Dự án MỚI = nạp dự án trống (6 khoá về mặc định). Ghi bản sao lưu TRƯỚC (không ghi được thì không thay), rồi thay dữ liệu; không đụng danh sách gần đây, âm lượng, cài đặt khác. */
+  const newProject = guard(async () => {
+    const name = NEW_NAME;
+    if (d.backupFile) {
+      try { await d.writeFile(d.backupFile, U.serialize(d.store, { name })); } catch (e) { return { ok: false, reason: 'BACKUP' }; }
+    }
+    const empty = P.sanitizeAll({});
+    P.apply(d.store, empty);
+    const res = { ok: true, name, counts: counts(empty), isNew: true, undo: !!d.backupFile };
+    try { if (d.onApplied) d.onApplied(res); } catch (e) { /* giao diện tự cập nhật ở lần đẩy kế */ }
+    return res;
+  });
+
   /** Đọc bản sao lưu: { ok:true, backup } | { ok:false, reason:'NO_BACKUP'|'BAD_BACKUP'|'READ' }. Không có file = NO_BACKUP; file quá lớn/hỏng = BAD_BACKUP. */
   async function readBackup() {
     if (!d.backupFile) return { ok: false, reason: 'NO_BACKUP' };
@@ -198,7 +213,7 @@ function createProjectIO(deps) {
     return res;
   });
 
-  return { save, open, cancel, undoInfo, undo, recent };
+  return { save, open, newProject, cancel, undoInfo, undo, recent };
 }
 
-module.exports = { EXT, createProjectIO, countMissing, normMissing, writeAtomic, safeFileName, withExt, nameFromPath, counts, countsText, describeOpen, describeUndo, whenText };
+module.exports = { EXT, NEW_NAME, createProjectIO, countMissing, normMissing, writeAtomic, safeFileName, withExt, nameFromPath, counts, countsText, describeOpen, describeUndo, whenText };

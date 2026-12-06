@@ -1,6 +1,6 @@
 'use strict';
-// GĐ20.3 (Chromium thật) — công tắc "Lưu kèm file nhạc/clip vào thư mục dự án" trong ⚙ của Bàn LED + hộp tiến độ gói media:
-//  1) công tắc nằm trong nhóm "Dự án" của ⚙ (không thêm nút ra ngoài, R2), nạp trạng thái lúc mở (getProjectPack), bấm thì gọi setProjectPack đúng giá trị và đổi aria-checked, menu không đóng;
+// GĐ20.3 → UX.5d (Chromium thật) — hộp tiến độ gói media (công tắc «Lưu kèm file» đã chuyển sang Cài đặt → Dự án, xem settings-proj-ui-test):
+//  1) ⚙ không còn công tắc, cửa sổ chính không đọc/ghi tuỳ chọn gói file;
 //  2) Lưu dự án: khi main báo project-progress thì hiện hộp tiến độ (tên file, số file, MB, thanh %), hộp chặn phím tắt (Space không tạm dừng nhạc), nút Huỷ và Escape đều gọi projectCancel đúng một lần,
 //     sau khi lệnh Lưu trả kết quả hộp tự đóng (kể cả khi lỗi) và trả focus; sự kiện tiến độ đến muộn không mở lại hộp;
 //  3) thông báo đúng cho mọi kết quả: đã lưu kèm N file (chép bao nhiêu / đã có sẵn / file không còn), huỷ lúc gói, hết chỗ, lỗi chép; huỷ ở hộp chọn file vẫn im lặng;
@@ -48,21 +48,12 @@ const { chromium } = require('playwright');
   const checked = () => page.locator('#ledProjPack').getAttribute('aria-checked');
   const pr = (o) => ({ phase: 'copy', done: 0, total: 3, bytes: 0, totalBytes: 0, file: '', ...o });
 
-  // 1) công tắc
-  assert.equal(await page.locator('#ledOpts [role=group][aria-label="Dự án"] #ledProjPack').count(), 1, 'công tắc nằm trong nhóm Dự án của ⚙ (R2: không thêm nút ra ngoài)');
-  assert.equal(await page.locator('#ledProjPack').getAttribute('role'), 'menuitemcheckbox');
-  assert.ok((await page.locator('#ledProjPack').getAttribute('title')).includes('media'), 'tooltip nói rõ thư mục media');
-  assert.equal(await checked(), 'true', 'nạp trạng thái đã lưu (BẬT) lúc mở app');
-  await page.click('#ledGear'); await wait(60); assert.equal(await vis('#ledOpts'), true);
-  calls.length = 0; await page.click('#ledProjPack'); await wait(120);
-  assert.deepEqual(calls.filter(c => c[0] === 'setProjectPack'), [['setProjectPack', [false]]], 'bấm công tắc đang BẬT -> gửi false'); assert.equal(await checked(), 'false'); assert.equal(await vis('#ledOpts'), true, 'công tắc không đóng menu');
-  await page.click('#ledProjPack'); await wait(120); assert.equal(await checked(), 'true'); assert.deepEqual(calls.filter(c => c[0] === 'setProjectPack').pop(), ['setProjectPack', [true]]);
-  await page.focus('#ledProjPack'); await page.keyboard.press('Enter'); await wait(120); assert.equal(await checked(), 'false', 'Enter bật/tắt được'); await page.keyboard.press('Enter'); await wait(120); assert.equal(await checked(), 'true');
-  assert.equal(await page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length), 0, 'công tắc không đụng nhạc');
-  await page.keyboard.press('Escape'); await wait(60); assert.equal(await vis('#ledOpts'), false);
+  // 1) UX.5d: công tắc «Lưu kèm file» đã rời ⚙ sang Cài đặt → Dự án (test ở settings-proj-ui-test); cửa sổ chính không còn nút và không tự đọc tuỳ chọn
+  assert.equal(await page.locator('#ledProjPack').count(), 0, 'công tắc không còn trong ⚙ Bàn LED'); assert.ok(!calls.some(c => c[0] === 'getProjectPack' || c[0] === 'setProjectPack'), 'cửa sổ chính không đọc/ghi tuỳ chọn gói file (Cài đặt làm)');
+  assert.equal(await page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length), 0, 'không đụng nhạc');
 
   // 2) hộp tiến độ
-  async function startSave() { await clearToast(); calls.length = 0; resolveSave = null; await page.click('#ledGear'); await wait(60); await page.click('#ledProjSave'); await wait(150); assert.equal(await vis('#projProg'), false, 'chưa có tiến độ thì chưa hiện hộp (đang ở hộp chọn file của hệ thống)'); assert.ok(resolveSave, 'đã gọi projectSave'); }
+  async function startSave() { await clearToast(); calls.length = 0; resolveSave = null; await page.click('#projSave'); await wait(150); assert.equal(await vis('#projProg'), false, 'chưa có tiến độ thì chưa hiện hộp (đang ở hộp chọn file của hệ thống)'); assert.ok(resolveSave, 'đã gọi projectSave'); }
   await startSave();
   await emit('project-progress', pr({ phase: 'start', done: 0, total: 3, bytes: 0, totalBytes: 3 * 1048576 * 100 })); await wait(80);
   assert.equal(await vis('#projProg'), true, 'có tiến độ -> hiện hộp'); assert.equal(await page.locator('#projProg').getAttribute('role'), 'dialog');
@@ -103,11 +94,11 @@ const { chromium } = require('playwright');
   assert.notEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'projProgCancel', 'đóng hộp xong focus không còn ở nút Huỷ');
 
   // 3) Mở dự án: không hiện hộp tiến độ dù có sự kiện lạc
-  await clearToast(); await page.click('#ledGear'); await wait(60); await page.click('#ledProjOpen'); await wait(150); assert.equal(await toastText(), 'Đã mở dự án «M»'); assert.equal(await vis('#projProg'), false);
+  await clearToast(); await page.click('#projOpen'); await wait(150); assert.equal(await toastText(), 'Đã mở dự án «M»'); assert.equal(await vis('#projProg'), false);
   // 4) KARAOKE không thấy menu (R1); không lệnh trình phát; không lỗi JS
   assert.equal(await page.evaluate(() => window.__sends.filter(m => m[0] === 'player-event' && m[1].kind !== 'pos').length), 0, 'Lưu/Mở dự án, gói file, huỷ: không đụng nhạc');
-  await emit('mode', 'KARAOKE'); await wait(200); assert.equal(await vis('#ledProjPack'), false); assert.equal(await vis('#projProg'), false);
+  await emit('mode', 'KARAOKE'); await wait(200); assert.equal(await vis('#projProg'), false);
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));
   await browser.close();
-  console.log('20.3 giao diện gói media (công tắc trong ⚙ nạp/đổi đúng giá trị, hộp tiến độ có tên file + MB + %, chặn phím tắt, Huỷ bằng nút và Escape đúng một lần, đóng khi có kết quả kể cả lỗi, thông báo đủ mọi kết quả, tiến độ đến muộn bị bỏ, không đụng nhạc, KARAOKE không thấy): đạt');
+  console.log('20.3/UX.5d giao diện gói media (⚙ không còn công tắc, hộp tiến độ có tên file + MB + %, chặn phím tắt, Huỷ bằng nút và Escape đúng một lần, đóng khi có kết quả kể cả lỗi, thông báo đủ mọi kết quả, tiến độ đến muộn bị bỏ, không đụng nhạc, KARAOKE không thấy): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

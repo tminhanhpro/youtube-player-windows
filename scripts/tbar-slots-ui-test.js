@@ -77,20 +77,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.ok(!calls.some(m => /^(pause|resume|skip|playNow|setDuck|fadeOut)/i.test(m)), 'giao diện không gọi lệnh nhạc');
 
   // 3) ⚙: 4 hàng ô T-Bar; ô 3 sáng; bấm nút kiểu = đổi kiểu theo vòng; thời gian ép khoảng
-  await openGear();
-  assert.equal(await page.locator('#ledOpts .tsrow').count(), 4); assert.deepEqual(await page.locator('#ledOpts .tsfx').allTextContents(), ['Fade', 'Merge', 'Wipe ←', 'Wipe →']);
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledOpts .tsrow')].map(r => r.classList.contains('on'))), [false, false, true, false], 'hàng của ô đang dùng sáng lên');
-  assert.deepEqual(await page.locator('#ledOpts [data-tsms]').evaluateAll(a => a.map(i => i.value)), ['0.8', '0.8', '0.8', '0.8']);
-  await page.click('#ledOpts [data-tsfx="0"]'); await wait(120); assert.deepEqual(settings.tbarSlots[0], { fx: 'merge', ms: 800, dir: 'left' }, 'Fade → Merge, giữ thời gian'); assert.equal((await txt('#ledOpts [data-tsfx="0"]')).trim(), 'Merge');
+  await page.click('#prepBtn'); await wait(80);   // UX.5a: 4 ô T-Bar nằm ở ngăn CHUẨN BỊ
+  assert.equal(await page.locator('#prepPop .tsrow').count(), 4); assert.deepEqual(await page.locator('#prepPop .tsfx').allTextContents(), ['Fade', 'Merge', 'Wipe ←', 'Wipe →']);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#prepPop .tsrow')].map(r => r.classList.contains('on'))), [false, false, true, false], 'hàng của ô đang dùng sáng lên');
+  assert.deepEqual(await page.locator('#prepPop [data-tsms]').evaluateAll(a => a.map(i => i.value)), ['0.8', '0.8', '0.8', '0.8']);
+  await page.click('#prepPop [data-tsfx="0"]'); await wait(120); assert.deepEqual(settings.tbarSlots[0], { fx: 'merge', ms: 800, dir: 'left' }, 'Fade → Merge, giữ thời gian'); assert.equal((await txt('#prepPop [data-tsfx="0"]')).trim(), 'Merge');
   for (const [want, fx, dir] of [['Wipe ←', 'wipe', 'left'], ['Wipe →', 'wipe', 'right'], ['Wipe ↑', 'wipe', 'up'], ['Wipe ↓', 'wipe', 'down'], ['CubeZoom', 'cubezoom', 'left'], ['Fade', 'fade', 'left'], ['Merge', 'merge', 'left']]) {
-    await page.click('#ledOpts [data-tsfx="0"]'); await wait(100); assert.equal((await txt('#ledOpts [data-tsfx="0"]')).trim(), want, 'vòng kiểu: ' + want); assert.equal(settings.tbarSlots[0].fx, fx); if (fx === 'wipe') assert.equal(settings.tbarSlots[0].dir, dir, 'hướng wipe');   // Fade/Merge không dùng hướng
+    await page.click('#prepPop [data-tsfx="0"]'); await wait(100); assert.equal((await txt('#prepPop [data-tsfx="0"]')).trim(), want, 'vòng kiểu: ' + want); assert.equal(settings.tbarSlots[0].fx, fx); if (fx === 'wipe') assert.equal(settings.tbarSlots[0].dir, dir, 'hướng wipe');   // Fade/Merge không dùng hướng
   }
-  await page.fill('#ledOpts [data-tsms="1"]', '1.5'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 1500, 'gõ 1,5 giây = 1500 ms'); assert.equal(settings.tbarSlots[1].fx, 'merge', 'đổi thời gian giữ kiểu');
-  await page.fill('#ledOpts [data-tsms="1"]', '99'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 5000, 'gõ 99 -> ép 5 giây'); assert.equal(await page.locator('#ledOpts [data-tsms="1"]').inputValue(), '5', 'ô hiện lại số đã ép');
-  await page.fill('#ledOpts [data-tsms="1"]', '0.01'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 200, 'quá nhỏ -> 0,2 giây');
-  await page.fill('#ledOpts [data-tsms="1"]', ''); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 200, 'để trống: không đổi'); assert.equal(await page.locator('#ledOpts [data-tsms="1"]').inputValue(), '0.2');
-  await page.fill('#ledOpts [data-tsms="3"]', '2.5'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[3].ms, 2500, 'ô 4: 2,5 giây');
-  await page.fill('#ledOpts [data-tsms="1"]', '0.8'); await page.keyboard.press('Tab'); await wait(100); await page.fill('#ledOpts [data-tsms="3"]', '0.8'); await page.keyboard.press('Tab'); await wait(100);
+  await page.fill('#prepPop [data-tsms="1"]', '1.5'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 1500, 'gõ 1,5 giây = 1500 ms'); assert.equal(settings.tbarSlots[1].fx, 'merge', 'đổi thời gian giữ kiểu');
+  await page.fill('#prepPop [data-tsms="1"]', '99'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 5000, 'gõ 99 -> ép 5 giây'); assert.equal(await page.locator('#prepPop [data-tsms="1"]').inputValue(), '5', 'ô hiện lại số đã ép');
+  await page.fill('#prepPop [data-tsms="1"]', '0.01'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 200, 'quá nhỏ -> 0,2 giây');
+  await page.fill('#prepPop [data-tsms="1"]', ''); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[1].ms, 200, 'để trống: không đổi'); assert.equal(await page.locator('#prepPop [data-tsms="1"]').inputValue(), '0.2');
+  await page.fill('#prepPop [data-tsms="3"]', '2.5'); await page.keyboard.press('Tab'); await wait(120); assert.equal(settings.tbarSlots[3].ms, 2500, 'ô 4: 2,5 giây');
+  await page.fill('#prepPop [data-tsms="1"]', '0.8'); await page.keyboard.press('Tab'); await wait(100); await page.fill('#prepPop [data-tsms="3"]', '0.8'); await page.keyboard.press('Tab'); await wait(100);
   // gõ số vào ô không kích hoạt phím tắt của app
   assert.ok(!calls.some(m => /^(pause|resume|skip|playNow)/i.test(m)), 'gõ số trong ⚙ không đụng nhạc');
   if (shots) await page.screenshot({ path: path.join(shots, 'led-tbar-slots-gear-1920x1080.png') });

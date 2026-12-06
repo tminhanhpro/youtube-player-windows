@@ -59,6 +59,7 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 .lh .bus{flex:none;min-width:18px;text-align:center;padding:0 5px;border-radius:6px;font-size:11px;font-weight:700;background:#0f2330;border:1px solid var(--cyan);color:var(--cyan)}
 .lh .bus.b{background:#2a1530;border-color:#ce93d8;color:#ce93d8}.lh .bus[hidden]{display:none}
 .lh .sm.gear{padding:2px 6px}
+#masterSl{width:110px;accent-color:var(--gold)}#masterPc{width:38px;text-align:right;font-variant-numeric:tabular-nums}
 .lh .zn{flex:none;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:6px;font-size:11px;background:#10241a;border:1px solid var(--onb);color:var(--onb)}.lh .zn[hidden]{display:none}.lh .zn.lostz{background:#2a2410;border-color:var(--gold);color:var(--gold)}
 #abBox{display:flex;align-items:center;gap:7px}#abBox.idle{opacity:.55}
 #fpsBox{display:flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:12.5px;white-space:nowrap}
@@ -84,6 +85,29 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 #pgrid .pc.lost{color:var(--bad)}
 #pempty{padding:20px 14px;color:var(--muted);line-height:1.5}
 #pick footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);justify-content:flex-end}
+.lh.locked{border-color:var(--gold)}.lh .lk{flex:none;font-size:12px}
+.lh .l3{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
+.lh .l3 .tp{padding:2px 7px;min-width:28px}
+.lh .l3 select.lo{padding:2px 4px;font-size:12px;border-radius:7px;max-width:84px}.lh .l3 select.lo:disabled{opacity:.35}
+.lh .tst{margin-left:auto;font-size:11.5px;color:var(--dim);white-space:nowrap}.lh .tst.on{color:var(--onb)}.lh .tst.pa{color:var(--gold)}
+.lh .l5{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}.lh .apl{font-size:11.5px;color:var(--muted)}
+.lh .l5 select{padding:2px 4px;font-size:12px;border-radius:7px;max-width:112px}.lh .l5 select:disabled{opacity:.35}.lh.ap-on .apl{color:var(--cyan)}
+.lh .l4{display:flex;align-items:center;gap:7px}
+.lh .l4 input[type=range]:disabled{opacity:.35}
+.lh .tm{flex:none;min-width:84px;text-align:right;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bLayerAdd,#bColAdd{border-color:var(--cyan);color:var(--cyan)}
+#lmenu{position:fixed;z-index:30;min-width:260px;max-width:340px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 40px #000c;display:flex;flex-direction:column;gap:2px}#lmenu[hidden]{display:none}
+#lmenu .mh{padding:4px 10px 6px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--border);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lmenu .mi{display:flex;align-items:center;gap:8px;text-align:left;padding:7px 10px;border-radius:8px;font-size:13.5px;white-space:nowrap}
+#lmenu .mi:hover:not(:disabled),#lmenu .mi:focus-visible{background:var(--panel2)}#lmenu .mi:disabled{opacity:.4;cursor:default}
+#lmenu .mi.danger:hover:not(:disabled),#lmenu .mi.danger.arm{color:var(--bad)}#lmenu .mi.danger.arm{background:#2a1214;border:1px solid var(--bad)}
+#lmenu .sep{height:1px;background:var(--border);margin:3px 0}
+#dlgWrap{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:40}#dlgWrap[hidden]{display:none}
+#dlg{width:min(420px,94vw);background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px #000c}
+#dlg header{padding:12px 14px;border-bottom:1px solid var(--border)}#dlg h2{margin:0;font-size:15px}
+#dlg .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
+#dlg input{padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border)}
+#dlg footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -93,8 +117,10 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <label for="deckSel">Bộ</label>
     <select id="deckSel" class="nav" title="Chọn bộ clip (mỗi bộ có bảng ô riêng)"></select>
     <button id="bDeckAdd" class="tbtn nav" title="Thêm một bộ mới (tối đa 6 bộ)">＋ Bộ</button>
+    <button id="bColAdd" class="tbtn nav" title="Thêm một cột vào bộ đang chọn (mặc định 6 cột, tối đa 16 cột). Cột mới nằm bên phải, trống.">＋ Cột</button>
+    <button id="bLayerAdd" class="tbtn nav" title="Thêm một lớp mới lên trên cùng (tối đa 8 lớp). Chuột phải vào tên lớp để đổi tên, nhân bản, đưa ra trước/sau, khoá hoặc xoá.">＋ Thêm Layer</button>
     <span class="gap"></span>
-    <button id="bStopAll" class="tbtn danger nav" title="Dừng mọi lớp đang chạy trong SMIX">■ Dừng hết</button>
+    <button id="bStopAll" class="tbtn danger nav" title="Xoá hết (Clear all): dừng mọi lớp đang chạy trong SMIX và huỷ lệnh đang chờ nhịp">■ Dừng hết</button>
     <span class="gap"></span>
     <div id="abBox" title="Thanh A/B: lớp ở bus A mờ dần khi kéo sang B, lớp ở bus B hiện dần. Lớp ở bus T (mặc định) không bị ảnh hưởng. Chọn bus của lớp trong ⚙.">
       <b>A</b><input id="abSl" type="range" min="0" max="100" step="1" class="nav" aria-label="Thanh trượt A/B"><b>B</b><span id="abPc"></span>
@@ -103,8 +129,9 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <div id="fpsBox" title="Số hình mỗi giây mà màn LED đang vẽ thật. Chỉ đo khi có video đang chạy; chưa đo được thì hiện —.">
       <b>FPS</b><span id="fpsVal">—</span>
     </div>
+    <button id="bSettings" class="tbtn nav" title="Mở cửa sổ Cài đặt: kích thước đầu ra, cánh gà, Mapping, phím tắt, giao diện, thông tin...">⚙ Cài đặt</button>
     <span class="grow"></span>
-    <span id="hintbar">Bấm ô = chạy trên lớp · bấm tên cột = chạy cả cột · chuột phải hoặc F2 = đổi clip · Delete = xoá ô</span>
+    <span id="hintbar">Bấm ô = chạy trên lớp · bấm tên cột = chạy cả cột · chuột phải hoặc F2 = đổi clip · Delete = xoá ô · chuột phải tên lớp = menu lớp</span>
   </div>
   <div class="row" id="beatRow" role="group" aria-label="Nhịp (BPM)">
     <strong class="sub">Nhịp</strong>
@@ -126,6 +153,16 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <select id="quantSel" class="nav" title="Bấm ô hoặc cột sẽ chạy ở nhịp (hoặc ô nhịp) kế tiếp thay vì chạy ngay. Cần đồng hồ nhịp đang chạy.">
       <option value="none">Tắt (chạy ngay)</option><option value="beat">Theo nhịp</option><option value="bar">Theo ô nhịp</option>
     </select>
+    <label for="emptySel">Hết clip</label>
+    <select id="emptySel" class="nav" title="Khi clip video không lặp của một lớp chạy hết (ô trống): Giữ lớp = giữ khung cuối như cũ · Xoá lớp = lớp tự dừng. Xoá lớp chỉ hoạt động khi cửa sổ SMIX đang mở.">
+      <option value="keep">Giữ lớp</option><option value="clear">Xoá lớp</option>
+    </select>
+    <span class="gap"></span>
+    <button id="bPauseAll" class="tbtn nav" aria-pressed="false" title="Tạm dừng mọi lớp đang chạy (video đứng hình, clip vẫn giữ). Bấm lần nữa = chạy tiếp tất cả.">⏸ Pause tất cả</button>
+    <button id="bResync" class="tbtn nav" title="Resync: đưa mọi clip đang chạy về giây 0 cùng một lúc (lớp đang tạm dừng vẫn giữ tạm dừng)">⟲ Resync</button>
+    <label for="masterSl">Master</label>
+    <input id="masterSl" class="nav" type="range" min="0" max="100" step="1" aria-label="Master opacity: độ mờ tổng của mọi lớp" title="Master opacity: nhân vào độ mờ của MỌI lớp (100% = như cũ, 0% = tối hẳn). Dùng để mờ dần cả màn.">
+    <span id="masterPc" class="unit">100%</span>
     <span id="beatTxt" role="status"></span>
   </div>
   <div id="scroll"><div id="mx" role="grid" aria-label="Ma trận lớp và cột"></div></div>
@@ -137,7 +174,7 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <div class="body">
       <div class="fld"><label for="lpBlend">Chế độ trộn với các lớp bên dưới</label>
         <select id="lpBlend" class="nav" title="Cách lớp này hoà với hình bên dưới">
-          <option value="normal">Bình thường (che lớp dưới)</option><option value="add">Cộng (sáng dần lên)</option><option value="multiply">Nhân (tối đi)</option><option value="screen">Làm sáng (screen)</option>
+          <option value="normal">Bình thường (che lớp dưới)</option><option value="add">Cộng (sáng dần lên)</option><option value="multiply">Nhân (tối đi)</option><option value="screen">Làm sáng (screen)</option><option value="lighten">Sáng hơn (lighten: lấy điểm sáng hơn)</option><option value="overlay">Chồng (overlay: tăng tương phản)</option><option value="difference">Hiệu (difference: đảo màu theo lớp dưới)</option><option value="color-dodge">Cháy sáng (color dodge)</option>
         </select></div>
       <div class="fld"><span class="l" id="lpBusL">Bus (theo thanh A/B ở thanh trên)</span>
         <div class="seg" role="group" aria-labelledby="lpBusL">
@@ -166,6 +203,27 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
       <button id="pClear" class="tbtn danger nav" title="Bỏ clip khỏi ô này">Xoá ô</button>
       <button id="pClose" class="tbtn nav" title="Đóng (Escape)">Đóng</button>
     </footer>
+  </div>
+</div>
+<div id="lmenu" role="menu" aria-label="Menu lớp" hidden>
+  <div class="mh" id="lmTitle"></div>
+  <button type="button" class="mi nav" role="menuitem" id="lmMap" data-act="map" title="Mở ⚙ của lớp: chế độ trộn, bus A/B, vùng LED (hộp Mapping đầy đủ sẽ có ở U6)">▭ Mapping layer này…</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmHide" data-act="hide" title="Ẩn lớp khỏi màn LED (clip vẫn giữ)">◌ Ẩn trên Output</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmWing" data-act="wing" disabled title="Chế độ cánh gà làm ở bước U5 — chưa dùng được">▤ Là cánh gà (sắp có)</button>
+  <div class="sep" role="separator"></div>
+  <button type="button" class="mi nav" role="menuitem" id="lmRename" data-act="rename" title="Đổi tên lớp (tối đa 16 ký tự)">✎ Đổi tên…</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmDup" data-act="dup" title="Tạo lớp mới ngay trên lớp này, sao cả clip ở các ô (mọi bộ)">⧉ Nhân bản thành lớp mới</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmFront" data-act="front" title="Đưa lớp lên trên cùng: vẽ đè lên các lớp khác">⤒ Đưa ra trước (vẽ đè lên lớp khác)</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmBack" data-act="back" title="Đưa lớp xuống dưới cùng: các lớp khác vẽ đè lên">⤓ Đưa ra sau</button>
+  <div class="sep" role="separator"></div>
+  <button type="button" class="mi nav" role="menuitem" id="lmLock" data-act="lock" title="Khoá lớp: không sửa, đổi chỗ, xoá hay đổi ô được; vẫn phát được">🔒 Khoá lớp</button>
+  <button type="button" class="mi danger nav" role="menuitem" id="lmDel" data-act="del" title="Xoá lớp: bấm hai lần để xác nhận">✕ Xoá lớp</button>
+</div>
+<div id="dlgWrap" hidden>
+  <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <header><h2 id="dlgTitle"></h2></header>
+    <div class="body"><div id="dlgTxt"></div><input id="dlgIn" class="nav" type="text" maxlength="16" aria-label="Tên lớp" hidden></div>
+    <footer><button id="dlgNo" class="tbtn nav" title="Huỷ (Escape)">Huỷ</button><button id="dlgOk" class="tbtn nav" title="Đồng ý (Enter)">OK</button></footer>
   </div>
 </div>
 <script src="kmix.js"></script>

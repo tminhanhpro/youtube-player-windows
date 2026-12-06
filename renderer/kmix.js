@@ -7,10 +7,10 @@ const bridge = window.ytp;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-const S = { v: null, tabs: [], byId: new Map(), sig: '', pick: null, cells: [], cols: [], heads: [], drag: 0, skipped: [], maxVideos: 6, lp: null, abDrag: 0, zones: [], zoneInfo: null, beat: null, wait: [], fps: null, fpsAt: 0 };
+const S = { v: null, tabs: [], byId: new Map(), sig: '', pick: null, cells: [], cols: [], heads: [], drag: 0, skipped: [], maxVideos: 6, lp: null, abDrag: 0, zones: [], zoneInfo: null, beat: null, wait: [], fps: null, fpsAt: 0, tp: {}, tpAt: 0, seek: {} };
 const REASON = {
   RANGE: 'Ô không hợp lệ.', EMPTY: 'Ô này chưa có clip.', NOCLIP: 'Clip đó đã bị xoá khỏi lưới clip.', NOTFOUND: 'Không tìm thấy.',
-  INVALID: 'Giá trị không hợp lệ.', NOZONE: 'Vùng đó không còn trong Map LED đang dùng.', MAX: 'Đã đủ số lượng tối đa.', MIN: 'Phải còn ít nhất một.'
+  INVALID: 'Giá trị không hợp lệ.', LOCKED: 'Lớp đang khoá. Chuột phải vào tên lớp → Mở khoá lớp rồi mới sửa được.', NOZONE: 'Vùng đó không còn trong Map LED đang dùng.', MAX: 'Đã đủ số lượng tối đa.', MIN: 'Phải còn ít nhất một.', NOTRUNNING: 'Lớp này chưa chạy clip nào.'
 };
 
 const deckOf = () => (S.v ? S.v.decks.find(d => d.id === S.v.deck) || S.v.decks[0] : null);
@@ -48,7 +48,7 @@ function sync() {
 function build() {
   const d = deckOf(), n = S.v.layers.length, nc = d.cols.length, mx = $('mx');
   mx.textContent = ''; S.cells = []; S.cols = []; S.heads = [];
-  mx.style.gridTemplateColumns = 'minmax(190px,230px) repeat(' + nc + ', minmax(96px,1fr))';
+  mx.style.gridTemplateColumns = 'minmax(236px,280px) repeat(' + nc + ', minmax(96px,1fr))';
   mx.appendChild(el('div', 'corner', 'Lớp trên cùng ở hàng đầu'));
   for (let c = 0; c < nc; c++) {
     const b = el('button', 'colbtn nav'); b.type = 'button'; b.dataset.c = String(c); b.dataset.r = '-1';
@@ -57,20 +57,42 @@ function build() {
   }
   for (let L = n - 1; L >= 0; L--) {   // lớp cao nằm trên (như bàn trộn hình)
     const h = el('div', 'lh'), l1 = el('div', 'l1'), nm = el('span', 'nm');
-    const bh = el('button', 'sm nav', 'Ẩn'), bs = el('button', 'sm nav', 'Riêng'), bx = el('button', 'sm nav', '■'), bg = el('button', 'sm gear nav', '⚙'), bus = el('span', 'bus', ''), zn = el('span', 'zn', '');
-    for (const b of [bh, bs, bx, bg]) b.type = 'button';
+    const bh = el('button', 'sm nav', 'Ẩn'), bs = el('button', 'sm nav', 'Riêng'), ba = el('button', 'sm nav', 'A'), bx = el('button', 'sm nav', '■'), bg = el('button', 'sm gear nav', '⚙'), bus = el('span', 'bus', ''), zn = el('span', 'zn', '');
+    for (const b of [bh, bs, ba, bx, bg]) b.type = 'button';
     bus.hidden = true; zn.hidden = true;
     bh.onclick = () => layerSet(L, { hidden: !S.v.layers[L].hidden });
     bs.onclick = () => layerSet(L, { solo: !S.v.layers[L].solo });
+    ba.onclick = () => toggleAudio(L);   // U4.6
     bx.onclick = () => stopLayer(L);
     bg.onclick = () => openLp(L);
-    l1.append(nm, bh, bs, bx, bg);
+    l1.append(nm, bh, bs, ba, bx, bg);
     const l2 = el('div', 'l2'), rg = document.createElement('input'), pc = el('span', 'pc');
     rg.type = 'range'; rg.min = '0'; rg.max = '100'; rg.step = '1'; rg.className = 'nav';
     rg.oninput = () => { S.drag++; pc.textContent = rg.value + '%'; sendAlpha(L, +rg.value / 100, false); };
     rg.onchange = () => { sendAlpha(L, +rg.value / 100, true); S.drag = 0; };
-    l2.append(bus, zn, rg, pc); h.append(l1, l2); mx.appendChild(h);
-    S.heads[L] = { h, nm, bh, bs, bx, bg, bus, zn, rg, pc };
+    l2.append(bus, zn, rg, pc);
+    // U4.5: điều khiển phát riêng từng lớp — hàng l3: ⏮ ⏯ ↻ ⏭ + ô lặp + trạng thái; hàng l4: thanh tua + giờ. (■ dừng lớp đã có ở hàng tên lớp.)
+    const l3 = el('div', 'l3'), l4 = el('div', 'l4');
+    const pv = el('button', 'sm tp nav', '⏮'), pp = el('button', 'sm tp nav', '⏸'), rs = el('button', 'sm tp nav', '↻'), nx = el('button', 'sm tp nav', '⏭');
+    const lo = el('select', 'lo nav'), st = el('span', 'tst', 'Dừng'), sk = document.createElement('input'), tm = el('span', 'tm', '--:-- / --:--');
+    for (const b of [pv, pp, rs, nx]) b.type = 'button';
+    for (const [v, t] of [['', 'Theo clip'], ['on', 'Lặp'], ['off', 'Một lần']]) { const o = el('option', '', t); o.value = v; lo.appendChild(o); }
+    sk.type = 'range'; sk.min = '0'; sk.max = '1000'; sk.step = '1'; sk.value = '0'; sk.className = 'sk nav';
+    pv.onclick = () => stepLayer(L, 'prev'); nx.onclick = () => stepLayer(L, 'next');
+    pp.onclick = () => togglePlay(L); rs.onclick = () => restartLayer(L);
+    lo.onchange = () => setLoop(L, lo.value);
+    sk.oninput = () => { S.seek[L] = true; const r = tpRow(L); tm.textContent = fmtTime(+sk.value / 1000 * (r ? r.d : 0)) + ' / ' + fmtTime(r ? r.d : 0); };
+    sk.onchange = () => { const r = tpRow(L); S.seek[L] = false; if (r && r.d > 0) seekLayer(L, +sk.value / 1000 * r.d); };
+    l3.append(pv, pp, rs, nx, lo, st); l4.append(sk, tm);
+    // U4.7: Autopilot riêng từng lớp — hàng l5: chế độ (Tắt / ◀◀ / ▶▶ / 🎲) + khi nào chuyển (khi clip hết / mỗi N nhịp).
+    const l5 = el('div', 'l5'), apl = el('span', 'apl', 'Tự chạy'), ap = el('select', 'ap nav'), ae = el('select', 'ae nav');
+    for (const [v, tx] of [['off', 'Tắt'], ['prev', '◀◀ Trước'], ['next', '▶▶ Kế'], ['random', '🎲 Ngẫu nhiên']]) { const o = el('option', '', tx); o.value = v; ap.appendChild(o); }
+    for (const [v, tx] of [['0', 'Khi clip hết'], ['1', 'Mỗi 1 nhịp'], ['2', 'Mỗi 2 nhịp'], ['4', 'Mỗi 4 nhịp'], ['8', 'Mỗi 8 nhịp'], ['16', 'Mỗi 16 nhịp']]) { const o = el('option', '', tx); o.value = v; ae.appendChild(o); }
+    ap.onchange = () => setAuto(L, ap.value, ae.value); ae.onchange = () => setAuto(L, ap.value, ae.value);
+    l5.append(apl, ap, ae);
+    h.append(l1, l2, l3, l4, l5); mx.appendChild(h);
+    h.oncontextmenu = e => { e.preventDefault(); lmOpen(L, e.clientX, e.clientY, h); };   // U4.2: menu lớp
+    S.heads[L] = { h, nm, bh, bs, ba, bx, bg, bus, zn, rg, pc, pv, pp, rs, nx, lo, st, sk, tm, ap, ae };
     S.cells[L] = [];
     for (let c = 0; c < nc; c++) {
       const b = el('button', 'cellbtn nav'); b.type = 'button'; b.dataset.l = String(L); b.dataset.c = String(c); b.dataset.r = String(n - 1 - L);
@@ -91,6 +113,8 @@ function update() {
   }
   sel.value = d.id;
   $('bDeckAdd').disabled = v.decks.length >= 6;
+  $('bLayerAdd').disabled = v.layers.length >= 8;
+  $('bColAdd').disabled = d.cols.length >= 16;
   // tiêu đề cột
   S.cols.forEach((b, c) => {
     const name = d.cols[c] ? d.cols[c].name : 'Cột ' + (c + 1), n = v.layers.filter((_, L) => d.cells[L + ':' + c]).length;
@@ -102,8 +126,18 @@ function update() {
   v.layers.forEach((l, L) => {
     const hd = S.heads[L], eff = v.eff && v.eff[L], run = runOf(l.id);
     if (!hd) return;
-    hd.nm.textContent = l.name; hd.nm.title = l.name;
-    hd.bh.setAttribute('aria-pressed', String(!!l.hidden)); hd.bh.title = l.hidden ? 'Lớp đang ẩn: bấm để hiện lại' : 'Ẩn lớp này (clip vẫn giữ, không hiện trên LED)';
+    hd.nm.textContent = (l.locked ? '🔒 ' : '') + l.name; hd.nm.title = l.name + (l.locked ? ' (đang khoá)' : '') + ' — chuột phải: menu lớp';
+    hd.h.classList.toggle('locked', !!l.locked);
+    { const au = l.auto || null;   // U4.7: Autopilot
+      if (document.activeElement !== hd.ap) hd.ap.value = au ? au.dir : 'off';
+      if (document.activeElement !== hd.ae) hd.ae.value = String(au ? au.every : 0);
+      hd.ae.disabled = !!l.locked || !au; hd.h.classList.toggle('ap-on', !!au);
+      hd.ap.title = 'Autopilot: tự chạy clip trước/kế/ngẫu nhiên trong hàng của lớp này. Chỉ khi lớp đang chạy clip và không tạm dừng; không đụng \"Tự chuyển cột\"';
+      hd.ae.title = au ? (au.every === 0 ? 'Chuyển khi clip chạy hết (clip phải chạy một lần, không lặp; chỉ hoạt động khi cửa sổ SMIX đang mở)' : 'Chuyển mỗi ' + au.every + ' nhịp (cần bật đồng hồ nhịp ở hàng BPM)') : 'Bật Autopilot để chọn khi nào chuyển';
+      hd.ap.setAttribute('aria-label', 'Autopilot ' + l.name); hd.ae.setAttribute('aria-label', 'Khi nào chuyển clip của ' + l.name); }
+    for (const b of [hd.bh, hd.bs, hd.ba, hd.bg, hd.rg, hd.ap, hd.ae]) b.disabled = !!l.locked;   // U4.2: lớp khoá không sửa được (main cũng từ chối: LOCKED)
+    hd.bh.setAttribute('aria-pressed', String(!!l.hidden)); hd.bh.title = l.hidden ? 'Lớp đang ẩn (Bypass): bấm để hiện lại' : 'Ẩn tạm lớp này (Bypass): clip vẫn giữ, không hiện trên LED';
+    { const au = audioOn(L); hd.ba.setAttribute('aria-pressed', String(au)); hd.ba.title = (au ? 'Lớp đang CÓ tiếng: bấm để tắt tiếng lớp này' : 'Lớp đang TẮT tiếng: bấm để bật tiếng lớp này') + (typeof l.audio === 'boolean' ? ' (đặt riêng cho lớp)' : ' (theo clip; bấm là đặt riêng cho lớp)') + ' — âm lượng theo Master âm thanh và Loa ra'; hd.ba.setAttribute('aria-label', 'Tiếng của ' + l.name); }
     hd.bs.setAttribute('aria-pressed', String(!!l.solo)); hd.bs.title = l.solo ? 'Đang chỉ hiện lớp này: bấm để bỏ' : 'Chỉ hiện lớp này (Riêng), các lớp khác tạm ẩn';
     hd.bx.disabled = !run; hd.bx.title = run ? 'Dừng lớp này (bỏ clip đang chạy)' : 'Lớp này chưa chạy clip nào';
     hd.bus.hidden = l.bus === 'T'; hd.bus.textContent = l.bus; hd.bus.classList.toggle('b', l.bus === 'B'); hd.bus.title = 'Lớp đang ở bus ' + l.bus + ' (theo thanh A/B)';
@@ -134,8 +168,12 @@ function update() {
   if (!S.abDrag) $('abPc').textContent = 'A ' + Math.round((1 - v.ab) * 100) + '% · B ' + Math.round(v.ab * 100) + '%';
   $('abBox').classList.toggle('idle', !v.layers.some(l => l.bus !== 'T'));
   if (S.lp) drawLp();
+  if (LM.id) lmDraw();   // U4.2: menu lớp đang mở thì vẽ lại theo dữ liệu mới (lớp mất thì tự đóng)
   const sk = new Set(S.skipped.map(x => x.layerId));
   v.layers.forEach((l, L) => { const hd = S.heads[L]; if (hd) hd.h.classList.toggle('skip', sk.has(l.id)); });
+  const em = $('emptySel'); if (document.activeElement !== em) em.value = v.emptyMode === 'clear' ? 'clear' : 'keep';   // U4.5
+  drawTp();
+  drawComp();   // U4.6
   drawFps();
 }
 
@@ -316,6 +354,7 @@ $('quantSel').onchange = async () => { const r = await call('kmixQuantSet', [$('
 // ---------------------------------------------------------------- hộp chọn clip cho ô
 function openPick(L, c) {
   const d = deckOf(); if (!d || !S.v.layers[L]) return;
+  if (S.v.layers[L].locked) { say(reasonText('LOCKED'), true); return; }   // U4.2: không đổi ô của lớp khoá
   S.pick = { L, c, opener: document.activeElement, tab: '' };
   const cur = clipOf(d.cells[L + ':' + c]);
   const f = cur && S.tabs.find(t => (t.slots || []).some(x => x && x.id === cur.id));
@@ -366,7 +405,86 @@ $('pickWrap').addEventListener('mousedown', e => { if (e.target === $('pickWrap'
 // ---------------------------------------------------------------- thanh trên
 $('deckSel').onchange = async () => { const r = await call('kmixDeckUse', [$('deckSel').value]); if (r && r.reason) say(reasonText(r.reason), true); };
 $('bDeckAdd').onclick = async () => { const r = await call('kmixDeckAdd', ['']); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say('Đã thêm bộ mới.'); };
+$('bSettings').onclick = async () => { const r = await call('settingsOpen'); if (r == null) say('Không mở được cửa sổ Cài đặt.'); };   // U1.1: cửa sổ riêng (R3)
 $('bStopAll').onclick = async () => { const r = await call('kmixStopAll'); if (r && !r.reason) say(r.stopped ? 'Đã dừng ' + r.stopped + ' lớp.' : 'Không có lớp nào đang chạy.'); };
+
+
+// ---------------------------------------------------------------- U4.2: menu chuột phải của lớp + nút ＋ Thêm Layer + hộp đổi tên / xác nhận
+// Logic lớp nằm ở main (main/kmix.js); đây chỉ hiện menu và gửi lệnh. Lớp được nhớ theo id (không theo số thứ tự) vì thứ tự đổi khi đưa ra trước/sau.
+const LM = { id: '', arm: false, opener: null }, DLG = { go: null, opener: null };
+const lmLayer = () => { const v = S.v; if (!v || !LM.id) return null; const L = v.layers.findIndex(l => l.id === LM.id); return L < 0 ? null : { L, l: v.layers[L] }; };
+const lmItems = () => [...$('lmenu').querySelectorAll('.mi:not(:disabled)')];
+function lmOpen(L, x, y, opener) {
+  const l = S.v && S.v.layers[L]; if (!l) return;
+  LM.id = l.id; LM.arm = false; LM.opener = opener || document.activeElement;
+  const m = $('lmenu'); m.hidden = false; lmDraw();
+  const r = m.getBoundingClientRect();   // kẹp trong cửa sổ
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+  const f = lmItems(); if (f[0]) f[0].focus({ preventScroll: true });
+}
+function lmClose(refocus) {
+  if (!LM.id && $('lmenu').hidden) return;
+  $('lmenu').hidden = true; LM.id = ''; LM.arm = false;
+  const o = LM.opener; LM.opener = null; if (refocus && o && o.isConnected) o.focus({ preventScroll: true });
+}
+function lmDraw() {
+  const f = lmLayer(); if (!f) { lmClose(false); return; }
+  const { L, l } = f, n = S.v.layers.length, lock = !!l.locked;
+  $('lmTitle').textContent = 'Lớp: ' + l.name + (lock ? ' (đang khoá)' : '');
+  const set = (id, text, dis) => { const b = $(id); if (text != null) b.textContent = text; b.disabled = !!dis; };
+  set('lmMap', null, lock); set('lmHide', l.hidden ? '◉ Hiện lại trên Output' : '◌ Ẩn trên Output', lock);
+  set('lmRename', null, lock); set('lmDup', null, n >= 8);
+  set('lmFront', null, lock || L === n - 1); set('lmBack', null, lock || L === 0);
+  set('lmLock', lock ? '🔓 Mở khoá lớp' : '🔒 Khoá lớp', false);
+  set('lmDel', LM.arm ? '✕ Bấm lần nữa để xoá lớp' : '✕ Xoá lớp', lock || n <= 1);
+  $('lmDel').classList.toggle('arm', LM.arm);
+  $('lmDup').title = n >= 8 ? 'Đã đủ 8 lớp, không nhân bản thêm được' : 'Tạo lớp mới ngay trên lớp này, sao cả clip ở các ô (mọi bộ)';
+  $('lmDel').title = n <= 1 ? 'Phải còn ít nhất một lớp' : lock ? 'Mở khoá lớp trước khi xoá' : 'Xoá lớp: bấm hai lần để xác nhận';
+}
+async function lmAct(act) {
+  const f = lmLayer(); if (!f) { lmClose(false); return; }
+  const { L, l } = f;
+  if (act === 'del' && !LM.arm) { LM.arm = true; lmDraw(); return; }   // bấm lần 1 = chờ xác nhận (như xoá tab)
+  const opener = LM.opener; lmClose(false);
+  if (act === 'map') { openLp(L); return; }   // tạm: ⚙ của lớp (hộp Mapping đầy đủ ở U6)
+  if (act === 'hide') { await layerSet(L, { hidden: !l.hidden }); say(l.hidden ? l.name + ' hiện lại.' : l.name + ' đã ẩn trên Output.'); return; }
+  if (act === 'rename') { askName(l, opener); return; }
+  if (act === 'lock') { const r = await call('kmixLayerSet', [l.id, { locked: !l.locked }]); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say(l.locked ? l.name + ' đã mở khoá.' : l.name + ' đã khoá (không sửa, đổi chỗ, xoá được; vẫn phát được).'); return; }
+  if (act === 'dup') { const r = await call('kmixLayerDuplicate', [l.id]); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say('Đã nhân bản thành "' + r.layer.name + '" (nằm ngay trên ' + l.name + ').'); return; }
+  if (act === 'front' || act === 'back') { const r = await call('kmixLayerMove', [l.id, act]); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say(l.name + (act === 'front' ? ' đã ra trước (vẽ đè lên các lớp khác).' : ' đã ra sau.')); return; }
+  if (act === 'del') {
+    const run = runOf(l.id);
+    if (run) { askBox('Xoá lớp đang chạy?', l.name + ' đang chạy "' + ((clipOf(run.clipId) || {}).name || 'clip') + '". Xoá lớp sẽ dừng clip này trên màn LED.', null, async () => doRemove(l), opener, 'Dừng và xoá'); return; }
+    await doRemove(l);
+  }
+}
+async function doRemove(l) { const r = await call('kmixLayerRemove', [l.id]); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say('Đã xoá ' + l.name + '.'); }
+function askName(l, opener) {
+  askBox('Đổi tên lớp', 'Tên mới cho ' + l.name + ' (tối đa 16 ký tự):', l.name, async name => {
+    const r = await call('kmixLayerSet', [l.id, { name }]); if (r && r.reason) say(r.reason === 'INVALID' ? 'Tên không được để trống.' : reasonText(r.reason), true); else if (r) say('Đã đổi tên thành "' + r.layer.name + '".');
+  }, opener, 'Đổi tên');
+}
+/** Hộp nhỏ dùng chung: có `value` (chuỗi) thì có ô nhập, không thì chỉ hỏi Có/Không. go(value) chạy khi bấm đồng ý. */
+function askBox(title, text, value, go, opener, okText) {
+  DLG.go = go; DLG.opener = opener || document.activeElement;
+  $('dlgTitle').textContent = title; $('dlgTxt').textContent = text; $('dlgOk').textContent = okText || 'OK';
+  const inp = $('dlgIn'); inp.hidden = value == null; if (value != null) inp.value = value;
+  $('dlgWrap').hidden = false; (value != null ? inp : $('dlgOk')).focus({ preventScroll: true }); if (value != null) inp.select();
+}
+function closeBox() {
+  if ($('dlgWrap').hidden) return; $('dlgWrap').hidden = true; DLG.go = null;
+  const o = DLG.opener; DLG.opener = null; if (o && o.isConnected) o.focus({ preventScroll: true });
+}
+async function okBox() { const go = DLG.go, v = $('dlgIn').hidden ? undefined : $('dlgIn').value; closeBox(); if (go) await go(v); }
+$('dlgOk').onclick = okBox; $('dlgNo').onclick = closeBox;
+$('dlgWrap').addEventListener('mousedown', e => { if (e.target === $('dlgWrap')) closeBox(); });
+$('dlgIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); okBox(); } });
+for (const b of $('lmenu').querySelectorAll('.mi')) b.onclick = () => lmAct(b.dataset.act);
+document.addEventListener('mousedown', e => { if (!$('lmenu').hidden && !$('lmenu').contains(e.target)) lmClose(false); });
+window.addEventListener('blur', () => lmClose(false));
+$('scroll').addEventListener('scroll', () => lmClose(false));
+$('bColAdd').onclick = async () => { const d = deckOf(); const r = await call('kmixColAdd', [d ? d.id : undefined]); if (r && r.reason) say(r.reason === 'MAX' ? 'Bộ này đã đủ 16 cột.' : reasonText(r.reason), true); else if (r) say('Đã thêm cột ' + r.count + ' (tối đa 16).'); };
+$('bLayerAdd').onclick = async () => { const r = await call('kmixLayerAdd'); if (r && r.reason) say(reasonText(r.reason), true); else if (r) say('Đã thêm "' + r.layer.name + '" lên trên cùng.'); };
 
 // ---------------------------------------------------------------- bàn phím
 // Mũi tên đi giữa các tên cột và ô (theo hàng/cột); Enter/Space bấm như chuột (nút gốc); F2 hoặc Menu = đổi clip; Delete/Backspace = xoá ô; Escape đóng hộp chọn clip.
@@ -389,10 +507,32 @@ function gridKey(e) {
   if (e.key === 'F2' || e.key === 'ContextMenu') { e.preventDefault(); openPick(L, c); }
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault(); const d = deckOf();
-    if (d && d.cells[L + ':' + c]) call('kmixCellSet', [d.id, L, c, null]).then(x => { if (x && !x.reason) say('Đã xoá ô.'); });
+    if (d && d.cells[L + ':' + c]) call('kmixCellSet', [d.id, L, c, null]).then(x => { if (x && !x.reason) say('Đã xoá ô.'); else if (x && x.reason) say(reasonText(x.reason), true); });
   }
 }
 document.addEventListener('keydown', e => {
+  if (!$('dlgWrap').hidden) {   // hộp đổi tên / xác nhận: Escape đóng, Tab quay vòng
+    if (e.key === 'Escape') { e.preventDefault(); closeBox(); }
+    else if (e.key === 'Tab') {
+      const f = [...$('dlg').querySelectorAll('button:not(:disabled), input:not([hidden])')], i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+    return;
+  }
+  if (!$('lmenu').hidden) {   // menu lớp: Escape đóng, mũi tên di chuyển, Tab đóng menu
+    const f = lmItems(), i = f.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); lmClose(true); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); (f[(i + 1) % f.length] || f[0]).focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (f[(i <= 0 ? f.length : i) - 1] || f[0]).focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); if (f[0]) f[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); if (f.length) f[f.length - 1].focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); lmClose(true); }
+    return;
+  }
+  if (!S.lp && !S.pick && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && e.target && e.target.closest && e.target.closest('.lh')) {   // bàn phím: mở menu lớp từ nút trong tiêu đề lớp
+    const hd = e.target.closest('.lh'), L = S.heads.findIndex(x => x && x.h === hd);
+    if (L >= 0) { e.preventDefault(); const r = e.target.getBoundingClientRect(); lmOpen(L, r.left, r.bottom, e.target); return; }
+  }
   if (S.lp) {   // ⚙ của lớp: Escape đóng, Tab quay vòng trong hộp
     if (e.key === 'Escape') { e.preventDefault(); closeLp(); }
     else if (e.key === 'Tab') {
@@ -416,8 +556,125 @@ document.addEventListener('keydown', e => {
   gridKey(e);
 });
 
+// ---------------------------------------------------------------- giờ phát từng lớp (U4.4 số liệu · U4.5 giao diện): cửa sổ TV báo ~500 ms một lần, main lọc rồi đẩy kênh 'kmix-tp'.
+// Nút/thanh tua/giờ vẽ theo số liệu này (thật từ <video> của cửa sổ Output); trạng thái tạm dừng/lặp lấy từ main (v.transport) nên luôn khớp với kế hoạch vẽ.
+const TP_STALE_MS = 3500;
+const tpFresh = () => S.tpAt > 0 && Date.now() - S.tpAt <= TP_STALE_MS;
+const tpRow = L => { const l = S.v && S.v.layers[L]; return l && tpFresh() ? S.tp[l.id] || null : null; };
+function fmtTime(sec) {
+  const t = Math.max(0, Math.floor(+sec || 0)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60, p = n => (n < 10 ? '0' : '') + n;
+  return (h ? h + ':' + p(m) : p(m)) + ':' + p(s);
+}
+function setTp(rows) {
+  S.tp = {}; S.tpAt = Date.now();
+  if (Array.isArray(rows)) for (const r of rows) if (r && typeof r.id === 'string') S.tp[r.id] = { t: +r.t || 0, d: +r.d || 0, state: String(r.state || 'static') };
+  drawTp();
+}
+setInterval(() => { if (S.tpAt && !tpFresh() && Object.keys(S.tp).length) { S.tp = {}; drawTp(); } }, 1000);   // quá 3,5 giây không có số liệu mới thì bỏ (không giữ giờ cũ)
+/** Một dòng chữ trạng thái: ưu tiên số liệu thật từ Output; chưa có thì suy từ dữ liệu main. */
+function tpStatus(L) {
+  const l = S.v.layers[L], run = runOf(l.id), tp = (S.v.transport || {})[l.id] || {}, r = tpRow(L);
+  if (!run) return 'Dừng';
+  if (tp.paused) return 'Tạm dừng';
+  if (!r) return 'Đang chạy';
+  return r.state === 'ended' ? 'Đã hết' : r.state === 'pause' ? 'Tạm dừng' : r.state === 'loading' ? 'Đang tải' : r.state === 'static' ? 'Đang chiếu (không có giờ)' : 'Đang chạy';
+}
+function drawTp() {
+  const v = S.v, d = deckOf(); if (!v || !d) return;
+  v.layers.forEach((l, L) => {
+    const hd = S.heads[L]; if (!hd || !hd.pp) return;
+    const run = runOf(l.id), tp = (v.transport || {})[l.id] || {}, r = tpRow(L), isStatic = !!r && r.state === 'static';
+    const hasRow = d.cols.some((_, c) => d.cells[L + ':' + c]);
+    const paused = !!tp.paused, ended = !!r && r.state === 'ended' && !paused;
+    hd.pv.disabled = !hasRow; hd.nx.disabled = !hasRow;
+    hd.pv.title = hasRow ? 'Clip trước trong hàng này (chạy ngay, không chờ nhịp)' : 'Hàng này chưa có clip nào'; hd.nx.title = hasRow ? 'Clip kế trong hàng này (chạy ngay, không chờ nhịp)' : 'Hàng này chưa có clip nào';
+    hd.pp.disabled = !run || isStatic; hd.rs.disabled = !run || isStatic; hd.lo.disabled = !run || isStatic;
+    hd.pp.textContent = paused || ended ? '▶' : '⏸';
+    hd.pp.title = !run ? 'Lớp này chưa chạy clip nào' : isStatic ? 'Hình tĩnh/Template: không có video để tạm dừng' : ended ? 'Clip đã hết: bấm để chạy lại từ đầu' : paused ? 'Chạy tiếp' : 'Tạm dừng lớp này (clip vẫn giữ, lớp khác vẫn chạy)';
+    hd.pp.setAttribute('aria-label', (paused || ended ? 'Chạy tiếp ' : 'Tạm dừng ') + l.name); hd.pp.setAttribute('aria-pressed', String(paused));
+    hd.rs.title = run && !isStatic ? 'Chạy lại clip từ đầu' : 'Lớp này chưa chạy video nào'; hd.rs.setAttribute('aria-label', 'Chạy lại ' + l.name);
+    hd.pv.setAttribute('aria-label', 'Clip trước của ' + l.name); hd.nx.setAttribute('aria-label', 'Clip kế của ' + l.name);
+    if (document.activeElement !== hd.lo) hd.lo.value = tp.loop === true ? 'on' : tp.loop === false ? 'off' : '';
+    hd.lo.title = 'Khi chạy hết clip: Theo clip (cờ của clip) · Lặp · Một lần'; hd.lo.setAttribute('aria-label', 'Lặp ' + l.name);
+    hd.st.textContent = tpStatus(L); hd.st.classList.toggle('on', !!run && !paused && !ended); hd.st.classList.toggle('pa', paused);
+    const dur = r && r.d > 0 ? r.d : 0, can = !!run && dur > 0;
+    hd.sk.disabled = !can; hd.sk.setAttribute('aria-label', 'Tua ' + l.name); hd.sk.title = can ? 'Kéo để tua clip' : 'Chưa có thời lượng để tua';
+    if (!S.seek[L]) {
+      hd.sk.value = can ? String(Math.min(1000, Math.round(r.t / dur * 1000))) : '0';
+      hd.tm.textContent = can ? fmtTime(r.t) + ' / ' + fmtTime(dur) : '--:-- / --:--';
+    }
+  });
+  const em = $('emptySel'); if (em) em.disabled = false;
+}
+async function tpDone(r) { if (r && r.reason) say(reasonText(r.reason), true); return r; }
+async function togglePlay(L) {
+  const l = S.v.layers[L], tp = (S.v.transport || {})[l.id] || {}, r = tpRow(L);
+  if (r && r.state === 'ended' && !tp.paused) { await tpDone(await call('kmixTransportCmd', [l.id, 'restart'])); return; }   // hết clip: ▶ = chạy lại
+  await tpDone(await call('kmixTransportSet', [l.id, { paused: !tp.paused }]));
+}
+async function restartLayer(L) {
+  const l = S.v.layers[L], tp = (S.v.transport || {})[l.id] || {};
+  if (tp.paused) await call('kmixTransportSet', [l.id, { paused: false }]);   // chạy lại thì chạy luôn (nút ↻ không để lớp nằm im)
+  await tpDone(await call('kmixTransportCmd', [l.id, 'restart']));
+}
+async function seekLayer(L, t) { await tpDone(await call('kmixTransportCmd', [S.v.layers[L].id, 'seek', Math.round(t * 100) / 100])); }
+async function setLoop(L, val) { await tpDone(await call('kmixTransportSet', [S.v.layers[L].id, { loop: val === 'on' ? true : val === 'off' ? false : null }])); }
+async function setAuto(L, dir, every) {   // U4.7
+  const l = S.v.layers[L]; if (!l) return;
+  const r = await call('kmixLayerSet', [l.id, { auto: dir === 'off' ? null : { dir, every: +every } }]);
+  if (r && r.reason) { say(reasonText(r.reason), true); update(); return; }
+  if (!r) return;
+  say(dir === 'off' ? l.name + ': Autopilot đã TẮT.' : l.name + ': Autopilot ' + ({ prev: 'chạy clip trước', next: 'chạy clip kế', random: 'chạy clip ngẫu nhiên' })[dir] + (+every === 0 ? ' khi clip hết.' : ' mỗi ' + every + ' nhịp.'));
+}
+async function stepLayer(L, dir) {
+  const r = await call('kmixStepClip', [S.v.layers[L].id, dir]); if (!r) return;
+  if (r.reason) { say(r.reason === 'EMPTY' ? 'Hàng này chưa có clip nào. Bấm một ô trống để gán clip.' : reasonText(r.reason), true); return; }
+  say(S.v.layers[L].name + ' ← ' + ((clipOf(r.clipId) || {}).name || 'clip'));
+}
+// ---------------------------------------------------------------- U4.6: nút A (tiếng từng lớp) · Pause tất cả · Resync · Master opacity
+/** Lớp đang CÓ tiếng? Đặt riêng (l.audio) thì theo đó; chưa đặt thì theo cờ `audio` của clip đang chạy (như cũ: clip mặc định tắt tiếng). */
+function audioOn(L) {
+  const l = S.v && S.v.layers[L]; if (!l) return false;
+  if (typeof l.audio === 'boolean') return l.audio;
+  const run = runOf(l.id), clip = run ? clipOf(run.clipId) : null;
+  return !!(clip && clip.audio === true);
+}
+async function toggleAudio(L) {
+  const l = S.v.layers[L], next = !audioOn(L);
+  await layerSet(L, { audio: next });
+  say(l.name + (next ? ': đã BẬT tiếng.' : ': đã TẮT tiếng.'));
+}
+const runningRows = () => (S.v ? S.v.running : []);
+const allPaused = () => { const run = runningRows(), tp = (S.v && S.v.transport) || {}; return run.length > 0 && run.every(r => tp[r.layerId] && tp[r.layerId].paused === true); };
+function drawComp() {
+  const v = S.v; if (!v) return;
+  const run = runningRows(), ap = allPaused();
+  const bp = $('bPauseAll'); bp.disabled = !run.length; bp.setAttribute('aria-pressed', String(ap)); bp.textContent = ap ? '▶ Chạy tiếp tất cả' : '⏸ Pause tất cả';
+  $('bResync').disabled = !run.length;
+  const m = $('masterSl'), pct = Math.round((typeof v.master === 'number' ? v.master : 1) * 100);
+  if (!S.mDrag && document.activeElement !== m) m.value = String(pct);
+  if (!S.mDrag) $('masterPc').textContent = pct + '%';
+}
+$('bPauseAll').onclick = async () => {
+  const want = !allPaused(), r = await call('kmixPauseAll', [want]); if (!r) return;
+  if (r.reason) { say(r.reason === 'NOTRUNNING' ? 'Chưa lớp nào chạy clip.' : reasonText(r.reason), true); return; }
+  say(want ? 'Đã tạm dừng ' + r.count + ' lớp.' : 'Đã chạy tiếp ' + r.count + ' lớp.');
+};
+$('bResync').onclick = async () => {
+  const r = await call('kmixResync'); if (!r) return;
+  if (r.reason) { say(r.reason === 'NOTRUNNING' ? 'Chưa lớp nào chạy clip.' : reasonText(r.reason), true); return; }
+  say('Resync: ' + r.count + ' lớp về giây 0.');
+};
+let masterT = 0, masterWant = null;
+async function flushMaster() { const m = masterWant; masterWant = null; if (m == null) return; const r = await call('kmixMasterSet', [m]); if (r && r.reason) say(reasonText(r.reason), true); }
+function sendMaster(m, final) { masterWant = m; if (final) { clearTimeout(masterT); masterT = 0; flushMaster(); return; } if (!masterT) masterT = setTimeout(() => { masterT = 0; flushMaster(); }, 40); }
+$('masterSl').oninput = () => { S.mDrag = (S.mDrag || 0) + 1; $('masterPc').textContent = $('masterSl').value + '%'; sendMaster(+$('masterSl').value / 100, false); };
+$('masterSl').onchange = () => { sendMaster(+$('masterSl').value / 100, true); S.mDrag = 0; };
+$('emptySel').onchange = async () => { const r = await call('kmixEmptyModeSet', [$('emptySel').value]); if (r && r.reason) { say(reasonText(r.reason), true); update(); } else if (r) say(r.emptyMode === 'clear' ? 'Clip chạy hết thì lớp tự dừng (Xoá lớp). Chỉ hoạt động khi cửa sổ SMIX đang mở.' : 'Clip chạy hết thì lớp giữ khung cuối (Giữ lớp).'); };
+
 // ---------------------------------------------------------------- khởi động
 bridge.on('kmix', setView);
+bridge.on('kmix-tp', setTp);
 bridge.on('kmix-render', setRender);
 bridge.on('kmix-beat', setBeat);
 bridge.on('kmix-fps', setFps);

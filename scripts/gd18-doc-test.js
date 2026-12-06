@@ -18,7 +18,7 @@ assert.deepEqual([K.BPM_MIN, K.BPM_MAX, K.BPM_DEF], [30, 300, 120]); assert.deep
 assert.equal(B.TAP_KEEP, 4); assert.equal(B.TAP_GAP_MS, 2000); assert.equal(F.STALE_MS, 3500);
 for (const w of ['4 lớp × 6 cột', '**6 video giải mã cùng lúc**', '`maxVideos`, 1–12', 'tối đa 6 bộ', '**30 đến 300**', 'mặc định 120', 'trung vị của 4 lần gõ gần nhất', '**2 giây**', 'Mỗi 4 / 8 / 16 nhịp', '**bù trôi**', 'Quá 3,5 giây', 'Hàng Nhịp (BPM) (18.7)', 'Thanh A/B (18.5)', 'Gán lớp → vùng LED (18.6', 'Vẽ lên màn LED (18.4)', 'Đồng hồ FPS + cảnh báo quá tải (18.8)'])
   assert.ok(sec.includes(w), 'mục SMIX nêu: ' + w);
-assert.deepEqual([...K.BLENDS], ['normal', 'add', 'multiply', 'screen'], 'bốn chế độ trộn như tài liệu');
+assert.deepEqual([...K.BLENDS].slice(0, 4), ['normal', 'add', 'multiply', 'screen'], 'bốn chế độ trộn đầu như tài liệu GĐ18 (U4.3 thêm 4 chế độ sau chúng)');
 for (const w of ['Bình thường', 'Cộng', 'Nhân', 'Làm sáng']) assert.ok(sec.includes(w), 'tài liệu nêu chế độ trộn ' + w);
 
 // 3) nút / nhãn nêu trong tài liệu có thật trong cửa sổ SMIX
