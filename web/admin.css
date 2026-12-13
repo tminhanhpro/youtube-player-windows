@@ -1,0 +1,38 @@
+/* U16.5 — trang Admin trên điện thoại (cần PIN Admin). Cùng bảng màu với trang nhập PIN. Không dùng style nội tuyến (CSP). */
+:root{--bar:#0288d1;--bg:#eef6fc;--card:#fff;--fg:#14212b;--muted:#60758a;--line:#d3e4f2;--accent:#0288d1;--on-accent:#fff;--err:#b3261e;--warn:#ffb300;--on-warn:#2b1d00}
+@media (prefers-color-scheme: dark){:root{--bg:#0d1b26;--card:#14283a;--fg:#eaf4fb;--muted:#8fa9bd;--line:#22425c;--accent:#4fc3f7;--on-accent:#03283d;--err:#ff8a80}}
+:root[data-theme="light"]{--bg:#eef6fc;--card:#fff;--fg:#14212b;--muted:#60758a;--line:#d3e4f2;--accent:#0288d1;--on-accent:#fff;--err:#b3261e}
+:root[data-theme="dark"]{--bg:#0d1b26;--card:#14283a;--fg:#eaf4fb;--muted:#8fa9bd;--line:#22425c;--accent:#4fc3f7;--on-accent:#03283d;--err:#ff8a80}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.ad-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bar);color:#fff}
+.ad-bar h1{flex:1;margin:0;font-size:19px;text-align:center}
+.ad-back{color:#fff;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;padding:0 6px}
+.ad{max-width:640px;margin:0 auto;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+.ad-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.ad-card h2{margin:0 0 6px;font-size:18px}
+.ad-hint{margin:0 0 8px;color:var(--muted);font-size:14px}
+.ad-label{display:block;font-weight:600;margin:6px 0 4px}
+.ad-msg{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--err);color:var(--err);font-weight:600}
+.ad-msg.ok{border-color:var(--accent);color:var(--fg)}
+.ad-live{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--warn);color:var(--on-warn);font-weight:700}
+.ad-sel,.ad-pin,.ad-num{width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;background:transparent;color:var(--fg);font:inherit;padding:0 10px}
+.ad-pin{min-height:60px;font:600 28px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5em;text-align:center}
+.ad-sel:focus-visible,.ad-pin:focus-visible,.ad-num:focus-visible,.ad-btn:focus-visible,.ad-tog:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.ad-btn{min-height:48px;border:0;border-radius:10px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;padding:0 16px;cursor:pointer}
+.ad-btn:disabled,.ad-tog:disabled,.ad-num:disabled,.ad-sel:disabled{opacity:.45;cursor:default}
+.ad-bar .ad-sm{min-height:40px;background:rgba(255,255,255,.2);color:#fff;padding:0 12px}
+.ad-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ad-row{border:1px solid var(--line);border-radius:12px;padding:10px}
+.ad-row.hid{opacity:.7}
+.ad-head{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.ad-name{flex:1;font-weight:700;overflow-wrap:anywhere}
+.ad-tag{font-size:13px;color:var(--muted)}
+.ad-tog{min-height:44px;min-width:76px;border:2px solid var(--accent);border-radius:10px;background:transparent;color:var(--fg);font:inherit;font-weight:700;cursor:pointer}
+.ad-tog[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.ad-box{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ad-box label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:2px}
+.ad-box .ad-num{min-height:44px;padding:0 6px;text-align:center;color:var(--fg);font-size:16px}
+.ad-act{margin:8px 0 0;display:flex;gap:8px;align-items:center}
+.ad-act .ad-btn{flex:1}

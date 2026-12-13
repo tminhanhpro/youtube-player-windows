@@ -9,7 +9,10 @@
  *     layers[].role?:'main'|'wing',   // U5.1: vai trò lớp. Không có = 'normal' (lớp thường, như cũ — R2). 'wing' = lớp cánh gà (hiện hình lên nhiều vùng LED, xem wingPlan); 'main' = lớp chính ở giữa
  *     wingMode?:'duplicate'|'split',  // U5.1: cách các lớp cánh gà dùng hình. Không có = 'independent' (mỗi cánh một clip riêng = hành vi cũ — R2). Đổi chế độ KHÔNG đụng ô/Mapping/phần đang chạy
  *     layers[].auto?:{ dir:'prev'|'next'|'random', every:0|1|2|4|8|16 },   // U4.7: Autopilot riêng từng lớp — tự chạy clip trước/kế/ngẫu nhiên trong HÀNG của lớp, mỗi `every` nhịp (0 = khi clip hết). Không có = TẮT (R2)
+ *     layers[].map?:{x,y,w,h,rot?,corners?,crop?,radius?,border?,input?},   // U6.2: Mapping riêng của lớp (xem main/layermap.js). Có map = lớp vẽ vào hộp x,y,w,h (px của canvas LED) thay cho vùng LED; không có = như cũ (R2)
+ *     layers[].fx?:[{id,on?:false,p?:{…}}],   // U9.1: chuỗi Video FX riêng của lớp (≤ 4 mục, xem renderer/vfx.js). Không có = không hiệu ứng, lớp vẫn là <video> như cũ (R2)
  *     master?:0..1,          // U4.6: độ mờ tổng (nhân vào độ mờ mọi lớp); không có = 1 (R2). Lớp có thêm `audio?:true|false` (U4.6): ép bật/tắt tiếng của lớp; không có = theo cờ `audio` của clip (như cũ)
+ *     compFx?:[{id,on?:false,p?:{…}}],   // U9.6: hiệu ứng TOÀN COMPOSITION (nhóm Màu, ≤ 8 mục, xem renderer/vfx-comp.js): áp lên hình đã trộn của mọi lớp. Không có = không hiệu ứng (R2)
  *     emptyMode?:'clear' }   // U4.5: khi clip video một-lần của lớp chạy hết: 'keep' (mặc định, không ghi) giữ khung cuối · 'clear' xoá lớp
  *
  * clipId là id clip trong lưới Bàn LED (main/clips.js), nên SMIX không giữ bản sao đường dẫn file: sửa/xoá clip ở lưới thì ô SMIX tự phản ánh
@@ -21,8 +24,12 @@
  * Hiển thị:  độ mờ thực = alpha × (bus==='A' ? 1-ab : bus==='B' ? ab : 1);  lớp ẩn hoặc (có lớp solo mà lớp này không solo) -> không hiện.
  * Mọi hàm ghi không ném lỗi: trả { reason } ('NOTFOUND' | 'INVALID' | 'MAX' | 'MIN' | 'RANGE' | 'NOCLIP' | 'EMPTY' | 'LOCKED' | null).
  */
+const COMP = require('./clipcomp');   // U10.4b: video phát kèm — kế hoạch chạy kèm khi bấm ô
 const crypto = require('crypto');
 const { clean } = require('./util');
+const { normMap } = require('./layermap');   // U6.2: Mapping từng lớp (layer.map)
+const { normList: normFx } = require('./vfxlist');   // U9.1: hiệu ứng video theo lớp (layer.fx)
+const Comp = require('../renderer/vfx-comp');   // U9.6: hiệu ứng toàn composition (kmix.compFx)
 
 const KEY = 'kmix';
 const MAX_LAYERS = 8, MIN_LAYERS = 1, DEFAULT_LAYERS = 4;
@@ -87,7 +94,9 @@ function sanitizeLayer(o, index) {
   };
   { const au = normLayerAuto(o.auto); if (au) l.auto = au; }   // U4.7: chỉ ghi khi bật (không có = tắt, như cũ — R2)
   if (o.role === 'main' || o.role === 'wing') l.role = o.role;   // U5.1: chỉ ghi khi khác 'normal' (giá trị lạ -> lớp thường, R4)
+  { const mp = normMap(o.map); if (mp) l.map = mp; }   // U6.2: chỉ ghi khi hợp lệ (hỏng/thiếu -> không có Mapping, R4)
   if (typeof o.audio === 'boolean') l.audio = o.audio;   // U4.6: chỉ ghi khi người dùng đã bấm nút A (không có = theo clip, như cũ — R2)
+  { const fx = normFx(o.fx); if (fx.length) l.fx = fx; }   // U9.1: chỉ ghi khi có hiệu ứng (hỏng/thiếu -> không hiệu ứng, R4)
   return l;
 }
 function sanitizeDeck(o, index, layerCount, clipHas) {
@@ -131,6 +140,7 @@ function sanitize(raw, clipHas) {
   };
   if (isNum(raw.master) && normAlpha(raw.master, 1) < 1) out.master = normAlpha(raw.master, 1);   // U4.6: chỉ ghi khi < 1 (1 = như cũ)
   if (raw.wingMode === 'duplicate' || raw.wingMode === 'split') out.wingMode = raw.wingMode;   // U5.1: chỉ ghi khi khác 'independent'
+  { const cf = Comp.normList(raw.compFx); if (cf.length) out.compFx = cf; }   // U9.6: chỉ ghi khi có hiệu ứng (hỏng/thiếu/id không phải nhóm Màu -> bỏ, R4)
   if (raw.emptyMode === 'clear') out.emptyMode = 'clear';   // U4.5: chỉ ghi khi khác mặc định ('keep' = giữ lớp = hành vi cũ, R2)
   return out;
 }
@@ -179,29 +189,54 @@ function renderPlan(state, running, clipOf, active, transport) {
   const eff = effective(state), run = new Map((running || []).map(r => [r.layerId, r.clipId]));
   const cap = normMaxVideos(state.maxVideos);
   if (active === false) return { active: false, maxVideos: cap, layers: [], skipped: [], playing: 0 };
+  const getClip = id => { if (!id) return null; try { return clipOf ? clipOf(id) || null : null; } catch (e) { return null; } };
+  // U5.2: nhóm CÁNH GÀ dùng chung MỘT bộ giải mã (nhân đôi / chia). Chỉ khi wingMode khác 'independent' và có ≥ 2 cánh đang có clip; clip nguồn là video hoặc hình
+  // (Template/nền động không vẽ lại được -> mỗi cánh tự dựng bản của mình, như nhân đôi). Chế độ độc lập: KHÔNG có đoạn này nên kế hoạch y như cũ (R2).
+  const wp = state.wingMode === 'duplicate' || state.wingMode === 'split' ? wingPlan(state, running) : null;
+  const wingBy = new Map(); if (wp && wp.shared) wp.wings.forEach(w => wingBy.set(w.layerId, w));
+  const gClip = wingBy.size ? getClip(wp.wings[0].clipId) : null;
+  const grouped = !!gClip && (gClip.kind === 'video' || gClip.kind === 'image');
+  const lead = grouped ? wp.sourceLayerId : null;
+  let groupOp = 0; if (grouped) wingBy.forEach((w, id) => { const e = eff.find(x => x.id === id); if (e && e.opacity > groupOp) groupOp = e.opacity; });
   const items = state.layers.map((l, index) => {
-    let clip = null; const id = run.get(l.id);
-    if (id) { try { clip = clipOf ? clipOf(id) || null : null; } catch (e) { clip = null; } }
-    return { l, index, e: eff[index], clip };
+    const w = wingBy.get(l.id);
+    return { l, index, e: eff[index], clip: w ? gClip : getClip(run.get(l.id)), w: grouped ? w : null };
   });
-  const lim = pickWithinLimit(items.filter(x => x.clip).map(x => ({ layerId: x.l.id, isVideo: x.clip.kind === 'video', opacity: x.e.opacity })), cap);
+  // Bộ giải mã dùng chung chỉ tính MỘT video, theo độ mờ lớn nhất của nhóm (ẩn lớp dẫn đầu mà cánh khác còn hiện thì video vẫn chạy); các cánh còn lại không phải video.
+  const isVid = k => k.kind === 'video' || k.kind === 'cam';   // U10.5: camera cũng giữ một chỗ trong trần số video (mở thiết bị + giải mã luồng)
+  const lim = pickWithinLimit(items.filter(x => x.clip).map(x => {
+    if (x.w) return x.l.id === lead ? { layerId: x.l.id, isVideo: isVid(x.clip), opacity: groupOp } : { layerId: x.l.id, isVideo: false, opacity: x.e.opacity };
+    return { layerId: x.l.id, isVideo: isVid(x.clip), opacity: x.e.opacity };
+  }), cap);
   const pl = new Set(lim.play), pa = new Set(lim.pause), sk = new Set(lim.skipped);
   let playing = 0;
-  const layers = items.map(({ l, index, e, clip }) => {
+  const layers = items.map(({ l, index, e, clip, w }) => {
     let st = 'empty';
-    if (clip) st = sk.has(l.id) ? 'skip' : pa.has(l.id) ? 'pause' : pl.has(l.id) ? 'play' : 'empty';
+    if (clip) {
+      if (w && l.id !== lead) st = sk.has(lead) ? 'skip' : e.opacity > 0 ? 'play' : 'pause';   // cánh theo bộ giải mã của lớp dẫn đầu
+      else st = sk.has(l.id) ? 'skip' : pa.has(l.id) ? 'pause' : pl.has(l.id) ? 'play' : 'empty';
+    }
     if (st === 'play') playing++;
     // GĐ18.6: lớp gán vùng LED -> clip mang `zoneId` của lớp; bộ vẽ (createMixer.setZones) đặt clip đúng hình chữ nhật của vùng. Vùng lạ/không còn hoặc canvas Tự động = toàn khung (như clip Bàn LED).
     const out = st === 'play' || st === 'pause' ? (e.zoneId ? { ...clip, zoneId: e.zoneId } : clip) : null;
     const row = { id: l.id, index, state: st, clip: out, opacity: e.opacity, blend: e.blend, zoneId: e.zoneId };
+    // U5.2: cánh trong nhóm chung giải mã: src = vùng của clip nguồn cánh này vẽ (0..1); lead = lớp giữ bộ giải mã; from = id lớp đó. Cánh không phải lead KHÔNG tự tải clip.
+    if (out && w) row.wing = { src: { ...w.src }, lead: l.id === lead, from: lead };
     // U4.4: phát riêng từng lớp. Chỉ thêm trường khi người dùng đã đặt (không đặt = kế hoạch y như cũ): paused = đang tạm dừng; loop = true/false ghi đè cờ lặp của clip.
     const tp = transport && transport[l.id];
     if (tp && out) { if (tp.paused === true) row.paused = true; if (tp.loop === true || tp.loop === false) row.loop = tp.loop; }
     // U4.6: nút A của lớp. Chỉ thêm khi người dùng đã đặt (true = lớp có tiếng, false = lớp câm) — không đặt thì kế hoạch y như cũ và tiếng theo cờ `audio` của clip.
     if (out && typeof l.audio === 'boolean') row.audio = l.audio;
+    // U6.2: Mapping riêng của lớp -> bộ vẽ đặt lớp vào hộp x,y,w,h (xoay/4 góc/cắt/bo/viền/vùng nguồn). Chỉ thêm khi có (không có = kế hoạch y như cũ). Lớp có map bỏ qua vùng LED (zoneId).
+    if (out && l.map) { const mp = normMap(l.map); if (mp) row.map = mp; }
+    // U9.1: chuỗi Video FX của lớp -> bộ vẽ vẽ video qua các lượt shader. Chỉ thêm khi có (không có = kế hoạch y như cũ).
+    if (out && l.fx && l.fx.length) { const fx = normFx(l.fx); if (fx.length) row.fx = fx; }
     return row;
   });
-  return { active: true, maxVideos: cap, layers, skipped: layers.filter(x => x.state === 'skip').map(x => ({ layerId: x.id, index: x.index })), playing };
+  const plan = { active: true, maxVideos: cap, layers, skipped: layers.filter(x => x.state === 'skip').map(x => ({ layerId: x.id, index: x.index })), playing };
+  // U9.6: hiệu ứng toàn composition (nhóm Màu). Chỉ thêm khi có (không có = kế hoạch y như cũ, R2); cửa sổ Output dịch thành bộ lọc SVG đặt lên cả nhóm lớp.
+  if (Array.isArray(state.compFx) && state.compFx.length) { const cf = Comp.normList(state.compFx); if (cf.length) plan.compFx = cf; }
+  return plan;
 }
 
 /**
@@ -234,6 +269,8 @@ function duplicateLayerIn(state, id, newId) {
   const src = state.layers[i];
   const copy = { ...src, id: newId || newLayerId(), name: layerCopyName(src.name, state.layers), locked: false };
   if (src.auto) copy.auto = { ...src.auto };   // U4.7: bản sao mang theo Autopilot (không dùng chung đối tượng)
+  if (src.map) copy.map = normMap(src.map);   // U6.2: bản sao mang theo Mapping (bản riêng, không dùng chung đối tượng)
+  if (src.fx) copy.fx = normFx(src.fx);   // U9.1: bản sao mang theo Video FX (bản riêng)
   state.layers.splice(i + 1, 0, copy);
   for (const d of state.decks) {
     const moved = remapCells(d.cells, k => (k > i ? k + 1 : k));   // lớp phía trên dồn lên một số, chừa chỗ i+1
@@ -318,6 +355,7 @@ class Kmix {
   constructor(store, opts) {
     this.store = store;
     this.clipHas = opts && typeof opts.clipHas === 'function' ? opts.clipHas : null;
+    this.companionsOf = opts && typeof opts.companionsOf === 'function' ? opts.companionsOf : null;   // U10.4b: id clip -> [{layer,clipId}] (chưa nối thì không có clip kèm)
     this.rng = opts && typeof opts.rng === 'function' ? opts.rng : Math.random;   // U4.7: nguồn ngẫu nhiên (test truyền bản giả)
     this.running = {};   // layerId -> { clipId, col }   (chỉ trong bộ nhớ)
     this.tp = {};        // U4.4: layerId -> { paused:bool, loop:null|bool }  (chỉ trong bộ nhớ; chạy clip mới/dừng lớp thì xoá)
@@ -339,7 +377,10 @@ class Kmix {
   view() {
     const s = this._load();
     const running = this.runningList();   // (gọi trước: dọn ô chạy dở thì trạng thái phát cũng dọn)
-    return { ...JSON.parse(JSON.stringify(s)), eff: effective(s), running, curCol: this.curCol, transport: JSON.parse(JSON.stringify(this.tp)) };
+    const out = { ...JSON.parse(JSON.stringify(s)), eff: effective(s), running, curCol: this.curCol, transport: JSON.parse(JSON.stringify(this.tp)) };
+    // U5.3: tóm tắt nhóm cánh gà cho giao diện (CHỈ khi có lớp cánh gà — dự án cũ không đổi, R2). grouped = nhiều cánh dùng chung MỘT thanh phát (nhân đôi/chia, ≥ 2 cánh).
+    if (s.layers.some(l => l.role === 'wing')) { const p = wingPlan(s, running); out.wing = { mode: p.mode, count: p.count, ids: p.wings.map(w => w.layerId), sourceLayerId: p.sourceLayerId, grouped: p.mode !== 'independent' && p.count >= 2 }; }
+    return out;
   }
   effective() { return effective(this._load()); }
   /** GĐ18.4: kế hoạch vẽ cho cửa sổ TV. clipOf(clipId) -> clip Bàn LED hoặc null; active=false khi rời chế độ SMIX. */
@@ -348,7 +389,7 @@ class Kmix {
   // ------------------------------------------------------------ lớp
   _layer(s, id) { const i = s.layers.findIndex(l => l.id === String(id)); return i < 0 ? null : { i, l: s.layers[i] }; }
 
-  /** Sửa một lớp: name, zoneId ('' = toàn khung), alpha (0..1), blend, hidden, solo, bus, audio (U4.6: true/false = ép có/không tiếng). Một giá trị sai -> INVALID và KHÔNG đổi gì. */
+  /** Sửa một lớp: name, zoneId ('' = toàn khung), alpha (0..1), blend, hidden, solo, bus, audio (U4.6: true/false = ép có/không tiếng), map (U6.2: Mapping, null = bỏ), fx (U9.1: chuỗi Video FX, null/[] = bỏ). Một giá trị sai -> INVALID và KHÔNG đổi gì. */
   layerSet(id, patch) {
     const s = this._load(), f = this._layer(s, id); if (!f) return { reason: 'NOTFOUND' };
     const p = patch && typeof patch === 'object' ? patch : {}, out = { ...f.l };
@@ -363,6 +404,12 @@ class Kmix {
     if ('solo' in p) { if (typeof p.solo !== 'boolean') return { reason: 'INVALID' }; out.solo = p.solo; }
     if ('bus' in p) { if (!BUSES.includes(p.bus)) return { reason: 'INVALID' }; out.bus = p.bus; }
     if ('audio' in p) { if (typeof p.audio !== 'boolean') return { reason: 'INVALID' }; out.audio = p.audio; }   // U4.6: nút A
+    if ('map' in p) {   // U6.2: null = bỏ Mapping; object -> chuẩn hoá (hỏng -> INVALID, không đổi gì)
+      if (p.map === null) delete out.map; else { const mp = normMap(p.map); if (!mp) return { reason: 'INVALID' }; out.map = mp; }
+    }
+    if ('fx' in p) {   // U9.1: null | [] = bỏ hết hiệu ứng; mảng -> chuẩn hoá (quá 4 mục thì lấy 4 đầu; mục hỏng bị bỏ). Không phải mảng -> INVALID, không đổi gì
+      if (p.fx === null) delete out.fx; else if (!Array.isArray(p.fx)) return { reason: 'INVALID' }; else { const fx = normFx(p.fx); if (fx.length) out.fx = fx; else delete out.fx; }
+    }
     if ('role' in p) {   // U5.1: 'normal' | 'main' | 'wing' ('normal' = gỡ khoá khỏi dữ liệu)
       if (!ROLES.includes(p.role)) return { reason: 'INVALID' };
       if (p.role === 'normal') delete out.role; else out.role = p.role;
@@ -461,6 +508,37 @@ class Kmix {
     d.cells[key] = clipId; this._save(s);
     return { reason: null, clipId };
   }
+  /**
+   * U10.2c-3b: kiểm trước khi kéo mục thư viện vào ô (L, C) — để KHÔNG tạo clip trong lưới khi ô không nhận được.
+   * Trả { reason, room }: reason = null | NOTFOUND (không có bộ) | RANGE (ô ngoài ma trận) | LOCKED (lớp khoá). room = số mục tối đa nhận được = ô C (thay clip cũ) + các ô TRỐNG khác của cùng lớp.
+   */
+  cellCheck(deckId, L, C) {
+    const s = this._load(), d = this._deck(s, deckId); if (!d) return { reason: 'NOTFOUND' };
+    if (!Number.isInteger(L) || !Number.isInteger(C) || L < 0 || L >= s.layers.length || C < 0 || C >= d.cols.length) return { reason: 'RANGE' };
+    if (s.layers[L].locked) return { reason: 'LOCKED' };
+    let room = 1; for (let c = 0; c < d.cols.length; c++) if (c !== C && !d.cells[L + ':' + c]) room++;
+    return { reason: null, room };
+  }
+  /**
+   * U10.2c-3b: gán NHIỀU clip vào lớp L bắt đầu từ ô (L, C): clip đầu vào đúng ô C (thay clip cũ nếu có), các clip sau vào các ô TRỐNG kế tiếp của CÙNG lớp (vòng lại cột đầu).
+   * Hết ô trống -> bỏ phần còn lại (full). Clip không còn trong lưới -> bỏ (skipped). Lớp khoá -> LOCKED, không đổi gì. Ghi MỘT lần.
+   * Trả { reason, placed:[{ c, clipId }], full, skipped }.
+   */
+  cellsFill(deckId, L, C, clipIds) {
+    const s = this._load(), d = this._deck(s, deckId); if (!d) return { reason: 'NOTFOUND', placed: [], full: 0, skipped: 0 };
+    if (!Number.isInteger(L) || !Number.isInteger(C) || L < 0 || L >= s.layers.length || C < 0 || C >= d.cols.length) return { reason: 'RANGE', placed: [], full: 0, skipped: 0 };
+    if (s.layers[L].locked) return { reason: 'LOCKED', placed: [], full: 0, skipped: 0 };
+    const n = d.cols.length, placed = []; let full = 0, skipped = 0, first = true;
+    (Array.isArray(clipIds) ? clipIds : []).slice(0, n).forEach(id => {
+      if (typeof id !== 'string' || !CLIP_ID_OK.test(id) || !this._has(id)) { skipped++; return; }   // clip hợp lệ ĐẦU TIÊN mới vào đúng ô C
+      let c = first ? C : -1;
+      if (!first) for (let step = 1; step < n; step++) { const j = (C + step) % n; if (!d.cells[L + ':' + j]) { c = j; break; } }
+      if (c < 0) { full++; return; }
+      first = false; d.cells[L + ':' + c] = id; placed.push({ c, clipId: id });
+    });
+    if (placed.length) this._save(s);
+    return { reason: null, placed, full, skipped };
+  }
   cellOf(deckId, L, C) { const d = this._deck(this._load(), deckId); return d && d.cells[L + ':' + C] || null; }
   /** Các ô có clip trong cột C: [{ layerId, index, clipId }] theo thứ tự lớp (dưới -> trên). */
   colCells(deckId, C) {
@@ -507,6 +585,15 @@ class Kmix {
     const s = this._load(), m = normAlpha(v, 1); if (m < 1) s.master = m; else delete s.master; this._save(s);
     return { reason: null, master: m };
   }
+  /** U9.6: hiệu ứng toàn composition (chỉ nhóm Màu, ≤ 8). Nhận mảng `[{id,on?,p?}]` (đã/ chưa chuẩn hoá); null hoặc [] = bỏ hết (khoá `compFx` bị gỡ khỏi dữ liệu). Không phải mảng -> INVALID, không đổi gì.
+   *  Khác lớp: không có chuyện «lớp khoá» (đây là cài đặt chung của composition). Mục thừa/không thuộc nhóm Màu bị bỏ khi chuẩn hoá và báo qua `dropped`. */
+  setCompFx(list) {
+    if (list !== null && !Array.isArray(list)) return { reason: 'INVALID' };
+    const s = this._load(), cf = Comp.normList(list || []), dropped = Array.isArray(list) ? list.length - cf.length : 0;
+    if (cf.length) s.compFx = cf; else delete s.compFx;
+    this._save(s);
+    return { reason: null, compFx: cf, dropped };
+  }
   /** U5.1: chế độ cánh gà. 'independent' (mặc định, như cũ) | 'duplicate' (nhân đôi) | 'split' (chia/trải dài). Chỉ đổi con số này: KHÔNG đụng ô, Mapping, lớp, phần đang chạy và KHÔNG tự phát. Giá trị lạ -> INVALID, không đổi gì. */
   setWingMode(v) {
     if (!WING_MODES.includes(v)) return { reason: 'INVALID' };
@@ -536,14 +623,48 @@ class Kmix {
   runCell(L, C, deckId) {
     const k = this.checkCell(L, C, deckId); if (k.reason) return k;
     this.running[k.layerId] = { clipId: k.clipId, col: C }; delete this.tp[k.layerId];   // clip mới: chạy từ đầu, theo cờ lặp của clip
-    return { reason: null, layerId: k.layerId, index: L, clipId: k.clipId };
+    const out = { reason: null, layerId: k.layerId, index: L, clipId: k.clipId };
+    const cp = this._runCompanions(k.clipId, L, new Set());   // U10.4b: clip kèm chạy trên lớp khác
+    if (cp) out.companions = cp;
+    return out;
+  }
+  /**
+   * U10.4b: chạy các clip kèm của `startId` (đang đặt ở lớp số `startL`). `busy` = tập số lớp đã có clip chính (chạy cả cột): các lớp đó KHÔNG bị ghi đè.
+   * Mỗi clip kèm chạy từ đầu trên lớp của nó (như bấm ô); clip kèm không còn trong lưới / lớp không tồn tại thì bỏ qua và báo.
+   * Trả { ran:[{index,layerId,clipId,from}], skipped:[{layer,clipId,from,why}] } hoặc null khi không có gì để chạy/bỏ.
+   * Không bao giờ ném lỗi, không chạy vô hạn (expand có tập đã đi qua). Lớp khoá vẫn bị chạy kèm (như chạy ô).
+   */
+  _runCompanions(startId, startL, busy) {
+    if (!this.companionsOf) return null;
+    let plan;
+    try { plan = COMP.expand(startId, startL, id => { try { return this.companionsOf(id) || []; } catch (e) { return []; } }); } catch (e) { return null; }
+    if (!plan.plays.length && !plan.skipped.length) return null;
+    const s = this._load(), ran = [], skipped = plan.skipped.map(x => ({ layer: x.layer, clipId: x.clipId, from: x.from, why: x.why }));
+    for (const m of plan.plays) {
+      const l = s.layers[m.layer];
+      if (!l) { skipped.push({ layer: m.layer, clipId: m.clipId, from: m.from, why: 'NOLAYER' }); continue; }
+      if (busy && busy.has(m.layer)) { skipped.push({ layer: m.layer, clipId: m.clipId, from: m.from, why: 'LAYERTAKEN' }); continue; }
+      if (!this._has(m.clipId)) { skipped.push({ layer: m.layer, clipId: m.clipId, from: m.from, why: 'MISSING' }); continue; }
+      this.running[l.id] = { clipId: m.clipId, col: null }; delete this.tp[l.id];   // col: null = chạy kèm, không thuộc cột nào
+      ran.push({ index: m.layer, layerId: l.id, clipId: m.clipId, from: m.from });
+    }
+    return ran.length || skipped.length ? { ran, skipped } : null;
   }
   /** Chạy cả cột C: mọi ô có clip lên lớp của nó; ô trống thì lớp đó GIỮ NGUYÊN cái đang chạy. Cột không có clip nào -> EMPTY. */
   runCol(C, deckId) {
     const k = this.checkCol(C, deckId); if (k.reason) return k;
     for (const c of k.cells) { this.running[c.layerId] = { clipId: c.clipId, col: C }; delete this.tp[c.layerId]; }
     this.curCol = C;
-    return { reason: null, col: C, cells: k.cells };
+    // U10.4b: clip kèm của từng ô trong cột — lớp đã có clip chính của cột thì KHÔNG bị ghi đè; hai ô kèm cùng một lớp thì giữ cái đến trước
+    const busy = new Set(k.cells.map(c => c.index)), ran = [], skipped = [];
+    for (const c of k.cells) {
+      const cp = this._runCompanions(c.clipId, c.index, busy); if (!cp) continue;
+      for (const r of cp.ran) { ran.push(r); busy.add(r.index); }
+      skipped.push(...cp.skipped);
+    }
+    const out = { reason: null, col: C, cells: k.cells };
+    if (ran.length || skipped.length) out.companions = { ran, skipped };
+    return out;
   }
   /** Cột kế tiếp có clip (quay vòng) rồi chạy nó: dùng cho \"Tự chuyển cột mỗi N nhịp\". Không có cột nào có clip -> EMPTY. */
   nextCol(deckId) {

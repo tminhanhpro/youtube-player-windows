@@ -142,10 +142,11 @@ const R = (...pairs) => pairs.map(([layerId, clipId]) => ({ layerId, clipId }));
   assert.deepEqual(p.wings.map(w => w.clipId), ['a', 'a']);
   // chạy cánh 2 -> không đổi nguồn (cánh đầu có clip vẫn là nguồn)
   km.runCell(2, 0); assert.equal(km.wingPlan().sourceLayerId, ids[1]);
-  // renderPlan (đường vẽ cũ) không đổi theo chế độ cánh gà ở bước dữ liệu này (U5.2 mới nối bộ vẽ)
+  // renderPlan: chế độ độc lập = đường vẽ cũ (không có `wing`); từ U5.2 nhân đôi/chia mới thêm trường `wing` (sửa có chủ đích bước U5.2 — chi tiết ở kmix-wing-render-test)
   const clipOf = id => ({ id, kind: 'image', url: 'u/' + id });
   km.setWingMode('independent'); const a = J(km.plan(clipOf, true)); km.setWingMode('split'); const b = J(km.plan(clipOf, true));
-  assert.deepEqual(a, b, 'renderPlan chưa phụ thuộc wingMode (R1)');
+  assert.ok(a.layers.every(r => !('wing' in r)), 'độc lập: kế hoạch vẽ y như cũ (R1)');
+  assert.ok(b.layers.some(r => r.wing), 'chia: có cánh dùng chung giải mã (U5.2)');
   // xoá lớp cánh -> kế hoạch bỏ cánh đó, không lỗi
   km.layerRemove(ids[2]); assert.equal(km.wingPlan().count, 1);
 }

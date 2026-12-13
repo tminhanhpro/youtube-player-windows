@@ -23,6 +23,7 @@ const outputs = require('../main/outputs');
         case 'getSettings': return { tvOutput: st.tvOutput };
         case 'setSetting': if (a[0] === 'tvOutput') st.tvOutput = a[1]; return true;
         case 'ledMapOpen': return true;
+        case 'mlOpen': return true;
         case 'getLedDrawer': return true;
         default: return null;
       }
@@ -37,7 +38,7 @@ const outputs = require('../main/outputs');
           if (m === 'getMode') return mode;
           if (m === 'bannerInit') return { list: [], cur: null, colors: ['#ffffff'] };
           if (m === 'sfxList' || m === 'dlIds') return [];
-          if (['getScreen', 'setScreen', 'getLedTest', 'setLedTestCab', 'getSettings', 'setSetting', 'ledMapOpen', 'getLedDrawer'].includes(m)) return window.__main(m, a || []);
+          if (['getScreen', 'setScreen', 'getLedTest', 'setLedTestCab', 'getSettings', 'setSetting', 'ledMapOpen', 'mlOpen', 'getLedDrawer'].includes(m)) return window.__main(m, a || []);
           return null;
         }
       };
@@ -63,13 +64,14 @@ const outputs = require('../main/outputs');
   // 2) mở menu: đúng 10 mục cấp một, focus vào mục đầu; Test pattern gập sẵn
   await page.click('#ledSys'); await wait(200);
   assert.equal(await vis(page, '#ledSysMenu'), true); assert.equal(await page.getAttribute('#ledSys', 'aria-expanded'), 'true');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledSysMenu > .mitem')].map(b => b.querySelector('b').textContent)), ['Mở Map LED…', 'Cài đặt…', 'Test pattern ▸', 'Tự chạy…', 'Ghi hình…', 'Phát lại…', 'Phát trực tiếp…', 'Long View (L)', 'Blackout', 'Màn chờ', 'Tắt LED']);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#ledSysMenu > .mitem')].map(b => b.querySelector('b').textContent)), ['Mở Map LED…', 'Cài đặt…', 'Thư viện Video…', 'Test pattern ▸', 'Tự chạy…', 'Ghi hình…', 'Phát lại…', 'Phát trực tiếp…', 'Long View (L)', 'Blackout', 'Màn chờ', 'Tắt LED']);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysMap', 'focus vào mục đầu');
   assert.equal(await vis(page, '#ledSysTestBox'), false, 'Test pattern gập sẵn');
   if (shots) await page.screenshot({ path: path.join(shots, 'gd17-7-menu-led.png') });
 
   // 3) mũi tên chạy vòng, Escape đóng và trả focus về nút LED ▾
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysSettings', 'U1.1: Cài đặt… ngay sau Mở Map LED');
+  await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLib', 'U10.2b: Thư viện Video… ngay sau Cài đặt…');
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysTest');
   await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysAuto'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysRec'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysReplay'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLive'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysLong'); await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysBlack');
   await page.keyboard.press('End'); assert.equal(await page.evaluate(() => document.activeElement.id), 'ledSysOff');
@@ -80,6 +82,8 @@ const outputs = require('../main/outputs');
   // 4) Mở Map LED → gọi ledMapOpen đúng một lần, menu đóng
   await page.click('#ledSys'); await wait(100); await page.click('#ledSysMap'); await wait(100);
   assert.equal(calls(st, 'ledMapOpen').length, 1, 'ledMapOpen gọi một lần'); assert.equal(await vis(page, '#ledSysMenu'), false, 'bấm mục thì menu đóng');
+  await page.click('#ledSys'); await wait(100); await page.click('#ledSysLib'); await wait(100);   // U10.2b: Thư viện Video… gọi mlOpen đúng một lần, menu đóng
+  assert.equal(calls(st, 'mlOpen').length, 1, 'mlOpen gọi một lần'); assert.equal(await vis(page, '#ledSysMenu'), false, 'bấm Thư viện thì menu đóng');
 
   // 5) Test pattern ▸ mở ngay trong menu: 9 mẫu (lấy từ main) + cabinet + Dừng test
   await page.click('#ledSys'); await wait(100); await page.click('#ledSysTest'); await wait(200);
@@ -146,7 +150,7 @@ const outputs = require('../main/outputs');
 
   // 10) R11: không lệnh nào đụng nhạc/hàng đợi/mixer; không có lệnh nào ngoài danh sách
   const used = new Set(st.calls.map(c => c[0]));
-  for (const m of used) assert.ok(['getScreen', 'setScreen', 'getLedTest', 'setLedTestCab', 'getSettings', 'setSetting', 'ledMapOpen', 'getLedDrawer'].includes(m), 'lệnh lạ: ' + m);
+  for (const m of used) assert.ok(['getScreen', 'setScreen', 'getLedTest', 'setLedTestCab', 'getSettings', 'setSetting', 'ledMapOpen', 'mlOpen', 'getLedDrawer'].includes(m), 'lệnh lạ: ' + m);
   assert.equal(await page.evaluate(() => window.__sends.filter(s => /player-event|ctl/.test(s[0])).length), 0, 'không gửi lệnh phát nào lên main');
 
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join(' | '));

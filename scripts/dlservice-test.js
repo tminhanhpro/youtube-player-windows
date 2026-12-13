@@ -26,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   svc.on('update', () => ev.update++); svc.on('removed', i => ev.removed.push(i)); svc.on('library', () => ev.library++);
 
   // 1) cài đặt: mặc định, đổi kiểu tải, giá trị sai bị bỏ
-  assert.equal(svc.dir(), path.join(music, 'Youtube Player'), 'mặc định <Nhạc>\\Youtube Player');
+  assert.equal(svc.dir(), path.join(music, 'SLED Control Center'), 'mặc định <Nhạc>\\SLED Control Center');
   assert.equal(settings.dlMode, 'video'); assert.equal(svc.setMode('audio'), true); assert.equal(settings.dlMode, 'audio');
   assert.equal(svc.setMode('xyz'), false); assert.equal(settings.dlMode, 'audio'); svc.setMode('video');
   let st = svc.state(); assert.equal(st.dir, svc.dir()); assert.equal(st.custom, false); assert.equal(st.count, 0); assert.equal(st.lite, true, 'chưa có ffmpeg: báo bản nhẹ'); assert.equal(st.ffmpeg, false);
@@ -65,8 +65,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.equal(await svc.setDir(other), true); assert.equal(svc.dir(), path.resolve(other)); assert.equal(svc.state().custom, true); assert.equal(svc.library.count, 0);
   assert.equal(svc.scopes().favs.done, 0, 'thư mục mới chưa có bài nào');
   r = svc.start({ type: 'ids', ids: [A] }); await idle(); assert.ok(fs.readdirSync(other).some(n => n.includes('[' + A + ']')), 'tải vào thư mục mới');
-  assert.equal(await svc.resetDir(), true); assert.equal(svc.dir(), path.join(music, 'Youtube Player')); assert.equal(settings.dlDir, ''); assert.equal(svc.library.count, 5);
-  assert.equal(await svc.setDir(path.join(music, 'Youtube Player')), true); assert.equal(settings.dlDir, '', 'chọn đúng thư mục mặc định thì không lưu riêng');
+  assert.equal(await svc.resetDir(), true); assert.equal(svc.dir(), path.join(music, 'SLED Control Center')); assert.equal(settings.dlDir, ''); assert.equal(svc.library.count, 5);
+  assert.equal(await svc.setDir(path.join(music, 'SLED Control Center')), true); assert.equal(settings.dlDir, '', 'chọn đúng thư mục mặc định thì không lưu riêng');
 
   // 5) cài đặt được lưu và đọc lại sau khi khởi động lại app
   await svc.setDir(other); svc.setMode('audio'); store.flush();

@@ -22,7 +22,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     const labels = sw.SECTIONS.map(s => s.label);
     assert.equal(await page.locator('#menu [role=tab]').count(), 11, 'menu trái có 11 mục');
     assert.deepEqual(await page.$$eval('#menu .mi > span:first-child', ns => ns.map(n => n.textContent)), labels);
-    assert.equal(await page.locator('#menu .soon').count(), 6, 'U1.2 + UX.4c + U3.2 + U3.3: mục Kích thước, Ghi hình & Phát trực tiếp, Giao diện và Thông tin đã có nội dung, 6 mục còn lại ghi \"Sắp có\"');
+    assert.equal(await page.locator('#menu .soon').count(), 1, 'U18.1 (Card đồ hoạ) + U17.3c (Phím tắt) + U16.3b (Điều khiển điện thoại) + U6.7 (Mapping) + U5.3 (Chế độ cánh gà) + U1.2 + UX.4c + U3.2 + U3.3: mục Kích thước, Ghi hình & Phát trực tiếp, Giao diện và Thông tin đã có nội dung, 1 mục còn lại (Cập nhật) ghi \"Sắp có\"');
     assert.equal(await page.locator('#tab-size .soon').count(), 0, 'mục Kích thước không ghi \"Sắp có\"');
     assert.equal(await page.getAttribute('#tab-size', 'aria-selected'), 'true', 'mặc định mục đầu');
     assert.equal(await page.locator('#menu [aria-selected=true]').count(), 1, 'chỉ một mục được chọn');
@@ -30,9 +30,9 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     // bấm từng mục → tiêu đề đổi theo, vẫn hiện \"Sắp có\"
     for (const s of sw.SECTIONS) {
       await page.click('#tab-' + s.id);
-      assert.equal(await page.textContent('#pane h1'), s.label); assert.equal(await page.getAttribute('#tab-' + s.id, 'aria-selected'), 'true');
+      assert.equal(await page.textContent('#pane h1'), s.id === 'mapping' ? 'Mapping từng layer' : s.label); assert.equal(await page.getAttribute('#tab-' + s.id, 'aria-selected'), 'true');
       assert.equal(await page.locator('#menu [aria-selected=true]').count(), 1);
-      if (s.id === 'size' || s.id === 'project' || s.id === 'rec' || s.id === 'ui' || s.id === 'about') assert.equal(await page.locator('#soonBadge').count(), 0); else assert.equal(await page.textContent('#soonBadge'), 'Sắp có');
+      if (s.id === 'size' || s.id === 'wings' || s.id === 'mapping' || s.id === 'gpu' || s.id === 'remote' || s.id === 'hotkeys' || s.id === 'project' || s.id === 'rec' || s.id === 'ui' || s.id === 'about') assert.equal(await page.locator('#soonBadge').count(), 0); else assert.equal(await page.textContent('#soonBadge'), 'Sắp có');
     }
     // mũi tên xuống/lên đổi mục (vòng tròn)
     await page.click('#tab-about'); await page.keyboard.press('ArrowDown'); assert.equal(await page.getAttribute('#tab-size', 'aria-selected'), 'true', 'xuống từ mục cuối → về mục đầu');
@@ -89,7 +89,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     // menu LED ▾: nằm ngay sau \"Mở Map LED…\"
     await page.click('#ledSys'); await wait(page, 60);
     const items = await page.$$eval('#ledSysMenu > .mitem', bs => bs.map(b => b.querySelector('b').textContent));
-    assert.deepEqual(items.slice(0, 3), ['Mở Map LED…', 'Cài đặt…', 'Test pattern ▸']);
+    assert.deepEqual(items.slice(0, 3), ['Mở Map LED…', 'Cài đặt…', 'Thư viện Video…']);
     await page.click('#ledSysSettings'); await wait(page, 100);
     assert.equal(await n(page, 'settingsOpen'), 2); assert.equal(await vis(page, '#ledSysMenu'), false, 'menu LED ▾ tự đóng');
     // thanh trên không thêm nút vĩnh viễn nào (các test cũ đếm 14 nút)

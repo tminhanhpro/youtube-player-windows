@@ -8,19 +8,23 @@ on:
       bundle_ffmpeg:
         description: "Dong goi ffmpeg vao file .exe (tai hinh dep 720p tro len; file nang them khoang 100 MB)"
         type: boolean
+        default: true
+      check_blocking:
+        description: "Kiem tra loi thi DUNG build"
+        type: boolean
         default: false
       run_check:
-        description: "Chay bo kiem tra tu dong (npm run check) truoc khi build. Loi kiem tra chi canh bao, khong chan viec build"
+        description: "Chay bo kiem tra tu dong (npm run check) truoc khi build. Xem them o check_blocking"
         type: boolean
         default: true
 
 permissions:
   contents: write
 
-# Bam build lien tiep thi huy ban cu, chi build ban moi nhat
+# Bam build lien tiep thi xep hang, khong huy ban dang phat hanh
 concurrency:
   group: build-exe-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -36,33 +40,54 @@ jobs:
           node-version: 22
 
       - name: Cai thu vien
-        run: npm install --no-audit --no-fund
+        shell: bash
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else echo "::warning::Chua co package-lock.json"; npm install --no-audit --no-fund; fi
 
       - name: Kiem tra phan nen
         if: ${{ inputs.run_check }}
-        continue-on-error: true
+        id: check
+        continue-on-error: ${{ !inputs.check_blocking }}
         run: npm run check
 
+      - name: Canh bao kiem tra loi
+        if: ${{ steps.check.outcome == 'failure' }}
+        shell: bash
+        run: echo "::warning::npm run check bi loi"; echo "npm run check bi loi, xem log" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tai yt-dlp va deno (de lay link video)
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ProgressPreference = 'SilentlyContinue'
           New-Item -ItemType Directory -Force -Path bin | Out-Null
           Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "bin/yt-dlp.exe" -MaximumRetryCount 5 -RetryIntervalSec 5
           Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "deno.zip" -MaximumRetryCount 5 -RetryIntervalSec 5
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS" -OutFile "yt.sums" -MaximumRetryCount 5 -RetryIntervalSec 5
+          node scripts/verify-hash.js bin/yt-dlp.exe yt.sums yt-dlp.exe
+          if ($LASTEXITCODE -ne 0) { throw "Sai SHA-256" }
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum" -OutFile "deno.sums" -MaximumRetryCount 5 -RetryIntervalSec 5
+          node scripts/verify-hash.js deno.zip deno.sums deno-x86_64-pc-windows-msvc.zip
+          if ($LASTEXITCODE -ne 0) { throw "Sai SHA-256" }
           Expand-Archive -Path deno.zip -DestinationPath bin -Force
           Get-ChildItem bin
 
       - name: Tai ffmpeg (chi khi chon dong goi)
+        timeout-minutes: 10
         if: ${{ inputs.bundle_ffmpeg }}
         shell: pwsh
         run: |
           $ProgressPreference = 'SilentlyContinue'
           Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip" -MaximumRetryCount 5 -RetryIntervalSec 5
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256" -OutFile "ffmpeg.sums" -MaximumRetryCount 5 -RetryIntervalSec 5
+          node scripts/verify-hash.js ffmpeg.zip ffmpeg.sums
+          if ($LASTEXITCODE -ne 0) { throw "Sai SHA-256" }
           Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg-tmp -Force
           $f = Get-ChildItem -Path ffmpeg-tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           if (-not $f) { throw "Khong tim thay ffmpeg.exe trong file zip da tai" }
           Copy-Item $f.FullName -Destination bin/ffmpeg.exe
+          $l = Get-ChildItem -Path ffmpeg-tmp -Recurse -Filter LICENSE* | Select-Object -First 1
+          if (-not $l) { throw "Khong tim thay file giay phep ffmpeg" }
+          Copy-Item $l.FullName -Destination bin/FFMPEG_LICENSE.txt
           Get-ChildItem bin
 
       - name: Build EXE
@@ -73,7 +98,21 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "dist/SLED-Control-Center.exe")) { Get-ChildItem dist; throw "Khong thay dist/SLED-Control-Center.exe" }
-          Get-Item "dist/SLED-Control-Center.exe" | Select-Object Name, Length
+          $x = Get-Item "dist/SLED-Control-Center.exe"
+          if ($x.Length -lt 50MB) { throw "File exe nho bat thuong: $($x.Length) byte" }
+          Get-FileHash $x -Algorithm SHA256
+
+      - name: Tao latest.json (phien ban + SHA-256)
+        shell: bash
+        run: node scripts/make-latest-json.js dist/SLED-Control-Center.exe "1.${{ github.run_number }}.0" "https://github.com/${{ github.repository }}/releases/download/win-v1.${{ github.run_number }}/SLED-Control-Center.exe" "SLED Control Center v1.${{ github.run_number }}" dist/latest.json
+
+      - name: Ky latest.json (can Secret UPDATE_PRIVATE_KEY)
+        shell: bash
+        env:
+          UPDATE_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
+        run: |
+          if [ -n "$UPDATE_PRIVATE_KEY" ]; then node scripts/sign-manifest.js dist/latest.json
+          else echo "::warning::Chua co Secret UPDATE_PRIVATE_KEY, latest.json khong duoc ky"; fi
 
       - name: Luu file EXE (tai tu muc Artifacts)
         uses: actions/upload-artifact@v4
@@ -87,4 +126,7 @@ jobs:
           tag_name: win-v1.${{ github.run_number }}
           name: SLED Control Center v1.${{ github.run_number }}
           body: Tai file SLED-Control-Center.exe ben duoi, bam dup de chay (khong can cai dat).
-          files: dist/SLED-Control-Center.exe
+          files: |
+            dist/SLED-Control-Center.exe
+            dist/latest.json
+            dist/latest.json.sig

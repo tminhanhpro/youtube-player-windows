@@ -9,14 +9,17 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 (async () => {
   // chuẩn hoá
-  assert.deepEqual(L.normLive(null), { kbps: 4500, fps: 30, ffmpeg: '', keyEnc: '' });
+  assert.deepEqual(L.normLive(null), { kbps: 4500, fps: 30, ffmpeg: '', target: 'youtube', customUrl: '', keys: { youtube: '', facebook: '', custom: '' } });
   assert.equal(L.KBPS_DEF, 4500); assert.equal(L.SERVER, 'rtmp://a.rtmp.youtube.com/live2');
   assert.equal(L.normLive({ kbps: 1 }).kbps, 500); assert.equal(L.normLive({ kbps: 99999 }).kbps, 20000); assert.equal(L.normLive({ kbps: '6000' }).kbps, 6000);
   for (const bad of ['abc', null, NaN, true, [], {}]) assert.equal(L.normLive({ kbps: bad }).kbps, 4500, 'kbps lạ: ' + String(bad));
   assert.equal(L.normLive({ fps: 29 }).fps, 30); assert.equal(L.normLive({ fps: 100 }).fps, 60); assert.equal(L.normLive({ fps: 1 }).fps, 24); assert.equal(L.normLive({ fps: 'x' }).fps, 30);
   for (const bad of ['', 'ffmpeg.exe', '..\\x', 5, null, 'C:\\a\u0000b', 'C:\\' + 'x'.repeat(600)]) assert.equal(L.normLive({ ffmpeg: bad }).ffmpeg, '', 'ffmpeg lạ');
   assert.equal(L.normLive({ ffmpeg: 'C:\\tools\\ffmpeg.exe' }).ffmpeg, 'C:\\tools\\ffmpeg.exe');
-  assert.equal(L.normLive({ keyEnc: 'QUJD+/=' }).keyEnc, 'QUJD+/='); for (const bad of ['abc def', '<script>', 'x'.repeat(5000), 5, null, '']) assert.equal(L.normLive({ keyEnc: bad }).keyEnc, '', 'keyEnc lạ');
+  assert.equal(L.normLive({ keyEnc: 'QUJD+/=' }).keys.youtube, 'QUJD+/=', 'bản cũ: keyEnc = khoá YouTube'); assert.ok(!('keyEnc' in L.normLive({ keyEnc: 'QUJD' })), 'không còn trường keyEnc sau khi chuyển');
+  for (const bad of ['abc def', '<script>', 'x'.repeat(5000), 5, null, '']) { assert.equal(L.normLive({ keyEnc: bad }).keys.youtube, '', 'keyEnc lạ'); assert.equal(L.normLive({ keys: { facebook: bad } }).keys.facebook, '', 'keys.facebook lạ'); }
+  assert.deepEqual(L.normLive({ keys: { youtube: 'AAAA', facebook: 'BBBB', custom: 'CCCC', evil: 'DDDD' }, keyEnc: 'ZZZZ' }).keys, { youtube: 'AAAA', facebook: 'BBBB', custom: 'CCCC' }, 'keys mới thắng keyEnc cũ; id lạ bị bỏ');
+  for (const bad of [null, 5, [], 'x']) assert.deepEqual(L.normLive({ keys: bad }).keys, { youtube: '', facebook: '', custom: '' });
   assert.equal(L.normLive([1]).kbps, 4500);
   // khoá luồng: chỉ chữ/số/-/_ 4..100; dán cả đường dẫn thì lấy đoạn cuối
   assert.equal(L.normKey('abcd-efgh-ijkl-mnop-qrst'), 'abcd-efgh-ijkl-mnop-qrst'); assert.equal(L.normKey('  ab_C-12 \n'), 'ab_C-12');
@@ -38,22 +41,22 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   }
   const KEY = 'abcd-1234-efgh-5678-zzzz';
   { const { st, lc } = mk(); const g = lc.get();
-    assert.deepEqual(g, { kbps: 4500, mbps: 4.5, fps: 30, ffmpeg: '', hasKey: false, canEncrypt: true, server: L.SERVER, limits: { kbpsMin: 500, kbpsMax: 20000, fps: [24, 25, 30, 50, 60] } });
+    assert.deepEqual(g, { kbps: 4500, mbps: 4.5, fps: 30, ffmpeg: '', target: 'youtube', targets: [{ id: 'youtube', name: 'YouTube', fixed: true }, { id: 'facebook', name: 'Facebook', fixed: true }, { id: 'custom', name: 'RTMP khác', fixed: false }], customUrl: '', hasKey: false, hasKeys: { youtube: false, facebook: false, custom: false }, canEncrypt: true, server: L.SERVER, limits: { kbpsMin: 500, kbpsMax: 20000, fps: [24, 25, 30, 50, 60], targets: ['youtube', 'facebook', 'custom'] } });
     // set: số ngoài khoảng ép, không phải số giữ nguyên
     assert.equal(lc.set({ mbps: 6 }).kbps, 6000); assert.equal(lc.set({ mbps: '4,5' }).kbps, 4500); assert.equal(lc.set({ mbps: 0 }).kbps, 500); assert.equal(lc.set({ mbps: 999 }).kbps, 20000);
     assert.equal(lc.set({ mbps: 'abc' }).kbps, 20000, 'không phải số thì giữ nguyên'); assert.equal(lc.set({ fps: 60 }).fps, 60); assert.equal(lc.set({ fps: 'x' }).fps, 60); assert.equal(lc.set(null).fps, 60);
-    assert.equal(lc.set({ ffmpeg: 'C:\\evil.exe', keyEnc: 'AAAA' }).ffmpeg, '', 'set không nhận ffmpeg / keyEnc từ giao diện'); assert.equal(st.live.keyEnc, ''); assert.equal(st.live.ffmpeg, '');
+    assert.equal(lc.set({ ffmpeg: 'C:\\evil.exe', keyEnc: 'AAAA', keys: { youtube: 'AAAA' }, target: 'facebook', customUrl: 'rtmp://evil.example/app' }).ffmpeg, '', 'set không nhận ffmpeg / keyEnc / keys / target / customUrl từ giao diện'); assert.equal(st.live.keys.youtube, ''); assert.equal(st.live.target, 'youtube'); assert.equal(st.live.customUrl, ''); assert.equal(st.live.ffmpeg, '');
     // khoá luồng
     for (const [t, why] of [['', 'empty'], ['   ', 'empty'], [null, 'empty'], ['abc', 'bad'], ['a b c d e', 'bad']]) assert.equal(lc.setKey(t).why, why, 'setKey ' + String(t));
     const r = lc.setKey('rtmp://a.rtmp.youtube.com/live2/' + KEY); assert.ok(r.ok && r.hasKey === true);
-    assert.ok(!JSON.stringify(r).includes(KEY) && !JSON.stringify(lc.get()).includes(KEY) && !JSON.stringify(lc.get()).includes(st.live.keyEnc), 'giá trị trả về cho giao diện không có khoá cũng không có keyEnc');
+    assert.ok(!JSON.stringify(r).includes(KEY) && !JSON.stringify(lc.get()).includes(KEY) && !JSON.stringify(lc.get()).includes(st.live.keys.youtube), 'giá trị trả về cho giao diện không có khoá cũng không có keyEnc');
     assert.ok(!JSON.stringify(st.live).includes(KEY), 'cái lưu xuống KHÔNG chứa khoá chữ rõ'); assert.equal(lc.takeKey(), KEY, 'main lấy lại đúng khoá');
     assert.equal(lc.redact('lỗi ở rtmp://x/live2/' + KEY + ' kết nối ' + KEY), 'lỗi ở rtmp://x/live2/*** kết nối ***', 'redact che mọi chỗ có khoá'); assert.equal(lc.redact(null), '');
     // đổi khoá khác thì khoá cũ hết hiệu lực
     const K2 = 'wxyz-0000-1111'; assert.ok(lc.setKey(K2).ok); assert.equal(lc.takeKey(), K2); assert.equal(lc.redact(KEY), KEY);
     // đang phát: khoá và ffmpeg bị khoá
     st.live_on = true; assert.equal(lc.setKey(KEY).why, 'busy'); assert.equal(lc.clearKey().why, 'busy'); assert.equal((await lc.pickFfmpeg()).why, 'busy'); assert.equal(lc.resetFfmpeg().why, 'busy'); assert.equal(lc.takeKey(), K2, 'đang phát vẫn đọc được khoá cho bộ phát'); assert.equal(lc.set({ mbps: 8 }).kbps, 8000, 'đổi chất lượng khi đang phát vẫn lưu (áp dụng lần sau)');
-    st.live_on = false; assert.ok(lc.clearKey().ok); assert.equal(lc.get().hasKey, false); assert.equal(lc.takeKey(), ''); assert.equal(st.live.keyEnc, '');
+    st.live_on = false; assert.ok(lc.clearKey().ok); assert.equal(lc.get().hasKey, false); assert.equal(lc.takeKey(), ''); assert.equal(st.live.keys.youtube, '');
   }
   // không mã hoá được -> TỪ CHỐI, không lưu chữ rõ
   { const { st, lc } = mk(); st.avail = false; const r = lc.setKey(KEY); assert.deepEqual(r, { ok: false, why: 'nosafe' }); assert.equal(st.sets, 0, 'không ghi gì khi không mã hoá được'); assert.equal(lc.get().canEncrypt, false); assert.equal(lc.get().hasKey, false);
@@ -72,8 +75,8 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   // lưu thật vào file settings: khoá chữ rõ KHÔNG xuất hiện trong file
   { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-live-')); const settings = new Settings(new Store(path.join(tmp, 'cfg')));
     const lc = L.createLiveConfig({ get: () => settings.live, set: v => { settings.live = v; }, crypt: { available: () => true, encrypt: fakeEnc, decrypt: fakeDec }, pickFile: async () => '', exists: () => true, isLive: () => false });
-    assert.deepEqual(settings.live, { kbps: 4500, fps: 30, ffmpeg: '', keyEnc: '' }); assert.ok(lc.setKey(KEY).ok); lc.set({ mbps: 6, fps: 60 }); settings.s.flush();
-    const again = new Settings(new Store(path.join(tmp, 'cfg'))); assert.equal(again.live.kbps, 6000); assert.equal(again.live.fps, 60); assert.ok(again.live.keyEnc);
+    assert.deepEqual(settings.live, { kbps: 4500, fps: 30, ffmpeg: '', target: 'youtube', customUrl: '', keys: { youtube: '', facebook: '', custom: '' } }); assert.ok(lc.setKey(KEY).ok); lc.set({ mbps: 6, fps: 60 }); settings.s.flush();
+    const again = new Settings(new Store(path.join(tmp, 'cfg'))); assert.equal(again.live.kbps, 6000); assert.equal(again.live.fps, 60); assert.ok(again.live.keys.youtube);
     for (const f of fs.readdirSync(tmp, { recursive: true })) { const p = path.join(tmp, String(f)); if (fs.statSync(p).isFile()) assert.ok(!fs.readFileSync(p, 'utf8').includes(KEY), 'file ' + f + ' không chứa khoá chữ rõ'); }
     assert.equal(SR.current(new Store(path.join(tmp, 'cfg'))).live, undefined, 'Về mặc định không động tới Phát trực tiếp'); }
   assert.ok(SR.KEPT.includes('live') && !SR.KEYS.includes('live'), 'Về mặc định GIỮ cài đặt Phát trực tiếp'); assert.ok(Object.getOwnPropertyDescriptor(Settings.prototype, 'live'));

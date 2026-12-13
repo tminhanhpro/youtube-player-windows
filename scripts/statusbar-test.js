@@ -40,11 +40,11 @@ function fakeDoc() { const mk = () => ({ children: [], className: '', dataset: {
   sb.setMode('FULL'); await settle();
   assert.equal(el.hidden, false, 'FULL: hiện'); assert.equal(timers.length, 1); assert.equal(timers[0].ms, 2000);
   const shown = () => el.children.filter(c => !c.hidden && c.textContent).map(c => c.textContent).join('·');
-  assert.equal(shown(), 'SLED Control Center 1.2.3·CPU 12%·GPU 1 3%·RAM 40%·FPS 58', 'vẽ đủ các phần'); assert.equal(el.children.length, 8, 'DOM cố định: 8 thẻ tạo một lần'); assert.ok(calls.includes('sysmon') && calls.includes('kmixFpsGet'));
+  assert.equal(shown(), 'SLED Control Center 1.2.3·CPU 12%·GPU 1 3%·RAM 40%·FPS 58', 'vẽ đủ các phần'); assert.equal(el.children.length, 9, 'DOM cố định: 9 thẻ tạo một lần'); assert.ok(calls.includes('sysmon') && calls.includes('kmixFpsGet'));
   // FPS không đọc được -> «—»
   raf = null; await timers[0].f(); await settle(); assert.ok(shown().endsWith('FPS —'));
   // sự kiện 'sysmon' cập nhật ngay không cần hỏi
-  const n = calls.length; handlers.sysmon({ cpu: 95, ram: 40, gpus: null }); assert.ok(shown().includes('CPU 95%') && shown().includes('GPU —')); assert.equal(el.children.length, 8, 'cập nhật không thêm thẻ'); assert.equal(calls.length, n, 'sự kiện không gọi IPC');
+  const n = calls.length; handlers.sysmon({ cpu: 95, ram: 40, gpus: null }); assert.ok(shown().includes('CPU 95%') && shown().includes('GPU —')); assert.equal(el.children.length, 9, 'cập nhật không thêm thẻ'); assert.equal(calls.length, n, 'sự kiện không gọi IPC');
   assert.equal(el.children.find(c => c.dataset.seg === 'cpu').className, 'sbseg sb-bad', 'CPU 95% đỏ');
   // cửa sổ ẩn: không hỏi
   doc.visibilityState = 'hidden'; const m = calls.length; await timers[0].f(); await settle(); assert.equal(calls.length, m, 'cửa sổ ẩn: không hỏi số liệu'); doc.visibilityState = 'visible';

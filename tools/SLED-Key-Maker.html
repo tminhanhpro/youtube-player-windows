@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>SLED — Tạo key bản quyền (dành cho người bán)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+body{font:15px system-ui,sans-serif;background:#14161b;color:#eee;margin:0;padding:20px;max-width:760px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}
+section{background:#1c1f26;border:1px solid #333;border-radius:8px;padding:14px;margin:14px 0}
+input,textarea{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 8px;background:#0f1115;color:#eee;border:1px solid #444;border-radius:5px;font:inherit}
+textarea{font:13px ui-monospace,Consolas,monospace}
+button{padding:8px 14px;margin:2px 8px 2px 0;border-radius:5px;border:1px solid #556;background:#2a3140;color:#eee;cursor:pointer;font:inherit}
+button.pri{background:#1d5fd1;border-color:#3b82f6}
+.warn{background:#4a3510;border-radius:6px;padding:8px;margin:8px 0}.ok{color:#7ee787}.bad{color:#ff8b8b}.mut{color:#9aa}
+</style></head><body>
+<h1>SLED — Tạo key bản quyền</h1>
+<p class="mut">Công cụ của <b>người bán</b>. Mở bằng cách bấm đúp file này (chạy offline, không cài gì, không gửi dữ liệu đi đâu). <b>Không đưa file này và khoá riêng cho khách.</b></p>
+<div id="support" class="warn" hidden>Trình duyệt này chưa hỗ trợ chữ ký Ed25519. Hãy mở bằng Chrome hoặc Edge bản mới.</div>
+
+<section id="s1"><h2>1. Tạo cặp khoá (chỉ làm MỘT lần, trước khi build bản phát hành)</h2>
+<div class="warn">Nếu đã bán key rồi thì <b>đừng tạo khoá mới</b>: mọi key cũ sẽ mất hiệu lực.</div>
+<button type="button" id="gen" class="pri">Tạo cặp khoá</button>
+<div id="genOut" hidden>
+<p class="ok">Đã tạo. Hãy tải CẢ HAI file rồi làm theo 3 bước bên dưới.</p>
+<button type="button" id="dlPriv">Tải khoá riêng (sled-private-key.pem)</button><button type="button" id="dlPub">Tải license-pub.js</button>
+<ol class="mut"><li>Cất <b>sled-private-key.pem</b> ở nơi an toàn và sao lưu thêm (mất là không cấp key được nữa).</li>
+<li>Chép <b>license-pub.js</b> đè vào thư mục <code>main/</code> của dự án rồi build lại app.</li>
+<li>Sang mục 2 để cấp key cho khách.</li></ol>
+<textarea id="pubText" rows="4" readonly aria-label="Khoá công khai"></textarea></div></section>
+
+<section id="s2"><h2>2. Cấp key cho khách</h2>
+<label for="pemFile">Khoá riêng (file .pem)</label><input id="pemFile" type="file" accept=".pem,.txt">
+<label for="pem">…hoặc dán nội dung khoá riêng</label><textarea id="pem" rows="3" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+<label for="code">Mã máy của khách (dạng XXXX-XXXX-XXXX-XXXX)</label><input id="code" maxlength="19" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX">
+<label for="until">Hạn dùng (để trống = không hết hạn)</label><input id="until" type="date">
+<button type="button" id="sign" class="pri">Tạo key</button>
+<div id="signMsg" role="status"></div>
+<textarea id="keyOut" rows="4" readonly aria-label="Key bản quyền" hidden></textarea>
+<button type="button" id="copyKey" hidden>Sao chép key</button></section>
+
+<section id="s3"><h2>3. Xem mã chuyển máy (SLEDX-…)</h2>
+<p class="mut">Khách đổi máy sẽ gửi mã này. Mã do khách tự khai, không có chữ ký: hãy đối chiếu với Mã máy bạn đã bán, rồi cấp key mới ở mục 2 cho Mã máy mới.</p>
+<input id="sx" placeholder="SLEDX-…" autocomplete="off"><button type="button" id="sxGo">Xem</button>
+<pre id="sxOut" class="mut" style="white-space:pre-wrap;word-break:break-all"></pre></section>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id), enc = new TextEncoder();
+  const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+  const b64u = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  const pem = (label, buf) => '-----BEGIN ' + label + '-----\n' + b64(buf).match(/.{1,64}/g).join('\n') + '\n-----END ' + label + '-----\n';
+  const unpem = t => { const m = /-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/.exec(String(t || '')); if (!m) throw new Error('Chưa đúng khoá riêng (.pem).'); return unb64(m[1].replace(/\s+/g, '')); };
+  const save = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  const say = (t, bad) => { $('signMsg').textContent = t; $('signMsg').className = bad ? 'bad' : 'ok'; };
+  let priv = '', pubJs = '';
+  (async () => { try { await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign']); } catch (e) { $('support').hidden = false; $('gen').disabled = $('sign').disabled = true; } })();
+
+  $('gen').onclick = async () => {
+    if (!confirm('Tạo cặp khoá MỚI? Nếu đã bán key theo khoá cũ thì các key đó sẽ không dùng được nữa.')) return;
+    const k = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    priv = pem('PRIVATE KEY', await crypto.subtle.exportKey('pkcs8', k.privateKey));
+    const pub = pem('PUBLIC KEY', await crypto.subtle.exportKey('spki', k.publicKey));
+    pubJs = "'use strict';\nmodule.exports = " + JSON.stringify(pub) + ';\n';
+    $('pubText').value = pubJs; $('genOut').hidden = false; $('pem').value = priv;
+  };
+  $('dlPriv').onclick = () => save('sled-private-key.pem', priv);
+  $('dlPub').onclick = () => save('license-pub.js', pubJs);
+  $('pemFile').onchange = async e => { const f = e.target.files[0]; if (f && f.size < 5000) $('pem').value = await f.text(); };
+
+  $('code').oninput = e => { const v = e.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 16); e.target.value = (v.match(/.{1,4}/g) || []).join('-'); };
+  $('sign').onclick = async () => {
+    $('keyOut').hidden = $('copyKey').hidden = true;
+    const code = $('code').value.trim(), until = $('until').value;
+    if (!/^([0-9A-F]{4}-){3}[0-9A-F]{4}$/.test(code)) return say('Mã máy chưa đúng (16 ký tự 0–9, A–F).', true);
+    let key;
+    try { key = await crypto.subtle.importKey('pkcs8', unpem($('pem').value), { name: 'Ed25519' }, false, ['sign']); } catch (e) { return say(e.message && e.message.startsWith('Chưa') ? e.message : 'Không đọc được khoá riêng.', true); }
+    const rnd = new Uint8Array(4); crypto.getRandomValues(rnd);
+    const body = b64u(enc.encode(JSON.stringify({ m: code, e: until || undefined, i: Array.from(rnd, x => x.toString(16).padStart(2, '0')).join('') })));
+    const sig = await crypto.subtle.sign({ name: 'Ed25519' }, key, enc.encode(body));
+    $('keyOut').value = 'SLED-' + body + '.' + b64u(sig); $('keyOut').hidden = $('copyKey').hidden = false;
+    say('Đã tạo key cho máy ' + code + (until ? ', hạn đến ' + until : ', không hết hạn') + '. Gửi key này cho khách.');
+  };
+  $('copyKey').onclick = async () => { try { await navigator.clipboard.writeText($('keyOut').value); } catch (e) { $('keyOut').select(); document.execCommand('copy'); } say('Đã sao chép key.'); };
+
+  $('sxGo').onclick = () => {
+    const t = $('sx').value.replace(/\s+/g, '');
+    if (!/^SLEDX-[A-Za-z0-9_-]+$/.test(t)) { $('sxOut').textContent = 'Mã chuyển chưa đúng (phải bắt đầu bằng SLEDX-).'; return; }
+    try { const s = t.slice(6).replace(/-/g, '+').replace(/_/g, '/'); $('sxOut').textContent = new TextDecoder().decode(unb64(s + '==='.slice((s.length + 3) % 4))); } catch (e) { $('sxOut').textContent = 'Không đọc được mã.'; }
+  };
+})();
+</script></body></html>

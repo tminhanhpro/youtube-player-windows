@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0288d1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#01579b" media="(prefers-color-scheme: dark)">
+<title>SLED Control Center · Admin</title>
+<script src="/static/boot.js"></script>
+<link rel="stylesheet" href="/static/admin.css">
+<link rel="icon" href="/static/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body>
+<header class="ad-bar">
+  <a id="ad-back" class="ad-back" href="/"></a>
+  <h1 id="ad-title">Admin</h1>
+  <button id="ad-refresh" class="ad-btn ad-sm" type="button"></button>
+</header>
+<main class="ad">
+  <p id="ad-msg" class="ad-msg" role="alert" aria-live="assertive" hidden></p>
+
+  <section id="ad-gate" class="ad-card" hidden>
+    <p id="ad-gate-text"></p>
+    <label id="ad-pin-l" for="ad-pin" class="ad-label"></label>
+    <input id="ad-pin" class="ad-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+    <button id="ad-go" class="ad-btn" type="button" disabled></button>
+  </section>
+
+  <div id="ad-app" hidden>
+    <p id="ad-live" class="ad-live" hidden></p>
+
+    <section class="ad-card">
+      <h2 id="ad-h-group"></h2>
+      <label id="ad-group-l" for="ad-group" class="ad-label"></label>
+      <select id="ad-group" class="ad-sel"></select>
+    </section>
+
+    <section class="ad-card">
+      <h2 id="ad-h-layers"></h2>
+      <p id="ad-layers-hint" class="ad-hint"></p>
+      <ul id="ad-layers" class="ad-list"></ul>
+    </section>
+
+    <section class="ad-card">
+      <h2 id="ad-h-zones"></h2>
+      <p id="ad-zones-hint" class="ad-hint"></p>
+      <ul id="ad-zones" class="ad-list"></ul>
+    </section>
+  </div>
+</main>
+<script src="/static/admin.js"></script>
+</body>
+</html>

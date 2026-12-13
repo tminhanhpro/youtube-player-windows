@@ -83,7 +83,7 @@ assert.ok(!/id="(autoRunBtn|arBtn|ledAuto)"/.test(html), 'không thêm nút Tự
 for (const m of ['getAutoRun', 'setAutoRun', 'autoRunStart', 'autoRunStop', 'autoRunNext']) { assert.ok(main.includes('  ' + m + ':'), 'main có lệnh ' + m); assert.ok(js.includes("'" + m + "'"), 'giao diện gọi ' + m); }
 for (const ch of ['autorun', 'autorun-skip']) assert.ok(js.includes("bridge.on('" + ch + "'"), 'giao diện nghe kênh ' + ch);
 assert.ok(js.includes('function openAutoRunDialog') && js.includes("$('ledSysAuto').onclick"), 'có hộp thoại + mở từ menu');
-assert.ok(/clipsNew[\s\S]{0,400}arDlg\.setClips\(\)/.test(js), 'đổi lưới clip thì hộp đang mở vẽ lại');
+assert.ok(/clipsNew[\s\S]{0,900}arDlg\.setClips\(\)/.test(js), 'đổi lưới clip thì hộp đang mở vẽ lại');
 for (const cls of ['.ardlg', '.arlist', '.arrow', '.arsec', '.arempty', '.arstate']) assert.ok(css.includes(cls), 'CSS có ' + cls);
 assert.ok(!/localStorage|sessionStorage/.test(read('renderer/autorunui.js')), 'không đụng bộ nhớ trình duyệt');
 // hộp không gọi lệnh nào ngoài 5 lệnh Tự chạy + `decksList` chỉ ĐỌC danh sách bộ bài cho ô \"Chạy theo\" (21A.4) (R11: không đụng nhạc / hàng đợi)

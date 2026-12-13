@@ -28,6 +28,9 @@ function collectMedia(data) {
   for (const d of isObj(data) && Array.isArray(data.decks) ? data.decks : []) for (const c of isObj(d) && Array.isArray(d.cards) ? d.cards : []) if (isObj(c) && c.type === 'local') add(c.file);
   const tabs = isObj(data) && isObj(data.clips) && Array.isArray(data.clips.tabs) ? data.clips.tabs : [];
   for (const t of tabs) for (const c of isObj(t) && Array.isArray(t.slots) ? t.slots : []) if (isObj(c) && (c.type === 'local' || c.type === 'image')) add(c.file);
+  for (const m of isObj(data) && Array.isArray(data.fxMine) ? data.fxMine : []) if (isObj(m)) add(m.file);   // U11.11c: file «Của tôi» (LED FX) cũng được gói
+  for (const m of isObj(data) && Array.isArray(data.fonts) ? data.fonts : []) if (isObj(m)) add(m.file);   // U12.2d: font nạp từ máy cũng được gói
+  for (const m of isObj(data) && Array.isArray(data.images) ? data.images : []) if (isObj(m)) add(m.file);   // U12.2b.d: ảnh của lớp «Hình ảnh» cũng được gói
   return out;
 }
 
@@ -38,6 +41,9 @@ function rewriteMedia(data, map) {
   const out = { ...data };
   if (Array.isArray(data.decks)) out.decks = data.decks.map(d => (isObj(d) && Array.isArray(d.cards) ? { ...d, cards: d.cards.map(c => (isObj(c) && c.type === 'local' ? { ...c, file: sw(c.file) } : c)) } : d));
   if (isObj(data.clips) && Array.isArray(data.clips.tabs)) out.clips = { ...data.clips, tabs: data.clips.tabs.map(t => (isObj(t) && Array.isArray(t.slots) ? { ...t, slots: t.slots.map(c => (isObj(c) && (c.type === 'local' || c.type === 'image') ? { ...c, file: sw(c.file) } : c)) } : t)) };
+  if (Array.isArray(data.fxMine)) out.fxMine = data.fxMine.map(m => (isObj(m) ? { ...m, file: sw(m.file) } : m));
+  if (Array.isArray(data.fonts)) out.fonts = data.fonts.map(m => (isObj(m) ? { ...m, file: sw(m.file) } : m));
+  if (Array.isArray(data.images)) out.images = data.images.map(m => (isObj(m) ? { ...m, file: sw(m.file) } : m));
   return out;
 }
 

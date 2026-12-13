@@ -36,7 +36,7 @@ assert.ok(/\| \*\*L\*\* hoặc bấm vào số thời gian ở khung phát \|/.t
 const m = g.indexOf('## Menu LED (nút "LED ▾" trong Bàn LED)'), mSec = g.slice(m, g.indexOf('\n## ', m + 5));
 assert.ok(mSec.includes('hiện 11 mục') && !mSec.includes('hiện 10 mục') && mSec.includes('| **Long View (L)** |'), 'mục Menu LED nêu 10 mục gồm Tự chạy, Ghi hình, Phát lại, Phát trực tiếp và Long View');
 const menu = html.slice(html.indexOf('id="ledSysMenu"'), html.indexOf('</div>', html.indexOf('id="ledSysOff"', html.indexOf('id="ledSysMenu"'))));
-assert.equal((menu.match(/class="mitem nav"/g) || []).length, 11, 'menu LED ▾ trong code có đúng 11 mục (U1.1: thêm Cài đặt…)');
+assert.equal((menu.match(/class="mitem nav"/g) || []).length, 12, 'menu LED ▾ trong code có đúng 12 mục (U1.1: thêm Cài đặt…; U10.2b: thêm Thư viện Video…)');
 
 // 5) vị trí mục + mọi test Long View nằm trong chuỗi kiểm tra và có thật; mọi test nhắc trong tài liệu có thật
 assert.ok(g.indexOf('## Dự án (lưu / mở)') < i && i < g.indexOf('## Chẩn đoán lỗi phát video'), 'mục Long View nằm sau mục Dự án, trước mục Chẩn đoán');

@@ -5,6 +5,7 @@
  * Trạng thái nằm ở main (main/mixer.js); file này chỉ vẽ theo lệnh `mixer` rồi quên. Không đụng trình phát karaoke (R11).
  *
  *   const mx = createMixer(box, { role: 'program' | 'preview', muted, onError(clip), onEnded(clip) })
+ *   onCam (U10.5b): onCam(clip, lost) khi clip camera đổi giữa «đang chạy» và «Mất camera» (không mở được / rút thiết bị). Chữ «Mất camera» tự hiện trên lớp; mx.camState() cho biết.
  *   onEnded (21A.2): chỉ role 'program'; clip VIDEO đang lên sóng (không phải lớp cũ đang mờ dần / lớp tải sẵn) chạy hết (video lặp thì không bao giờ báo).
  *   mx.apply(cmd)      lệnh: preview · take · cut · toK · tbar · ftb · sync   (role 'program' bỏ qua 'preview'; role 'preview' chỉ nhận 'preview'/'sync')
  *   mx.setGain(0..100) âm lượng cho các clip có tiếng (chỉ khi role 'program' và không muted)
@@ -46,7 +47,17 @@
   // 19.4: clip nền LED FX (kind 'fx') cũng không có file/URL: cửa sổ tự vẽ bằng window.ytpFx (renderer/fx-gen.js, canvas thấp phân giải phóng to, tối đa 30 khung/giây). Không dùng bộ giải mã video nên không tính vào trần MAX_VIDEOS.
   const isFx = c => !!c && c.kind === 'fx';
   const fxOk = c => !!c && !!c.fx && !!window.ytpFx && !!window.ytpFx.get(c.fx.id);
-  const playable = c => !!c && (isTpl(c) ? !!c.tpl && typeof window.createTpl === 'function' : isFx(c) ? fxOk(c) : !!c.url);
+  // U10.5b: clip camera (kind 'cam') cũng không có file/URL: cửa sổ tự mở thiết bị bằng getUserMedia (chỉ hình, không tiếng). Có <video> sống nên TÍNH VÀO trần MAX_VIDEOS.
+  // Thiết bị mất/không mở được -> lớp vẫn lên sóng (nền đen) kèm chữ «Mất camera», tự thử lại mỗi CAM_RETRY_MS và khi Windows báo đổi thiết bị.
+  const CAM_RETRY_MS = 3000;
+  const isCam = c => !!c && c.kind === 'cam';
+  // U10.6b: clip màu đơn sắc (kind 'color'): không file/URL, không video — chỉ một <div> tô màu `clip.color.hex` kín lớp; không tính vào trần video.
+  const isColor = c => !!c && c.kind === 'color';
+  const colorHex = c => (c && c.color && typeof c.color.hex === 'string' && /^#[0-9a-f]{6}$/i.test(c.color.hex)) ? c.color.hex : '';
+  const camId = c => (c && c.cam && typeof c.cam.deviceId === 'string' && c.cam.deviceId) || '';
+  const camOk = c => !!camId(c) && !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+  const camStop = st => { try { st && st.getTracks().forEach(t => t.stop()); } catch (e) { /* ignore */ } };
+  const playable = c => !!c && (isTpl(c) ? !!c.tpl && typeof window.createTpl === 'function' : isFx(c) ? fxOk(c) : isCam(c) ? camOk(c) : isColor(c) ? !!colorHex(c) : !!c.url);
 
   function injectStyle() {
     if (document.getElementById('mx-style')) return;
@@ -55,7 +66,9 @@
       '.mx-layer{position:absolute;inset:0;overflow:hidden;background:#000}' +
       '.mx-layer>video,.mx-layer>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}' +
       '.mx-base{position:absolute;inset:0;background:#000}' +
-      '.mx-layer>.mx-tpl,.mx-layer>.mx-fx{position:absolute;inset:0;overflow:hidden}';
+      '.mx-layer>.mx-color{position:absolute;inset:0}' +
+      '.mx-layer>.mx-tpl,.mx-layer>.mx-fx{position:absolute;inset:0;overflow:hidden}' +
+      '.mx-layer>.mx-camlost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;font:600 clamp(14px,3vmin,48px) system-ui,sans-serif;text-align:center}';
     document.head.appendChild(st);
   }
 
@@ -65,9 +78,11 @@
     layer.dead = true; clearTimeout(layer.timer);
     liveVideos.delete(layer); const wi = warmPool.indexOf(layer); if (wi >= 0) warmPool.splice(wi, 1);
     const el = layer.el;
+    if (layer.keyer) { try { layer.keyer.destroy(); } catch (e) { /* ignore */ } layer.keyer = null; }   // U8.5: gỡ canvas tách phông + nhả ngữ cảnh WebGL
     if (layer.fxm) { liveFx.delete(layer.fxm); try { layer.fxm.destroy(); } catch (e) { /* ignore */ } layer.fxm = null; }   // 19.4: lớp nền LED FX — dừng vẽ, gỡ canvas
+    if (layer.camDrop) { try { layer.camDrop(); } catch (e) { /* ignore */ } layer.camDrop = null; }   // U10.5b: nhả camera (dừng luồng, gỡ hẹn thử lại + nghe devicechange)
     if (layer.tp) { try { layer.tp.destroy(); } catch (e) { /* ignore */ } layer.tp = null; }   // 16.9c: lớp Template — dừng hẹn giờ cảnh + hiệu ứng nền, gỡ khỏi trang
-    if (el.tagName === 'VIDEO') { try { el.pause(); } catch (e) { /* ignore */ } el.removeAttribute('src'); try { el.load(); } catch (e) { /* ignore */ } }
+    if (el.tagName === 'VIDEO') { try { el.pause(); } catch (e) { /* ignore */ } try { el.srcObject = null; } catch (e) { /* ignore */ } el.removeAttribute('src'); try { el.load(); } catch (e) { /* ignore */ } }
     else el.removeAttribute('src');
     try { layer.wrap.remove(); } catch (e) { /* ignore */ }
   }
@@ -91,7 +106,7 @@
     const applyAudio = layer => {
       if (layer.el.tagName !== 'VIDEO') return;
       layer.el.muted = !audible(layer.clip);
-      layer.el.volume = Math.min(1, Math.max(0, gain / 100 * (layer.mul == null ? 1 : layer.mul)));
+      layer.el.volume = Math.min(1, Math.max(0, gain / 100 * (layer.mul == null ? 1 : layer.mul) * (window.sledClipFx ? window.sledClipFx.gain(layer.clip && layer.clip.cfx) : 1)));   // U8.1: nhân thêm âm lượng riêng của ô
     };
     const allLayers = () => [shown, pending, leaving].filter(l => l && !l.dead);
     // Loa ra (GĐ15.6): thiết bị âm thanh cho mọi <video> của bộ vẽ này ('' = mặc định). Lớp dựng sau cũng theo (build gọi applySink).
@@ -108,38 +123,107 @@
     let zoneCfg = { w: 0, h: 0, list: [] };
     const zoneOf = clip => { const id = clip && clip.zoneId; return id && zoneCfg.w > 0 ? zoneCfg.list.find(z => z.id === id) || null : null; };
     const pct = v => (Math.round(v * 1e6) / 1e4) + '%';
+    const shapeCss = z => (z && z.shape && window.sledZoneShape ? window.sledZoneShape.clipPath(z.shape) : '');   // U7.4: hình của vùng (thiếu/chữ nhật = '' = không cắt)
+    const spanOn = () => zoneCfg.content === 'span' && !!zoneCfg.mask;   // U7.8: Trải dài — clip chạy cả canvas, chỉ hiện trong các vùng (zoneId của clip bị bỏ qua)
     function place(layer) {
       if (!layer || !layer.wrap) return;
-      const z = zoneOf(layer.clip), st = layer.wrap.style;
-      if (!z) { st.left = st.top = st.right = st.bottom = st.width = st.height = ''; delete layer.wrap.dataset.zone; return; }
-      st.left = pct(z.x / zoneCfg.w); st.top = pct(z.y / zoneCfg.h); st.width = pct(z.w / zoneCfg.w); st.height = pct(z.h / zoneCfg.h); st.right = 'auto'; st.bottom = 'auto';
-      layer.wrap.dataset.zone = z.id;
+      const z = spanOn() ? null : zoneOf(layer.clip), st = layer.wrap.style, sc = shapeCss(z);
+      const mk = spanOn() ? zoneCfg.mask : '';
+      if ((layer.maskCss || '') !== mk) { layer.maskCss = mk; st.webkitMaskImage = st.maskImage = mk; st.webkitMaskSize = st.maskSize = mk ? '100% 100%' : ''; st.webkitMaskRepeat = st.maskRepeat = mk ? 'no-repeat' : ''; }
+      if (!z) { st.left = st.top = st.right = st.bottom = st.width = st.height = ''; delete layer.wrap.dataset.zone; }
+      else { st.left = pct(z.x / zoneCfg.w); st.top = pct(z.y / zoneCfg.h); st.width = pct(z.w / zoneCfg.w); st.height = pct(z.h / zoneCfg.h); st.right = 'auto'; st.bottom = 'auto'; layer.wrap.dataset.zone = z.id; }
+      if ((layer.shapeCss || '') !== sc) { layer.shapeCss = sc; st.clipPath = sc; }   // chỉ đụng clip-path khi hình đổi (chuyển cảnh Wipe cũng dùng clip-path của wrap)
     }
     function setZones(eff) {
       const c = eff && eff.canvas, zs = eff && Array.isArray(eff.zones) ? eff.zones : [];
       const ok = z => z && typeof z.id === 'string' && [z.x, z.y, z.w, z.h].every(n => typeof n === 'number' && isFinite(n)) && z.w > 0 && z.h > 0;
       zoneCfg = c && c.mode === 'custom' && c.w > 0 && c.h > 0 ? { w: c.w, h: c.h, list: zs.filter(ok) } : { w: 0, h: 0, list: [] };
+      if (zoneCfg.w > 0 && eff && eff.content === 'span' && zoneCfg.list.length && window.sledZoneShape) { zoneCfg.content = 'span'; zoneCfg.mask = window.sledZoneShape.spanMaskCss(zoneCfg.list, zoneCfg.w, zoneCfg.h); }   // U7.8
       allLayers().forEach(place); myWarm().forEach(place);
     }
 
     function build(clip) {
       const wrap = document.createElement('div'); wrap.className = 'mx-layer'; wrap.dataset.clip = clip.id; wrap.style.opacity = '0';   // ẩn tới khi có khung đầu
       let el, tp = null;
-      if (clip.kind !== 'image' && !isTpl(clip) && !isFx(clip)) makeRoom();   // 14.7: nhường chỗ (đuổi lớp tải sẵn) trước khi thêm video đang dùng
-      if (isFx(clip)) { el = document.createElement('div'); el.className = 'mx-fx'; }   // 19.4: canvas do ytpFx.mount gắn vào lúc startLoad
+      if (clip.kind !== 'image' && !isTpl(clip) && !isFx(clip) && !isColor(clip)) makeRoom();   // 14.7: nhường chỗ (đuổi lớp tải sẵn) trước khi thêm video đang dùng
+      if (isColor(clip)) { el = document.createElement('div'); el.className = 'mx-color'; el.style.background = colorHex(clip) || '#000'; }   // U10.6b
+      else if (isFx(clip)) { el = document.createElement('div'); el.className = 'mx-fx'; }   // 19.4: canvas do ytpFx.mount gắn vào lúc startLoad
       else if (isTpl(clip)) { el = document.createElement('div'); el.className = 'mx-tpl'; tp = window.createTpl(el, { loop: true, seed: 1 }); }   // 16.9c: mẫu tự lặp chuỗi cảnh
       else if (clip.kind === 'image') { el = document.createElement('img'); el.alt = ''; el.draggable = false; }
       else {
         el = document.createElement('video');
         el.preload = 'auto'; el.loop = clip.loop !== false; el.playsInline = true; el.disablePictureInPicture = true; el.setAttribute('playsinline', '');
         el.autoplay = !paused;
+        if (clip.trim && window.sledClipTrim) { try { window.sledClipTrim.attach(el, clip.trim, { loop: clip.loop !== false }); } catch (e) { /* ignore */ } }   // U10.3b: bắt đầu tại điểm vào, tới điểm ra thì lặp/báo hết — không có trim = như cũ
       }
       wrap.appendChild(el);
       const layer = { clip, wrap, el, tp, dead: false, ready: false, timer: 0, warm: false, warmReady: false, warmErr: null };
       if (el.tagName === 'VIDEO') liveVideos.add(layer);
-      if (el.tagName === 'VIDEO' && role === 'program' && typeof opts.onEnded === 'function') el.addEventListener('ended', () => { if (!layer.dead && shown === layer) { try { opts.onEnded(layer.clip); } catch (e) { /* ignore */ } } });   // 21A.2: Tự chạy chờ video chạy hết
+      if (el.tagName === 'VIDEO' && role === 'program' && typeof opts.onEnded === 'function') el.addEventListener('ended', () => { if (!layer.dead && shown === layer) { if (el.__sledTrim && el.__sledTrim.swallowEnded()) return; try { opts.onEnded(layer.clip); } catch (e) { /* ignore */ } } });   // 21A.2: Tự chạy chờ video chạy hết
       applyAudio(layer); if (sink) applySink(layer); place(layer);
+      if (window.sledClipFx) window.sledClipFx.apply(el, clip.cfx);   // U8.1: khung kết xuất chung — fit / màu / vị trí / cắt (không có cfx = như cũ)
+      if (window.sledChroma && clip.cfx && clip.cfx.key) { try { layer.keyer = window.sledChroma.attach(el, wrap, clip.cfx); } catch (e) { layer.keyer = null; } }   // U8.5: tách phông (WebGL) — không bật / không có WebGL / lỗi = phần tử hiện bình thường
       return layer;
+    }
+
+    /**
+     * U8.6: áp cài đặt nguồn MỚI (`clip.cfx`) lên lớp đang có TẠI CHỖ — không dựng lại, video không phát lại từ đầu, không nháy hình.
+     * fit / màu / vị trí / cắt = đổi CSS của chính phần tử media (cùng sledClipFx.apply như lúc dựng); âm lượng riêng = applyAudio;
+     * tách phông: đang có bộ tách thì update (tắt = gỡ, phần tử hiện lại), chưa có mà vừa bật thì gắn mới. Trả true nếu có đổi gì.
+     */
+    function restyle(layer, clip) {
+      if (!layer || layer.dead || !clip) return false;
+      const fx = window.sledClipFx, old = layer.clip && layer.clip.cfx, nw = clip.cfx, oldTrim = layer.clip && layer.clip.trim;
+      layer.clip = clip;
+      let trimChanged = false;   // U10.3b: đổi điểm vào/ra của clip đang chạy → bộ phát đổi TẠI CHỖ (không dựng lại; ngoài khoảng mới thì nhảy về điểm vào)
+      if (window.sledClipTrim && layer.el && layer.el.tagName === 'VIDEO' && !window.sledClipTrim.same(oldTrim, clip.trim)) { window.sledClipTrim.sync(layer.el, clip.trim, clip.loop !== false); trimChanged = true; }
+      if (!fx || fx.same(old, nw)) return trimChanged;
+      fx.apply(layer.el, nw); applyAudio(layer);
+      const k = fx.keyOf(nw);
+      if (layer.keyer) {
+        let alive = false; try { alive = k ? layer.keyer.update(nw) !== false : false; } catch (e) { alive = false; }
+        if (!alive) { try { layer.keyer.destroy(); } catch (e) { /* ignore */ } layer.keyer = null; }
+        else if (layer.keyer.canvas) fx.apply(layer.keyer.canvas, nw);
+      }
+      if (!layer.keyer && k && window.sledChroma) { try { layer.keyer = window.sledChroma.attach(layer.el, layer.wrap, nw); } catch (e) { layer.keyer = null; } }
+      return true;
+    }
+
+    /**
+     * U10.5b: mở camera cho lớp `cam`. Có khung đầu thì <video> báo 'loadeddata' như video thường (lên sóng bình thường); không mở được thì KHÔNG báo lỗi
+     * (không để lớp bị đuổi) mà đánh dấu «Mất camera» (chữ trên nền đen, data-cam="lost") và thử lại. Luồng bị rút giữa chừng (track 'ended') cũng vậy.
+     * Hàm gỡ `layer.camDrop` được dispose gọi: dừng luồng + hẹn giờ + bộ nghe devicechange.
+     */
+    function camOpen(layer, clip) {
+      if (layer.camStarted) return; layer.camStarted = true;
+      const el = layer.el, md = navigator.mediaDevices, id = camId(clip);
+      let timer = 0, lab = null, busy = false;
+      const mark = lost => {
+        if (layer.dead) return;
+        const was = layer.camLost; layer.camLost = lost; layer.wrap.dataset.cam = lost ? 'lost' : 'ok';
+        if (lost && !lab) { lab = document.createElement('div'); lab.className = 'mx-camlost'; lab.textContent = 'Mất camera'; layer.wrap.appendChild(lab); }
+        else if (!lost && lab) { lab.remove(); lab = null; }
+        if (was !== lost && typeof opts.onCam === 'function') { try { opts.onCam(layer.clip, lost); } catch (e) { /* ignore */ } }
+      };
+      const drop = () => { clearTimeout(timer); timer = 0; if (layer.camStream) { camStop(layer.camStream); layer.camStream = null; } try { el.srcObject = null; } catch (e) { /* ignore */ } };
+      const retry = () => { if (layer.dead) return; clearTimeout(timer); timer = setTimeout(attempt, CAM_RETRY_MS); };
+      const lose = () => { drop(); mark(true); retry(); };
+      function attempt() {
+        if (layer.dead || busy || layer.camStream) return; busy = true;
+        let p; try { p = md.getUserMedia({ video: { deviceId: { exact: id } }, audio: false }); } catch (e) { p = Promise.reject(e); }
+        Promise.resolve(p).then(st => {
+          busy = false;
+          if (layer.dead) { camStop(st); return; }
+          layer.camStream = st; el.srcObject = st; mark(false);
+          const t = st.getVideoTracks()[0];
+          if (t) t.addEventListener('ended', () => { if (layer.camStream === st) lose(); });
+          if (!paused) { try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } }
+        }, () => { busy = false; if (layer.dead) return; mark(true); retry(); });
+      }
+      const onDev = () => { if (layer.camLost && !layer.camStream) { clearTimeout(timer); attempt(); } };   // cắm lại thiết bị: thử ngay, khỏi chờ hẹn giờ
+      try { md.addEventListener('devicechange', onDev); } catch (e) { /* ignore */ }
+      layer.camDrop = () => { try { md.removeEventListener('devicechange', onDev); } catch (e) { /* ignore */ } drop(); if (lab) { lab.remove(); lab = null; } };
+      attempt();
     }
 
     /** Bắt đầu tải/vẽ nội dung của lớp. Video/hình: đặt src (lớp tải sẵn đã có src thì không đặt lại) + play. Template: vẽ mẫu, xong thì báo 'load' (lỗi -> 'error') như hình. */
@@ -153,6 +237,8 @@
         Promise.resolve().then(() => { if (!layer.dead) el.dispatchEvent(new Event('load')); });
         return;
       }
+      if (isCam(clip)) { camOpen(layer, clip); return; }   // U10.5b
+      if (isColor(clip)) { if (layer.colorStarted) return; layer.colorStarted = true; Promise.resolve().then(() => { if (!layer.dead) el.dispatchEvent(new Event(colorHex(clip) ? 'load' : 'error')); }); return; }   // U10.6b: màu sẵn sàng ngay, báo 'load' như hình
       if (layer.tp) {
         if (layer.tpStarted) return; layer.tpStarted = true;
         let p; try { p = layer.tp.apply(clip.tpl); } catch (e) { p = Promise.resolve(false); }
@@ -165,7 +251,7 @@
 
     // ---- Tải sẵn (14.7) ----
     const sameClip = (a, b) => !!a && !!b && a.id === b.id && a.url === b.url;
-    const sameProps = (a, b) => (a.loop !== false) === (b.loop !== false) && !!a.audio === !!b.audio && (a.zoneId || '') === (b.zoneId || '');   // đổi lặp/tiếng sau khi tải sẵn -> lớp cũ không còn đúng, dựng lại
+    const sameProps = (a, b) => (a.loop !== false) === (b.loop !== false) && !!a.audio === !!b.audio && (a.zoneId || '') === (b.zoneId || '') && (!window.sledClipFx || window.sledClipFx.same(a.cfx, b.cfx)) && (!window.sledClipTrim || window.sledClipTrim.same(a.trim, b.trim));   // đổi lặp/tiếng sau khi tải sẵn -> lớp cũ không còn đúng, dựng lại
     const myWarm = () => warmPool.filter(l => l.owner === self);
     const self = {};
     /** Lấy lớp tải sẵn đúng clip ra dùng (rời khỏi hồ, thành lớp đang dùng). Không có/lỗi thời -> null. */
@@ -182,7 +268,7 @@
     }
     /** Dựng một lớp tải sẵn: rời khỏi khung, tạm dừng, chỉ để tải dữ liệu + khung đầu. */
     function buildWarm(clip) {
-      if (clip.kind !== 'image') {
+      if (clip.kind !== 'image' && !isColor(clip)) {
         if (liveVideos.size >= MAX_VIDEOS) return null;   // hết chỗ: lớp tải sẵn KHÔNG đuổi ai cả (kể cả lớp tải sẵn ưu tiên hơn đã dựng); bỏ qua, lần lên sóng sẽ tải bình thường
       }
       const layer = build(clip);
@@ -253,7 +339,7 @@
     /** Kết thúc/huỷ hoạt ảnh VÀO: bỏ hoạt ảnh, trả kiểu dáng của lớp về mặc định (hiện hẳn), gỡ nền đen. */
     function endFx(fx, layer) {
       for (const a of fx.anims) { try { a.cancel(); } catch (e) { /* ignore */ } }
-      if (layer && layer.wrap) { layer.wrap.style.opacity = '1'; layer.wrap.style.clipPath = ''; layer.wrap.style.mixBlendMode = ''; layer.wrap.style.transform = ''; }
+      if (layer && layer.wrap) { layer.wrap.style.opacity = '1'; layer.wrap.style.clipPath = layer.shapeCss || ''; layer.wrap.style.mixBlendMode = ''; layer.wrap.style.transform = ''; }
       if (fx.base) { try { fx.base.remove(); } catch (e) { /* ignore */ } fx.base = null; }
     }
 
@@ -364,7 +450,7 @@
     function show(clip, trans, gate) {
       tbarCancel();
       if (!playable(clip)) return false;
-      if (shown && !shown.dead && shown.clip.id === clip.id && shown.clip.url === clip.url) { if ((shown.clip.zoneId || '') !== (clip.zoneId || '')) { shown.clip = clip; place(shown); } return true; }   // cùng clip đang hiện: không dựng lại, không phát lại từ đầu (chỉ đổi vùng nếu cần)
+      if (shown && !shown.dead && shown.clip.id === clip.id && shown.clip.url === clip.url) { const zc = (shown.clip.zoneId || '') !== (clip.zoneId || ''); restyle(shown, clip); if (zc) place(shown); return true; }   // cùng clip đang hiện: không dựng lại, không phát lại từ đầu (chỉ đổi vùng / cài đặt nguồn nếu cần — U8.6)
       if (pending && pending.clip.id === clip.id && pending.clip.url === clip.url) return true;           // đang chờ đúng clip này
       if (pending) { dispose(pending); pending = null; }                                                  // bấm dồn: bỏ cái đang chờ, chỉ giữ cái mới nhất
       const layer = adopt(clip) || build(clip), my = ++seq; pending = layer;
@@ -410,6 +496,7 @@
           case 'tbar': tbar(cmd); break;
           case 'sync': if (cmd.state && cmd.state.onAir === 'CLIP' && cmd.clip) show(cmd.clip, null); else clear(); break;   // cửa sổ vừa mở: dựng ngay, không hiệu ứng
           case 'preload': break;   // 14.7: chỉ tải sẵn (xử lý ngay dưới)
+          case 'restyle': if (cmd.clip && shown && !shown.dead && shown.clip.id === cmd.clip.id && shown.clip.url === cmd.clip.url) restyle(shown, cmd.clip); if (cmd.clip && pending && !pending.dead && pending.clip.id === cmd.clip.id && pending.clip.url === cmd.clip.url) restyle(pending, cmd.clip); break;   // U8.6: sửa cài đặt nguồn của clip đang lên sóng -> đổi tại chỗ
           default: break;   // 'preview' không hiện trên Program; 'ftb' làm ở 13.5
         }
         if (Array.isArray(cmd.warm) && cmd.type !== 'toK' && cmd.type !== 'tbar') warm(cmd.warm);   // 14.7: danh sách tải sẵn đi kèm lệnh (sau khi show đã lấy lớp cần dùng)
@@ -440,6 +527,8 @@
         return gate;
       },
       current() { return shown && !shown.dead ? shown.clip.id : null; },
+      /** U8.6: cài đặt nguồn của lớp đang hiện (để test / chẩn đoán). */
+      currentCfx() { return shown && !shown.dead ? (shown.clip.cfx || null) : null; },
       count() { return box.querySelectorAll('.mx-layer').length; },
       transitioning() { return !!anim || !!tb; },
       tbarActive() { return !!tb; },
@@ -461,6 +550,8 @@
       warmCount() { return myWarm().length; },
       warmIds() { return myWarm().map(l => l.clip.id); },
       videoCount() { return liveVideos.size; },
+      /** U10.5b: trạng thái camera của lớp đang hiện: null (không phải camera) · { lost:boolean }. */
+      camState() { const l = shown && !shown.dead ? shown : null; return l && isCam(l.clip) ? { lost: l.camLost === true } : null; },
       destroy() { clear(); clearWarm(); clearInterval(gainT); gainT = null; },
       role
     };

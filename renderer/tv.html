@@ -13,6 +13,11 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-
 #mixbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
 #kmixbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}   /* GĐ18.4: các lớp SMIX, sau #mixbox trong DOM -> nằm trên hộp clip, dưới #ftb/#stinger/#fx */
 #replaybox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;background:#000}   /* GĐ21R.4: lớp Phát lại, sau #mixbox/#kmixbox trong DOM -> nằm trên hộp clip và SMIX, dưới #ftb/#stinger/#fx (FTB vẫn che được) */
+#fxovbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}   /* U11.1: lớp phủ LED FX, sau #replaybox trong DOM -> trên clip/template/SMIX/Phát lại, dưới #ftb/#stinger/#fx; Blackout/Màn chờ/Test che */
+#fxbdbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}   /* U11.9: lớp phủ VIỀN LED, sau #fxovbox trong DOM -> trên cả LED Effect, dưới #ftb/#stinger/#fx; Blackout/Màn chờ/Test che */
+#fxscbox{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}   /* U11.10: lớp «Hiệu ứng màn», sau #fxbdbox -> trên viền, dưới #ftb/#stinger/#fx */
+#lmgrid{position:absolute;inset:0;z-index:6;pointer-events:none;background-image:linear-gradient(to right,#29b6f699 1px,transparent 1px),linear-gradient(to bottom,#29b6f699 1px,transparent 1px);background-size:10% 100%,100% 10%}
+#lmgrid::before{content:"";position:absolute;inset:0;background:linear-gradient(#ffd54f,#ffd54f) 50% 0/2px 100% no-repeat,linear-gradient(#ffd54f,#ffd54f) 0 50%/100% 2px no-repeat}   /* U6.3: lưới căn chỉnh của hộp Mapping (10 %, đường giữa vàng); chỉ hiện khi bật trong hộp Mapping */
 #ftb{position:absolute;inset:0;z-index:4;background:#000;opacity:0;pointer-events:none}
 #stinger{position:absolute;inset:0;z-index:4;pointer-events:none}   /* sau #ftb trong DOM, cùng tầng 4 -> nằm trên #mixbox và #ftb, dưới #fx (13.14). Bọc video trong div để `#vbox > video` vẫn chỉ là video karaoke */
 #stinger video{display:block;width:100%;height:100%;object-fit:cover;background:transparent}
@@ -29,12 +34,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-
   <div id="mixbox"></div>
   <div id="kmixbox"></div>
   <div id="replaybox" hidden></div>
+  <div id="fxovbox" hidden></div>
+  <div id="fxbdbox" hidden></div>
+  <div id="fxscbox" hidden></div>
   <div id="ftb"></div>
   <div id="stinger"><video id="stingerVid" muted playsinline preload="auto" hidden></video></div>
   <div id="fx"></div>
+  <div id="lmgrid" hidden></div>
 </div>
 <div id="volbox" hidden><div id="voltext"></div><div class="vbar"><i id="volfill"></i></div></div>
 </div>
+<script src="trimout.js"></script>
 <script src="player.js"></script>
 <script src="reactions.js"></script>
 <script src="messages.js"></script>
@@ -43,7 +53,30 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-
 <script src="sfx.js"></script>
 <script src="tpl.js"></script>
 <script src="fx-gen.js"></script>
+<script src="fx-particles.js"></script>
+<script src="fx-lot-cuoi.js"></script>
+<script src="fx-lot-letet.js"></script>
+<script src="fx-lot-sankhau.js"></script>
+<script src="fx-lot-anhsang.js"></script>
+<script src="fx-lot-thiennhien.js"></script>
+<script src="fx-lot-vuinhon.js"></script>
+<script src="fx-lot-congnghe.js"></script>
+<script src="fx-border.js"></script>
+<script src="fx-lot-vien.js"></script>
+<script src="fx-screen.js"></script>
+<script src="fx-lot-man.js"></script>
+<script src="fxov.js"></script>
+<script src="zoneshape.js"></script>
+<script src="clipfx-render.js"></script>
+<script src="chromakey.js"></script>
+<script src="vfx.js"></script>
+<script src="vfx-color.js"></script>
+<script src="vfx-distort-a.js"></script>
+<script src="vfx-distort-b.js"></script>
+<script src="vfx-comp.js"></script>
+<script src="cliptrim-play.js"></script>
 <script src="mixer.js"></script>
+<script src="layermap-core.js"></script>
 <script src="kmixlayers.js"></script>
 <script src="replaylayer.js"></script>
 <script src="fpsmeter.js"></script>

@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   assert.deepEqual(await p.$$eval('#aboutRows dt', ns => ns.map(n => n.textContent)), rows.map(r => r.label));
   assert.equal(await p.textContent('#aboutRows dd[data-row=dev]'), 'Savify'); assert.equal(await p.textContent('#aboutRows dd[data-row=deno]'), 'THIẾU');
   assert.ok((await p.textContent('#aboutRows dd[data-row=gpu]')).includes('NVIDIA Quadro M1200'));
-  assert.deepEqual(calls, ['aboutInfo'], 'mở mục chỉ gọi aboutInfo');
+  assert.deepEqual([...calls].sort(), ['aboutInfo', 'supportGet', 'updateGet'], 'mở mục chỉ gọi aboutInfo + supportGet (U19.3, chỉ đọc)');
   await p.click('#aboutOpenLog'); await p.waitForTimeout(80); assert.ok((await p.textContent('#aboutMsg')).includes('Đã mở thư mục nhật ký'));
   openOk = false; await p.click('#aboutOpenLog'); await p.waitForTimeout(80); assert.equal(await p.locator('#aboutMsg.bad').count(), 1, 'không mở được -> báo lỗi');
   await p.click('#aboutCopy'); await p.waitForTimeout(80); assert.ok((await p.textContent('#aboutMsg')).includes('321 ký tự')); assert.ok(calls.includes('aboutCopy'));

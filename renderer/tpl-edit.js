@@ -39,10 +39,11 @@
     max = max > 4 ? max : 22;
     if (!layer || typeof layer !== 'object') return '(lớp trống)';
     if (layer.type === 'text') { const s = oneLine(layer.text); return !s ? '(chữ trống)' : (s.length > max ? s.slice(0, max - 1) + '…' : s); }
+    if (layer.type === 'image') return 'Hình ảnh';
     return SHAPE_NAME[layer.shape] || 'Hình';
   }
   /** Ký hiệu 1 ký tự cho danh sách lớp. */
-  const iconOf = layer => (layer && layer.type === 'text' ? 'T' : '▭');
+  const iconOf = layer => (layer && layer.type === 'text' ? 'T' : layer && layer.type === 'image' ? '▣' : '▭');
 
   // ---------------------------------------------------------------- 16.7b: kéo dời / đổi cỡ / sửa chữ
   const MIN_W = { text: 5, shape: 1 }, MIN_H_SHAPE = 0.5, SIZE_MIN = 0.5, SIZE_MAX = 40, SNAP_TOL = 0.8;
@@ -271,6 +272,31 @@
    * Thêm cảnh MỚI ngay sau cảnh `after`. Cảnh mới có 1 dòng chữ mẫu (nếu còn chỗ trong giới hạn 40 lớp) và thời gian lấy theo cảnh `after`.
    * Trả { scenes, index, ok, reason }: reason = 'MAX' (đủ 6 cảnh) khi không thêm được. Không đổi mảng gốc.
    */
+  /** U12.2b.a — lớp mới cho «+ Chữ» (1 lớp) và «+ Chữ lồng» (bóng phía sau + chữ phía trước, lệch nhẹ). `used`: id đang dùng trong cảnh. */
+  function textLayers(nested, used) {
+    const set = new Set(used), make = extra => { const l = Object.assign(starterLayer(), extra); l.id = newLayerId(set, 't'); set.add(l.id); return l; };
+    return nested ? [make({ text: 'Chữ lồng', size: 9, color: '#7a4b00', x: 50.4, y: 50.7 }), make({ text: 'Chữ lồng', size: 9, color: '#ffd27a' })] : [make({})];
+  }
+  /**
+   * U12.2b.d.b — lớp mới cho «+ Hình…». `items`: [{ src:'I_…', w?, h? }] (w,h = cỡ điểm ảnh thật của ảnh, nếu biết). Mỗi ảnh vào đúng 1 lớp, tâm khung,
+   * vừa trong hộp 50 % × 50 % khung và GIỮ TỈ LỆ ảnh (h là % chiều cao khung, w là % chiều rộng khung nên w = h·9·tỉ lệ/16). Không biết cỡ thì lấy hộp vuông.
+   * Ảnh thứ 2 trở đi dời nhẹ (3 %) để không chồng khít. Không đổi mảng `used`.
+   */
+  function imageLayers(items, used) {
+    const set = new Set(used), out = [];
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || typeof it.src !== 'string' || !/^I_[0-9a-f]{10}$/.test(it.src)) continue;
+      const nw = Number(it.w), nh = Number(it.h), known = nw > 0 && nh > 0 && Number.isFinite(nw) && Number.isFinite(nh);
+      const a = known ? nw / nh : 1;                       // không biết cỡ -> coi như ảnh vuông (vuông theo điểm ảnh)
+      let h = 50, w = h * a / ASPECT;
+      if (w > 50) { w = 50; h = w * ASPECT / a; }
+      const r1 = n => Math.min(100, Math.max(1, Math.round(n * 100) / 100));
+      const l = { id: newLayerId(set, 'i'), type: 'image', src: it.src, x: 50, y: 50, w: r1(w), h: r1(h), fit: 'contain', radius: 0, opacity: 1, rotate: 0 };
+      if (out.length) { l.x += 3 * out.length; l.y += 3 * out.length; }
+      set.add(l.id); out.push(l);
+    }
+    return out;
+  }
   function addScene(scenes, after) {
     const arr = sceneList(scenes).slice(), i = Number.isInteger(after) && after >= 0 && after < arr.length ? after : arr.length - 1;
     if (arr.length >= MAX_SCENES) return { scenes: arr, index: i, ok: false, reason: 'MAX' };
@@ -315,6 +341,6 @@
 
 
   const api = { hitTest, labelOf, iconOf, SHAPE_NAME, ASPECT, FRAME_BAND, snap, moveTo, canResize, handlesFor, handlesShown, resizeRect, resizePatch, cleanText, HANDLES, MAX_LINE, MAX_LINES, nudge, countLayers, newLayerId, reorder, duplicateLayer, removeLayer, STEP_PX, STEP_BIG_PX, createHistory, HIST_LIMIT, COALESCE_MS,
-    SCENE_MS_MIN, SCENE_MS_MAX, SCENE_MS_DEF, MAX_SCENES, sceneMs, fmtSec, sceneLabel, parseSeconds, chainMs, nextScene, starterLayer, addScene, duplicateScene, removeScene, moveScene };
+    SCENE_MS_MIN, SCENE_MS_MAX, SCENE_MS_DEF, MAX_SCENES, sceneMs, fmtSec, sceneLabel, parseSeconds, chainMs, nextScene, starterLayer, textLayers, imageLayers, addScene, duplicateScene, removeScene, moveScene };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TplEdit = api;
 })(typeof window !== 'undefined' ? window : globalThis);

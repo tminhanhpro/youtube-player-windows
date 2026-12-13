@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0288d1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#01579b" media="(prefers-color-scheme: dark)">
+<title>SLED Control Center</title>
+<script src="/static/boot.js"></script>
+<link rel="stylesheet" href="/static/login.css">
+<link rel="icon" href="/static/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body>
+<main class="lg">
+  <img class="lg-logo" src="/static/icon.png" alt="" width="72" height="72">
+  <h1 id="lg-title">SLED Control Center</h1>
+  <p id="lg-sub" class="lg-sub"></p>
+  <div class="lg-box">
+    <label id="lg-label" for="lg-pin" class="lg-label"></label>
+    <input id="lg-pin" class="lg-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus>
+    <button id="lg-go" class="lg-go" type="button" disabled></button>
+    <p id="lg-msg" class="lg-msg" role="alert" aria-live="assertive" hidden></p>
+  </div>
+  <p id="lg-qr" class="lg-qr"></p>
+</main>
+<script src="/static/login.js"></script>
+</body>
+</html>

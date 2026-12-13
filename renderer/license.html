@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Bản quyền phần mềm</title>
+<style>:root{color-scheme:dark}body{font:14px system-ui,sans-serif;background:#14161b;color:#eee;margin:20px}code{font-size:20px}input{width:100%;box-sizing:border-box;padding:8px;margin:6px 0}button{padding:7px 14px;margin-right:8px}#licState{padding:8px;background:#4a3510;border-radius:6px}</style>
+</head><body>
+<h2>Bản quyền phần mềm</h2>
+<div id="licState">Chưa kích hoạt</div>
+<p>Mã máy<br><code id="licCode">…</code> <button type="button" id="licCopy">Sao chép</button></p>
+<label for="licKey">Key bản quyền</label><input id="licKey" maxlength="300" autocomplete="off">
+<button type="button" id="licActivate">Kích hoạt</button><button type="button" id="licExit">Thoát</button>
+<p><button type="button" id="licRelease" hidden>Chuyển sang máy khác…</button></p>
+<textarea id="licTransfer" rows="4" style="width:100%" readonly hidden aria-label="Mã xác nhận chuyển"></textarea>
+<p><button type="button" id="licTrial" hidden>Dùng thử miễn phí 7 ngày</button></p>
+<fieldset id="licRegBox" hidden style="border:1px solid #444;border-radius:6px;margin:0 0 10px"><legend>Dùng thử miễn phí 7 ngày</legend>
+<p id="licRegNotice" style="margin:4px 0"></p>
+<label for="licName">Họ tên</label><input id="licName" maxlength="80" autocomplete="name">
+<label for="licPhone">Số điện thoại</label><input id="licPhone" maxlength="20" autocomplete="tel" inputmode="tel">
+<button type="button" id="licReg">Dùng thử</button></fieldset>
+<p id="licMsg" role="status"></p><p id="licContact" hidden></p>
+<script src="license.js"></script>
+</body></html>

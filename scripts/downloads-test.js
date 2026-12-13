@@ -15,7 +15,7 @@ const A = 'dQw4w9WgXcQ', B = 'abcdefghijk', C = 'CCCCCCCCCCC', E = 'EEEEEEEEEEE'
   assert.equal(D.idFromName('Bài [ngan].mp4'), null, 'mã sai độ dài');
   assert.equal(D.idFromName('Bài không mã.mp4'), null);
   assert.equal(D.idFromName(''), null); assert.equal(D.idFromName(null), null);
-  assert.equal(D.defaultDir('C:\\Users\\a\\Music'), path.join('C:\\Users\\a\\Music', 'Youtube Player'));
+  assert.equal(D.defaultDir('C:\\Users\\a\\Music'), path.join('C:\\Users\\a\\Music', 'SLED Control Center'));
   assert.deepEqual(D.uniqueIds([A, A, 'x', null, B, 5]), [A, B]);
 
   // --- quét thư mục ---

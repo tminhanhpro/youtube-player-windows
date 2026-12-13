@@ -28,6 +28,7 @@ button:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
 .tbtn.warn{background:#3a1212;border-color:#ff5252;color:#ff8a80}
 .tbtn:disabled{opacity:.5;cursor:default}
 .sizenow{margin:12px 0 8px;color:var(--txt2)}
+#wingPane .otitle{font-weight:600}#wingPane .opt .hint{margin-top:4px;color:var(--muted)}#wingPane .opt:disabled{opacity:.6}
 .sizenow b{color:var(--cyan)}
 .note{margin:6px 0;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--txt2);line-height:1.45}
 .note.warn{border-color:#6b5a2a;color:#ffcc80}
@@ -46,8 +47,10 @@ button:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
 .krows{display:grid;grid-template-columns:180px 1fr;gap:6px 16px;margin:14px 0;max-width:760px}
 .krows dt{color:var(--muted)}
 .krows dd{margin:0;color:var(--txt2);overflow-wrap:anywhere}
+.gpulist{display:flex;flex-direction:column;gap:10px;margin:14px 0;max-width:640px}.gpurow{padding:10px 14px;border:1px solid var(--border);border-radius:8px;display:grid;grid-template-columns:1fr auto;gap:2px 16px}.gpuname{grid-column:1/-1;font-weight:600;overflow-wrap:anywhere}.gpumem,.gpuuse{color:var(--muted)}#gpuPane h2{font-size:16px;margin:22px 0 6px}#gpuPane select{min-width:260px;max-width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit}#gpuPane .crow{margin:6px 0}#gpuPane select:disabled{opacity:.6}
 #aboutBtns{margin:10px 0}
 .smsg.bad{color:#ff8a80}
+#remPane h2{font-size:16px;margin:22px 0 6px}#remPane .crow{margin:6px 0}#remPane select{min-width:260px;max-width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit}#remPane .crow b{font-family:Consolas,monospace;letter-spacing:2px}#remPane #remOn{max-width:460px}#remBt .btitem{margin:8px 0}#remBt .btqr{width:180px;height:180px;max-width:100%;background:#fff;border-radius:8px;display:block;margin:6px 0}#remBt ol{padding-left:20px}#remQr{width:200px;height:200px;max-width:100%;background:#fff;border-radius:8px;display:block;margin:8px 0}
 #secPane{margin-top:26px;max-width:760px}#secPane h2{font-size:16px;margin:0 0 6px}
 .pinrow,.toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;padding:6px 10px;border:1px solid var(--border);border-radius:8px}
 .pinnm{font-weight:700}.topn{opacity:.8}
@@ -61,6 +64,7 @@ button:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
 .secadd{display:flex;gap:8px;align-items:center;margin-top:10px}.secdel{flex:none;padding:6px 10px}
 .recitems{display:flex;flex-direction:column;gap:12px;margin:14px 0;max-width:640px}.recrow{display:flex;align-items:center;gap:14px}.recrow .tbtn{flex:none;min-width:170px}.recrow .hint{margin:0}
 #projFile h2,#projDangerHead{font-size:16px;margin:22px 0 6px}#projFile h3{font-size:14px;margin:16px 0 6px;color:var(--txt2)}#projFile .opt{max-width:640px;display:block;width:100%}#projFile .recrow{margin:10px 0}.recentlist{display:flex;flex-direction:column;gap:6px;max-width:640px}.recentlist .opt b{display:block;color:var(--fg)}.recentlist .opt span{display:block;font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+#hkPane h2{font-size:16px;margin:22px 0 6px}#hkPane .crow{margin:6px 0}#hkPane select{min-width:300px;max-width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit}#hkPane .hkarg{color:var(--txt2);margin-right:10px}#hkPane .hkarg input{width:64px;margin-left:4px}#hkList{max-width:760px}.hkrow{display:flex;align-items:center;gap:12px;margin:6px 0;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.hkrow.bad{border-color:#6b5a2a;background:#2a2412}.hkleft{flex:1;min-width:0}.hkname{color:var(--txt2);overflow-wrap:anywhere}.hkmeta{margin:2px 0 0}.hkwhy{margin-top:4px;font-size:12px;color:#ffcc80}.hkkey{flex:none;padding:3px 9px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--cyan);font:600 13px Consolas,monospace}.hkdel{flex:none;padding:5px 12px}
 </style>
 </head>
 <body>
@@ -76,6 +80,7 @@ button:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
 <script src="usage.js"></script>
 <script src="layout.js"></script>
 <script src="topbar.js"></script>
+<script src="hotkeys-run.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

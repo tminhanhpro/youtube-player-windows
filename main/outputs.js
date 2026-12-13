@@ -4,13 +4,15 @@
  *
  *  canvas  = { mode:'auto' }                      lấp đầy cửa sổ LED như hiện nay
  *          | { mode:'custom', w, h, x?, y? }      đúng W×H điểm ảnh; (x,y) = lệch so với góc trên-trái của màn (U2.5; thiếu/0 = sát góc như trước, phần còn lại của màn đen)
- *  zone    = { id, name, x, y, w, h }             hình chữ nhật trong canvas (điểm ảnh, số nguyên)
- *  map     = { id, name, canvas:{w,h}, zones:[zone] }   một cấu hình có tên ("Sân khấu A"); canvas của map luôn là kích thước cụ thể
+ *  zone    = { id, name, x, y, w, h, shape? }     hình chữ nhật trong canvas (điểm ảnh, số nguyên); shape (U7.4, tuỳ chọn): hình cắt nội dung trong vùng — xem renderer/zoneshape.js; thiếu = 'rect'
+ *  map     = { id, name, canvas:{w,h}, zones:[zone], content? }   content (U7.8): 'span' = Trải dài; thiếu = 'zones' = Theo vùng   một cấu hình có tên ("Sân khấu A"); canvas của map luôn là kích thước cụ thể
  *
  * Quy tắc: vùng không âm, nằm hẳn trong canvas, mỗi cạnh ≥ MIN_ZONE (16 px). Dữ liệu hỏng thì ép về giá trị an toàn
  * (canvas -> 'auto', vùng hỏng bị bỏ, map không còn vùng nào thì có 1 vùng = toàn canvas) chứ không ném lỗi.
  */
 
+const TP = require('../renderer/testpat');   // U7.6: chuẩn hoá lớp hiệu chuẩn + Soi vùng (logic thuần dùng chung với bộ vẽ)
+const ZS = require('../renderer/zoneshape');   // U7.4: hình của vùng (logic thuần dùng chung với bộ vẽ + Map LED)
 const MIN_ZONE = 16;                 // cạnh nhỏ nhất của một vùng (px)
 const CANVAS_MIN = 16, CANVAS_MAX_W = 16384, CANVAS_MAX_H = 8192, CANVAS_MAX_AREA = 7680 * 4320;
 const MAX_ZONES = 12, MAX_MAPS = 10, NAME_MAX = 30;
@@ -55,13 +57,23 @@ function normCanvas(v) {
   const c = { mode: 'custom', w: s.w, h: s.h };
   if (o.x) c.x = o.x;
   if (o.y) c.y = o.y;
+  if (v.fit === FIT_FILL) c.fit = FIT_FILL;   // U7.9: chỉ ghi khi 'Lấp đầy' -> dữ liệu cũ (không có fit) giữ nguyên dạng = 1:1 (R2); giá trị lạ -> 1:1 (R4)
   return c;
+}
+/** U7.9 — cách chiếu canvas lên màn LED: 'pixel' (mặc định, đúng điểm ảnh 1:1) | 'fill' (co giãn X/Y cho đầy màn). Giá trị lạ -> 'pixel'. */
+const FIT_PIXEL = 'pixel', FIT_FILL = 'fill';
+const normFit = v => (v === FIT_FILL ? FIT_FILL : FIT_PIXEL);
+/** Canvas cùng cỡ nhưng đổi cách chiếu (chỉ có nghĩa với 'custom'; 'auto' giữ nguyên). */
+function withFit(canvas, fit) {
+  const c = normCanvas(canvas);
+  if (c.mode !== 'custom') return c;
+  return normCanvas({ ...c, fit: normFit(fit) });
 }
 /** Canvas cùng cỡ nhưng đổi lệch (chỉ có nghĩa với 'custom'; 'auto' giữ nguyên). */
 function withOffset(canvas, x, y) {
   const c = normCanvas(canvas);
   if (c.mode !== 'custom') return c;
-  return normCanvas({ mode: 'custom', w: c.w, h: c.h, x, y });
+  return normCanvas({ mode: 'custom', w: c.w, h: c.h, x, y, fit: c.fit });
 }
 /** Tỉ lệ W/H của canvas (để Preview/Program giữ đúng tỉ lệ), null nếu 'auto' (theo cửa sổ). */
 const aspectOf = c => (c && c.mode === 'custom' && c.w > 0 && c.h > 0 ? c.w / c.h : null);
@@ -87,6 +99,7 @@ function normZone(v, size) {
   const z = { id, name: cleanName(v.name, id), x: num(v.x), y: num(v.y), w: num(v.w), h: num(v.h) };
   if (![z.x, z.y, z.w, z.h].every(Number.isFinite)) return null;
   for (const k of ['x', 'y', 'w', 'h']) z[k] = Math.round(z[k]);
+  const sh = ZS.normShape(v.shape); if (sh !== ZS.DEFAULT) z.shape = sh;   // U7.4: chỉ ghi khi khác chữ nhật -> dữ liệu cũ giữ nguyên dạng (R2); hình lạ -> bỏ (R4)
   return checkZone(z, size).ok ? z : null;
 }
 /** Kéo một vùng vào trong canvas khi đang soạn (kéo/mũi tên): giữ cỡ, chỉ dời; cỡ quá lớn thì thu về vừa canvas, cỡ quá nhỏ thì nâng lên MIN_ZONE. */
@@ -119,6 +132,9 @@ function fit(zone, content, mode) {
 }
 
 // ---------------------------------------------------------------- map
+/** U7.8 — chế độ nội dung của Map: 'zones' = Theo vùng (mặc định = như cũ: mỗi clip có thể chọn một vùng) · 'span' = Trải dài (một Program chạy cả canvas, chỉ hiện trong các vùng). Lạ/thiếu -> 'zones' (R4). */
+const CONTENT_MODES = Object.freeze([{ id: 'zones', name: 'Theo vùng' }, { id: 'span', name: 'Trải dài' }].map(Object.freeze));
+const normContent = v => (v === 'span' ? 'span' : 'zones');
 /** Chuẩn hoá một bản Map. Vùng hỏng/trùng id bị bỏ, quá MAX_ZONES bị cắt; không còn vùng nào -> 1 vùng toàn canvas. null nếu thiếu id hoặc canvas. */
 function normMap(v) {
   if (!v || typeof v !== 'object') return null;
@@ -132,7 +148,9 @@ function normMap(v) {
     if (n && !seen.has(n.id)) { seen.add(n.id); zones.push(n); }
   }
   if (!zones.length) zones.push(fullZone(size));
-  return { id, name: cleanName(v.name, 'Cấu hình'), canvas: size, zones };
+  const r = { id, name: cleanName(v.name, 'Cấu hình'), canvas: size, zones };
+  if (normContent(v.content) === 'span') r.content = 'span';   // R2: chỉ ghi khi khác mặc định -> dự án/cấu hình cũ giữ nguyên
+  return r;
 }
 /** Danh sách Map đọc từ cài đặt: bỏ bản hỏng/trùng id, tối đa MAX_MAPS, tên trùng (không phân biệt hoa/thường) thêm " (2)", " (3)"... */
 function normMaps(list) {
@@ -186,7 +204,7 @@ function removeMap(list, id) {
  */
 function effective(canvas, maps, activeId) {
   const m = activeMap(normMaps(maps), activeId);
-  if (m) return { canvas: withOffset({ mode: 'custom', w: m.canvas.w, h: m.canvas.h }, normCanvas(canvas).x || 0, normCanvas(canvas).y || 0), zones: m.zones.map(z => ({ ...z })), mapId: m.id, aspect: m.canvas.w / m.canvas.h };
+  if (m) return { canvas: withOffset({ mode: 'custom', w: m.canvas.w, h: m.canvas.h, fit: normCanvas(canvas).fit }, normCanvas(canvas).x || 0, normCanvas(canvas).y || 0), zones: m.zones.map(z => ({ ...z })), mapId: m.id, aspect: m.canvas.w / m.canvas.h, ...(m.content === 'span' ? { content: 'span' } : {}) };
   const c = normCanvas(canvas);
   return { canvas: c, zones: c.mode === 'custom' ? [fullZone(c)] : [], mapId: null, aspect: aspectOf(c) };
 }
@@ -238,6 +256,7 @@ function presetIdOf(canvas) {
 function stageCss(canvas, dpr) {
   const c = normCanvas(canvas);
   if (c.mode !== 'custom') return { auto: true };
+  if (c.fit === FIT_FILL) return { auto: false, fill: true, w: c.w, h: c.h };   // U7.9: Lấp đầy — khung đúng cỡ canvas rồi co giãn X/Y theo cửa sổ (renderer/stage.js), lệch không có nghĩa
   const k = typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
   const r = { auto: false, w: c.w / k, h: c.h / k };
   if (c.x) r.x = c.x / k;   // U2.5: lệch (px CSS) — chỉ có khi khác 0
@@ -303,14 +322,72 @@ function normCab(v) {
  * Phần `test` đi kèm lệnh screen TEST gửi tới cửa sổ hiển thị: { pattern, cab, size }.
  * size = {w,h} khi canvas LED có cỡ cụ thể (cửa sổ vẽ đúng cỡ đó), null khi 'auto' (cửa sổ tự đo theo khung thật).
  */
-function testPayload(pattern, cab, canvasEffective) {
+function testPayload(pattern, cab, canvasEffective, calib) {
   const c = canvasEffective && typeof canvasEffective === 'object' ? canvasEffective : null;
   const size = c && c.mode === 'custom' ? normSize(c.w, c.h) : null;
-  return { pattern: normPattern(pattern) || DEFAULT_PATTERN, cab: normCab(cab), size };
+  const k = TP.normCalib(calib);   // U7.6: chỉ thêm khoá `calib` khi có lớp/Soi vùng (thiếu = gói cũ y nguyên, R2)
+  return { pattern: normPattern(pattern) || DEFAULT_PATTERN, cab: normCab(cab), size, ...(k ? { calib: k } : {}) };
+}
+
+
+/**
+ * U7.9 — «Kiểm tra trước khi chiếu»: gom mọi cảnh báo về canvas/vùng/màn LED thành một danh sách. LOGIC THUẦN.
+ *   preflight({ canvas, zones, display, scaleFactor }) -> { ok, bad, warn, items:[{ id, level:'bad'|'warn', text }], text }
+ *     canvas      = canvas đang dùng (normCanvas được; 'auto' -> chưa có gì để so)
+ *     zones       = vùng của Map đang dùng (mỗi vùng {id,name,x,y,w,h}); thiếu = []
+ *     display     = { w, h } điểm ảnh VẬT LÝ của màn LED (chưa cắm màn -> null)
+ *     scaleFactor = Windows Scale của màn LED (1 = 100%)
+ *   Mức 'bad' (hình sai chắc chắn): bị cắt vì canvas lớn hơn màn · vùng nằm ngoài canvas · số liệu vùng hỏng.
+ *   Mức 'warn' (nên xem lại): vùng chồng nhau · vùng có cạnh < SMALL_ZONE điểm ảnh · Scale ≠ 100% · Lấp đầy làm méo tỉ lệ · chưa thấy màn LED.
+ *   Không chặn gì: chỉ báo (R4: dữ liệu lạ không ném lỗi).
+ */
+const SMALL_ZONE = 16;
+function preflight(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const items = [];
+  const add = (id, level, text) => items.push({ id, level, text });
+  const c = normCanvas(o.canvas);
+  const fill = c.mode === 'custom' && c.fit === FIT_FILL;
+  const dispOk = o.display && Number.isFinite(o.display.w) && Number.isFinite(o.display.h) && o.display.w > 0 && o.display.h > 0;
+  if (c.mode === 'custom') {
+    if (!dispOk) add('nodisplay', 'warn', 'Chưa thấy màn LED để so với canvas ' + c.w + ' × ' + c.h + '. Cắm HDMI, nhấn Win+P chọn Mở rộng rồi kiểm tra lại.');
+    else if (fill) {
+      const ra = c.w / c.h, rd = o.display.w / o.display.h;
+      if (Math.abs(ra - rd) / rd > 0.01) add('stretch', 'warn', 'Chế độ Lấp đầy sẽ co giãn X/Y: canvas ' + c.w + ' × ' + c.h + ' (' + ra.toFixed(2) + ':1) lên màn ' + Math.round(o.display.w) + ' × ' + Math.round(o.display.h) + ' (' + rd.toFixed(2) + ':1) nên hình bị méo. Chọn cỡ canvas cùng tỉ lệ với màn hoặc dùng «Đúng điểm ảnh 1:1».');
+    } else {
+      const cw = cropWarning({ w: c.w, h: c.h, x: c.x || 0, y: c.y || 0 }, o.display);
+      if (cw) add('crop', 'bad', cw.text);
+    }
+  }
+  const zs = Array.isArray(o.zones) ? o.zones.filter(z => z && typeof z === 'object') : [];
+  const nm = z => (typeof z.name === 'string' && z.name) || (typeof z.id === 'string' && z.id) || '?';
+  const outside = [], small = [], broken = [];
+  for (const z of zs) {
+    if (![z.x, z.y, z.w, z.h].every(n => typeof n === 'number' && Number.isFinite(n))) { broken.push(z); continue; }
+    if (c.mode === 'custom' && (z.x < 0 || z.y < 0 || z.x + z.w > c.w || z.y + z.h > c.h)) outside.push(z);
+    if (z.w < SMALL_ZONE || z.h < SMALL_ZONE) small.push(z);
+  }
+  const list = a => a.slice(0, 3).map(nm).join(', ') + (a.length > 3 ? ' (+' + (a.length - 3) + ')' : '');
+  if (broken.length) add('broken', 'bad', 'Vùng có số liệu hỏng: ' + list(broken) + '. Mở Map LED sửa lại hoặc xoá vùng này.');
+  if (outside.length) add('outside', 'bad', 'Vùng nằm ngoài canvas ' + c.w + ' × ' + c.h + ': ' + list(outside) + ' — phần ngoài sẽ không hiện. Kéo vùng vào trong canvas.');
+  const pairs = overlapPairs(zs.filter(z => ![z.x, z.y, z.w, z.h].some(n => typeof n !== 'number' || !Number.isFinite(n))));
+  if (pairs.length) {
+    const byId = id => zs.find(z => z.id === id) || { id };
+    add('overlap', 'warn', 'Vùng chồng nhau: ' + pairs.slice(0, 3).map(p => nm(byId(p[0])) + ' & ' + nm(byId(p[1]))).join(', ') + (pairs.length > 3 ? ' (+' + (pairs.length - 3) + ')' : '') + ' (vẫn chiếu được, vùng sau đè lên vùng trước).');
+  }
+  if (small.length) add('small', 'warn', 'Vùng nhỏ hơn ' + SMALL_ZONE + ' điểm ảnh: ' + list(small) + ' — gần như không thấy trên LED.');
+  if (c.mode === 'custom' && !fill) { const sw = scaleWarning(o.scaleFactor); if (sw) add('scale', 'warn', sw); }
+  const order = { bad: 0, warn: 1 };
+  items.sort((a, b) => order[a.level] - order[b.level]);
+  const bad = items.filter(i => i.level === 'bad').length, warn = items.length - bad;
+  const text = !items.length ? (c.mode === 'custom' ? 'Sẵn sàng: không thấy vấn đề với canvas ' + c.w + ' × ' + c.h + '.' : 'Canvas đang Tự động (theo cả cửa sổ): chưa có gì để kiểm.')
+    : (bad ? bad + ' lỗi' : '') + (bad && warn ? ' · ' : '') + (warn ? warn + ' lưu ý' : '') + ' — xem danh sách bên dưới.';
+  return { ok: bad === 0, bad, warn, items, text };
 }
 
 module.exports = {
+  CONTENT_MODES, normContent, ZONE_SHAPES: ZS.SHAPES, normShape: ZS.normShape, shapeClip: ZS.clipPath,
   MIN_ZONE, MAX_ZONES, MAX_MAPS, NAME_MAX, FULL_ZONE_ID, CANVAS_MIN, CANVAS_MAX_W, CANVAS_MAX_H, CANVAS_MAX_AREA, PRESETS,
-  PATTERNS, PATTERN_IDS, DEFAULT_PATTERN, CAB_MIN, CAB_MAX, CAB_DEFAULT, normPattern, normCab, testPayload,
-  normSize, normOffset, withOffset, normCanvas, aspectOf, parseSizeText, sizeLabel, sizeSource, presetIdOf, fullZone, checkZone, normZone, clampZone, overlaps, overlapPairs, fit, normMap, normMaps, uniqueName, activeMap, upsertMap, removeMap, effective, stageCss, scaleWarning, cropWarning
+  PATTERNS, PATTERN_IDS, DEFAULT_PATTERN, CAB_MIN, CAB_MAX, CAB_DEFAULT, normPattern, normCab, testPayload, normCalib: TP.normCalib, CALIB_LAYERS: TP.CALIB_LAYERS, NUM_STYLES: TP.NUM_STYLES,
+  normSize, normOffset, withOffset, normFit, withFit, FIT_PIXEL, FIT_FILL, SMALL_ZONE, preflight, normCanvas, aspectOf, parseSizeText, sizeLabel, sizeSource, presetIdOf, fullZone, checkZone, normZone, clampZone, overlaps, overlapPairs, fit, normMap, normMaps, uniqueName, activeMap, upsertMap, removeMap, effective, stageCss, scaleWarning, cropWarning
 };

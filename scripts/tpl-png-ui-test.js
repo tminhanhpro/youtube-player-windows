@@ -3,7 +3,7 @@
 // Phần chụp bằng Electron (capturePage) không chạy được ở đây: test này chụp bằng Playwright đúng như main sẽ chụp (cửa sổ 1920×1080). Ảnh: TPLED_SHOT=1.
 const path = require('path'), fs = require('fs'), http = require('http'), assert = require('assert');
 const { chromium } = require('playwright');
-const { Templates } = require('../main/templates'), X = require('../main/tplexport');
+const { Templates, sanitizeTemplate } = require('../main/templates'), X = require('../main/tplexport');
 
 const root = path.join(__dirname, '..', 'renderer');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
@@ -105,6 +105,56 @@ const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ng
   await ed.locator('#sPlay').click(); await wait(60); assert.equal(await ed.evaluate(() => getComputedStyle(document.getElementById('sPng')).pointerEvents), 'none', 'lúc phát thử khoá nút'); const n2 = calls.length; await ed.evaluate(() => document.getElementById('sPng').click()); assert.equal(calls.length, n2, 'lúc phát thử không xuất'); await ed.keyboard.press('Escape');
   if (shots) await ed.screenshot({ path: path.join(shots, 'gd16-9b-tpl-editor-xuat-png-1280x780.png') });
   console.log('16.9b nút Xuất PNG: gửi bản nháp + đúng cảnh, báo kết quả / huỷ / các lỗi, tắt khi đang xuất và khi phát thử: đạt');
+
+  // ---------- C) U12.4 kiểu tô chữ: ảnh PNG có đúng màu ánh kim / gradient (chữ không bị trong suốt mất)
+  {
+    const rows = [['solid', { color: '#ff3030' }], ['gold', { shadow: true, edge: true }], ['silver', { shadow: true }], ['rose', { edge: true }], ['grad', { color: '#ff0000', color2: '#0000ff', gradAngle: 90 }]];
+    const tpl = sanitizeTemplate({ id: 'paint-test', name: 'Kiểu tô', bg: { type: 'solid', colors: ['#000000'] },
+      scenes: [{ layers: rows.map(([pt, o], i) => Object.assign({ id: 'p' + i, type: 'text', text: 'ĐẸP ĐÔI Ễ Ợ', font: 'Anton', size: 15, w: 90, x: 50, y: 10 + i * 20, paint: pt }, o)) }] });
+    assert.deepEqual(tpl.scenes[0].layers.map(l => l.paint || 'solid'), rows.map(r => r[0]));
+    const page = await newRender(1920, 1080), k = store.put(tpl);
+    await page.goto(base + 'tpl-render.html?k=' + k + '&scene=0'); await page.evaluate(() => window.__tplPromise);
+    const css = await page.evaluate(() => [...document.querySelectorAll('.tp-t')].map(t => { const c = getComputedStyle(t), r = t.getBoundingClientRect(); return { p: t.dataset.paint, clip: c.webkitBackgroundClip || c.backgroundClip, fill: c.webkitTextFillColor, filter: c.filter, stroke: c.webkitTextStrokeWidth, r: [r.left, r.top, r.width, r.height] }; }));
+    assert.deepEqual(css.map(c => c.p), rows.map(r => r[0]));
+    assert.notEqual(css[0].clip, 'text'); for (const c of css.slice(1)) assert.equal(c.clip, 'text', c.p + ' dùng background-clip:text');
+    assert.ok(/drop-shadow/.test(css[1].filter) && /drop-shadow/.test(css[2].filter) && css[3].filter === 'none', 'bóng theo lựa chọn');
+    assert.ok(parseFloat(css[1].stroke) > 0 && parseFloat(css[3].stroke) > 0 && parseFloat(css[2].stroke) === 0, 'viền theo lựa chọn');
+    const png = await page.screenshot(); assert.ok(X.isPng(png));
+    if (shots) fs.writeFileSync(path.join(shots, 'u12.4-kieu-to-chu-1920x1080.png'), png);
+    // đọc điểm ảnh của ảnh chụp: trung bình các điểm có mực trong khung từng dòng (nửa trái / nửa phải cho gradient)
+    const avg = await page.evaluate(async ({ b64, boxes }) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const mean = (x, y, w, h) => { const d = g.getImageData(Math.round(x), Math.round(y), Math.round(w), Math.round(h)).data; let n = 0, r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) { n++; r += d[i]; gg += d[i + 1]; b += d[i + 2]; } return n ? [r / n, gg / n, b / n, n] : [0, 0, 0, 0]; };
+      return boxes.map(([x, y, w, h]) => ({ all: mean(x, y, w, h), L: mean(x, y, w / 2, h), R: mean(x + w / 2, y, w / 2, h) }));
+    }, { b64: png.toString('base64'), boxes: css.map(c => c.r) });
+    const [sol, gold, silv, rose, grad] = avg;
+    for (const a of avg) assert.ok(a.all[3] > 3000, 'mỗi dòng có đủ điểm mực (chữ không bị trong suốt): ' + a.all[3]);
+    assert.ok(sol.all[0] > 200 && sol.all[1] < 90, 'Một màu = đỏ: ' + sol.all);
+    assert.ok(gold.all[0] > gold.all[2] + 60 && gold.all[1] > gold.all[2] + 30, 'Ánh kim vàng ngả vàng: ' + gold.all);
+    assert.ok(Math.abs(silv.all[0] - silv.all[2]) < 25 && silv.all[0] > 140, 'Ánh kim bạc trung tính, sáng: ' + silv.all);
+    assert.ok(rose.all[0] > rose.all[1] + 25 && rose.all[1] > rose.all[2] - 5, 'Vàng hồng ngả hồng: ' + rose.all);
+    assert.ok(grad.L[0] > grad.L[2] + 60 && grad.R[2] > grad.R[0] + 60, 'Gradient trải trên chữ: trái đỏ, phải xanh: ' + grad.L + ' / ' + grad.R);
+    await page.close();
+    console.log('U12.4 Xuất PNG kiểu tô: một màu / vàng / bạc / vàng hồng / gradient ra đúng màu, bóng + viền theo lựa chọn: đạt');
+    // ô Kiểu tô trong cửa sổ soạn: đổi kiểu có Hoàn tác, bản nháp gửi đi Xuất PNG mang theo kiểu tô
+    await ed.locator('.stab').first().click(); await wait(100);
+    const tIdx = await ed.evaluate(() => curLayers().findIndex(l => l.type === 'text'));
+    await ed.evaluate(i => select(curLayers()[i].id), tIdx); await wait(80);
+    assert.equal(await ed.locator('#paintBox').isVisible(), true, 'chọn lớp chữ: hiện ô Kiểu tô');
+    await ed.selectOption('#paintKind', 'gold'); await wait(200);
+    assert.deepEqual(await ed.evaluate(() => { const l = curLayers().find(x => x.id === S.sel); return [l.paint, l.shadow, l.edge]; }), ['gold', true, true]);
+    assert.equal(await ed.evaluate(() => document.querySelector('#stage .tp-t[data-paint="gold"]') !== null), true, 'khung soạn vẽ lại bằng ánh kim');
+    nextResult = { ok: true, path: 'C:\\z.png', w: 1920, h: 1080 }; await ed.locator('#sPng').click(); await wait(150);
+    assert.ok(JSON.stringify(calls[calls.length - 1][0].scenes).includes('"paint":"gold"'), 'Xuất PNG gửi kèm kiểu tô');
+    await ed.selectOption('#paintKind', 'grad'); await wait(150); assert.equal(await ed.locator('#paintC2').isVisible(), true, 'gradient: hiện màu thứ hai');
+    await ed.keyboard.press('Escape'); await ed.locator('#hUndo').click(); await wait(150);
+    assert.equal(await ed.evaluate(() => curLayers().find(x => x.id === S.sel || x.type === 'text').paint), 'gold', 'Hoàn tác về ánh kim vàng');
+    await ed.locator('#hUndo').click(); await wait(150);
+    assert.equal(await ed.evaluate(i => curLayers()[i].paint, tIdx), undefined, 'Hoàn tác lần nữa về Một màu');
+    if (shots) await ed.screenshot({ path: path.join(shots, 'u12.4-o-kieu-to-1280x780.png') });
+    console.log('U12.4 ô Kiểu tô trong trình soạn: đổi kiểu, vẽ lại, Xuất PNG mang theo, Hoàn tác: đạt');
+  }
 
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join('\n'));
   await browser.close(); srv.close();

@@ -27,7 +27,7 @@ assert.ok(/#kmixbox\{[^}]*z-index:3/.test(tvh), '#kmixbox z-index 3');
 assert.ok(/bridge\.on\('kmix-render', p => kx\.apply\(p\)\)/.test(tvj) && /bridge\.call\('kmixRender'\)/.test(tvj), 'TV nghe kênh + hỏi kế hoạch khi mở/đổi chế độ');
 assert.ok(/led\.attach\(kx\)/.test(tvj), 'âm lượng/loa ra của các lớp đi theo cửa sổ TV');
 assert.ok(/kx\.setZones\(/.test(tvj), 'vùng LED đi theo cho các lớp');
-assert.deepEqual([...new Set([...tvj.matchAll(/bridge\.call\('(\w+)'/g)].map(m => m[1]))], ['kmixRender'], 'TV chỉ gọi một lệnh mới: kmixRender');
+assert.deepEqual([...new Set([...tvj.matchAll(/bridge\.call\('(\w+)'/g)].map(m => m[1]))], ['kmixRender', 'fxovGet', 'fxbdGet', 'fxscGet'], 'TV chỉ gọi một lệnh mới: kmixRender (+ fxovGet, fxbdGet chỉ đọc, U11.1/U11.9)');
 // bộ vẽ
 assert.ok(/createMixer\(wrap, \{ role: 'program'/.test(kl), 'mỗi lớp tái dùng createMixer');
 assert.ok(/add: 'plus-lighter'/.test(kl) && /multiply: 'multiply'/.test(kl) && /screen: 'screen'/.test(kl), 'blend: cộng = plus-lighter');

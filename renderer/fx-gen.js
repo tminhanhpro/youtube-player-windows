@@ -7,9 +7,11 @@
  *   - `t` = giây đã chạy (không tính lúc bị ẩn/tạm dừng), `dt` = giây kể từ khung trước (kẹp ≤ 0,1 để không nhảy vọt sau khi tạm dừng).
  *
  *   ytpFx.list() -> [{ id, name, group }]           ytpFx.get(id) -> định nghĩa | null        ytpFx.register(def)
+ *   U11.12: ytpFx.clipList() -> [{ id, name, group }] (mọi hiệu ứng làm được clip nền) · ytpFx.canClip(id) · ytpFx.visualList() -> 5 nền đục của tab «Visual LED» (phủ bằng «screen»)
  *   ytpFx.normOpts(raw) -> { color:'#rrggbb', speed:0.2..3, beat?:true }                      (logic thuần, hỏng -> mặc định; `beat` chỉ có khi bật)
  *   ytpFx.createRunner({ now, raf, caf, hidden, fpsCap, windowMs, draw }) -> { start, stop, info, running }   (logic thuần: đồng hồ/raf nhận từ ngoài nên test bằng node)
- *   ytpFx.mount(host, fxId, opts) -> { canvas, info(), setOpts(o), beat(ev), pause(), resume(), destroy() } | null (id lạ)
+ *   ytpFx.mount(host, fxId, opts, env?) -> { canvas, info(), setOpts(o), setDensity(d), beat(ev), pause(), resume(), destroy() } | null (id lạ)
+ *     env (U11.1, tuỳ chọn) = { overlay:true, density:0.25..2, fpsCap } -> vẽ LỚP PHỦ nền trong suốt (chỉ hiệu ứng có overlay:true, xem overlayList()); không có env = clip nền y như cũ.
  *   ytpFx.createBeatGate() -> { feed(info) -> {n, beat, running}|null }   (19.5: lọc kênh 'kmix-beat' chỉ còn các nhịp thật)
  *   ytpFx.createPulse() -> { hit(strong), step(dt), level() }   (19.5: xung chớp sáng "theo nhịp", logic thuần)
  *
@@ -235,6 +237,8 @@
 
   // ---------------------------------------------------------------- nhóm Cưới: bộ hạt (cánh hoa hồng rơi, hoa anh đào, trái tim bay)
   const PARTICLES = 60;   // số hạt cố định cho mọi hiệu ứng hạt
+  const PARTICLES_OV_MAX = 120, DENSITY_MIN = 0.25, DENSITY_MAX = 2, DENSITY_DEF = 1;   // U11.1: lớp phủ đổi được mật độ
+  function normDensity(v) { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return Math.round(clamp(num(n, DENSITY_DEF), DENSITY_MIN, DENSITY_MAX) * 100) / 100; }
   const hslS = (h, sat, l, a) => 'hsla(' + Math.round(((h % 360) + 360) % 360) + ',' + Math.round(sat) + '%,' + Math.round(clamp(l, 0, 100)) + '%,' + (a == null ? 1 : a) + ')';
   const newCanvas = (host, w, h) => { const d = (host && host.ownerDocument) || (typeof document !== 'undefined' ? document : null); const c = d.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -266,7 +270,11 @@
 
   /** Khung chung cho hiệu ứng hạt. kind: sprite; fall: +1 rơi xuống / -1 bay lên; bg(hue, base) tô nền; init/step cấu hình riêng từng loại. */
   function makeParticles(cfg) {
-    return function (canvas, opts) {
+    // U11.1: env.overlay = vẽ làm LỚP PHỦ (nền trong suốt, không tô nền/quầng) để chồng lên Program; env.density 0,25..2 = số hạt ×(60·mật độ), tối đa 120.
+    // Không có env (clip nền như cũ) -> đúng 60 hạt, cùng hạt giống, cùng nền: hình y hệt trước (R1).
+    return function (canvas, opts, env) {
+      const ov = !!(env && env.overlay === true);
+      let dens = ov ? normDensity(env && env.density) : 1;
       const ctx = canvas.getContext('2d'); let W = canvas.width, H = canvas.height, o = normOpts(opts, cfg.color), base = hsl(o.color);
       let seed = cfg.seed; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
       let sprites = [];
@@ -280,15 +288,19 @@
         p.rot = rnd() * 6.283; p.vr = (rnd() - 0.5) * cfg.spin; p.size = cfg.sMin + rnd() * (cfg.sMax - cfg.sMin); p.var = (rnd() * 3) | 0; p.tum = rnd() * 6.283; p.tf = 0.8 + rnd() * 1.6;
         return p;
       };
-      for (let i = 0; i < PARTICLES; i++) ps.push(spawn({}, true));
+      for (let i = 0; i < (ov ? PARTICLES_OV_MAX : PARTICLES); i++) ps.push(spawn({}, true));
       build();
+      const shown = () => (ov ? Math.max(1, Math.min(ps.length, Math.round(PARTICLES * dens))) : ps.length);
       let clock = 0;
       function frame(t, dt) {
         const k = o.speed * dt; clock += k;
         ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, 0, H); const c = cfg.bg(base.h); bg.addColorStop(0, c[0]); bg.addColorStop(1, c[1]); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-        if (cfg.glow) { const gl = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, H * 0.8); gl.addColorStop(0, hslS(base.h, 90, 50, 0.22)); gl.addColorStop(1, hslS(base.h, 90, 50, 0)); ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H); }
-        for (const p of ps) {
+        if (ov) ctx.clearRect(0, 0, W, H);   // U11.1: lớp phủ trong suốt — Program bên dưới vẫn thấy
+        else { const bg = ctx.createLinearGradient(0, 0, 0, H); const c = cfg.bg(base.h); bg.addColorStop(0, c[0]); bg.addColorStop(1, c[1]); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
+        if (cfg.glow && !ov) { const gl = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, H * 0.8); gl.addColorStop(0, hslS(base.h, 90, 50, 0.22)); gl.addColorStop(1, hslS(base.h, 90, 50, 0)); ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H); }
+        const nShow = shown();
+        for (let pi = 0; pi < nShow; pi++) {
+          const p = ps[pi];
           p.y += cfg.fall * p.v * k; p.rot += p.vr * k; p.tum += p.tf * k;
           if (cfg.fall > 0 ? p.y > 1.1 : p.y < -0.1) spawn(p, false);
           const x = (p.x + Math.sin(clock * p.f + p.ph) * p.amp + (cfg.drift || 0) * clock) , xs = (((x % 1) + 1) % 1) * W, y = p.y * H;
@@ -303,7 +315,7 @@
         }
         ctx.globalAlpha = 1;
       }
-      return { frame, resize(w, h) { W = w; H = h; }, setOpts(n) { o = normOpts(n, cfg.color); base = hsl(o.color); build(); }, particles: () => ps.map(p => ({ x: p.x, y: p.y })) };
+      return { frame, resize(w, h) { W = w; H = h; }, setOpts(n) { o = normOpts(n, cfg.color); base = hsl(o.color); build(); }, particles: () => ps.slice(0, shown()).map(p => ({ x: p.x, y: p.y })), setDensity(d) { if (ov) dens = normDensity(d); } };
     };
   }
   const makePetals = makeParticles({ sprite: 'petal', color: '#d3122f', seed: 101, hueJitter: 8, fall: 1, vMin: 0.07, vMax: 0.16, spin: 3, sMin: 0.018, sMax: 0.036, tumble: true, drift: 0.004, bg: h => [hslS(h, 55, 5), hslS(h + 10, 60, 11)] });
@@ -347,29 +359,41 @@
   function register(def) {
     if (!def || typeof def !== 'object' || !ID_OK.test(String(def.id)) || typeof def.make !== 'function' || typeof def.name !== 'string' || !def.name) throw new Error('fx: định nghĩa hiệu ứng không hợp lệ');
     if (REG.has(def.id)) throw new Error('fx: trùng id ' + def.id);
-    REG.set(def.id, Object.freeze({ id: def.id, name: def.name, group: String(def.group || 'Nền'), color: normOpts({ color: def.color }).color, w: Math.max(16, Math.round(num(def.w, 960))), h: Math.max(16, Math.round(num(def.h, 540))), make: def.make }));
+    REG.set(def.id, Object.freeze({ id: def.id, name: def.name, group: String(def.group || 'Nền'), overlay: def.overlay === true, lot: def.lot === true, visual: def.visual === true && def.overlay !== true, tab: typeof def.tab === 'string' ? def.tab.slice(0, 24) : '', color: normOpts({ color: def.color }).color, w: Math.max(16, Math.round(num(def.w, 960))), h: Math.max(16, Math.round(num(def.h, 540))), make: def.make }));
   }
-  register({ id: 'wave', name: 'Sóng màu', group: 'Nền', w: 960, h: 540, make: makeWave });
-  register({ id: 'grid', name: 'Lưới neon', group: 'Nền', w: 960, h: 540, make: makeGrid });
-  register({ id: 'plasma', name: 'Plasma', group: 'Nền', w: 160, h: 90, make: makePlasma });
-  register({ id: 'aurora', name: 'Aurora', group: 'Nền', w: 960, h: 540, make: makeAurora });
-  register({ id: 'stars', name: 'Sao lấp lánh', group: 'Nền', w: 960, h: 540, make: makeStars });
-  register({ id: 'petals', name: 'Cánh hoa hồng rơi', group: 'Cưới', color: '#d3122f', w: 960, h: 540, make: makePetals });
-  register({ id: 'sakura', name: 'Hoa anh đào', group: 'Cưới', color: '#ffb0c4', w: 960, h: 540, make: makeSakura });
-  register({ id: 'hearts', name: 'Trái tim bay', group: 'Cưới', color: '#ff4d8d', w: 960, h: 540, make: makeHearts });
+  register({ id: 'wave', visual: true, name: 'Sóng màu', group: 'Nền', w: 960, h: 540, make: makeWave });
+  register({ id: 'grid', visual: true, name: 'Lưới neon', group: 'Nền', w: 960, h: 540, make: makeGrid });
+  register({ id: 'plasma', visual: true, name: 'Plasma', group: 'Nền', w: 160, h: 90, make: makePlasma });
+  register({ id: 'aurora', visual: true, name: 'Aurora', group: 'Nền', w: 960, h: 540, make: makeAurora });
+  register({ id: 'stars', visual: true, name: 'Sao lấp lánh', group: 'Nền', w: 960, h: 540, make: makeStars });
+  register({ id: 'petals', overlay: true, name: 'Cánh hoa hồng rơi', group: 'Cưới', color: '#d3122f', w: 960, h: 540, make: makePetals });
+  register({ id: 'sakura', overlay: true, name: 'Hoa anh đào', group: 'Cưới', color: '#ffb0c4', w: 960, h: 540, make: makeSakura });
+  register({ id: 'hearts', overlay: true, name: 'Trái tim bay', group: 'Cưới', color: '#ff4d8d', w: 960, h: 540, make: makeHearts });
 
-  const list = () => [...REG.values()].map(d => ({ id: d.id, name: d.name, group: d.group }));
+  // U11.4: mẫu thuộc các LÔ LED FX (lot:true) chỉ có trong overlayList()/get(); list() (hộp chọn nền động cho clip) giữ nguyên 8 nền cũ cho tới U11.12.
+  const list = () => [...REG.values()].filter(d => !d.lot).map(d => ({ id: d.id, name: d.name, group: d.group }));
+  /** U11.12: hiệu ứng làm được CLIP NỀN (hộp chọn nền động + Generators của Browser SMIX): 8 nền cũ + mọi mẫu tab «LED Effect» của các lô (hạt; khi làm clip thì vẽ trên nền tối riêng).
+   *  Mẫu «LED viền» / «Hiệu ứng màn» KHÔNG làm clip (chỉ có nghĩa khi phủ lên hình khác); mẫu «Của tôi» là file, đã có đường Thư viện riêng. list() giữ nguyên 8 nền (dữ liệu cũ, test cũ). */
+  const clipOk = d => !!d && !d.tab;
+  const canClip = id => clipOk(get(id));
+  const clipList = () => [...REG.values()].filter(clipOk).map(d => ({ id: d.id, name: d.name, group: d.group }));
+  /** U11.12: tab «Visual LED» của bảng LED FX = các nền ĐỤC (visual:true) phủ lên Program bằng hoà trộn «screen» (chỗ đen thành trong suốt, chỗ sáng cộng lên hình). */
+  const visualList = () => [...REG.values()].filter(d => d.visual).map(d => ({ id: d.id, name: d.name, group: d.group, color: d.color, tab: 'Visual LED', visual: true }));
   const get = id => (typeof id === 'string' && REG.has(id) ? REG.get(id) : null);
+  /** U11.1: các hiệu ứng vẽ được làm LỚP PHỦ trong suốt trên Program (hiện là 3 hiệu ứng hạt; U11.2 thêm động cơ hạt theo dữ liệu). */
+  const overlayList = () => [...REG.values()].filter(d => d.overlay).map(d => ({ id: d.id, name: d.name, group: d.group, color: d.color, ...(d.tab ? { tab: d.tab } : {}) }));   // U11.9: `tab` chỉ có ở mẫu «LED viền» (thiếu = tab LED Effect như cũ)
 
   /** Gắn hiệu ứng vào host (phần tử DOM). Canvas phủ kín host, kéo giãn bằng CSS (pixel thô — đúng ý nền LED). */
-  function mount(host, fxId, opts) {
+  function mount(host, fxId, opts, env) {
     const def = get(fxId); if (!def || !host) return null;
+    const ov0 = !!(env && env.overlay === true); if (ov0 && !def.overlay && !def.visual) return null;   // U11.1: nền đục không phủ lên Program được — trừ nền «Visual LED» (U11.12: vẽ đục, cửa sổ hoà «screen»)
+    const ov = ov0 && def.overlay;
     const doc = host.ownerDocument || document, cv = doc.createElement('canvas');
-    cv.width = def.w; cv.height = def.h; cv.className = 'fxgen'; cv.dataset.fx = def.id;
+    cv.width = def.w; cv.height = def.h; cv.className = 'fxgen'; cv.dataset.fx = def.id; if (ov0 && def.visual) cv.dataset.visual = '1';
     cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;image-rendering:auto;pointer-events:none';
     host.appendChild(cv);
     let cur = normOpts(opts, def.color);
-    let inst = def.make(cv, cur);
+    let inst = def.make(cv, cur, ov ? { overlay: true, density: env.density } : undefined);
     const pulse = createPulse(); let flashes = 0;
     const win = doc.defaultView || root;
     /** Chớp sáng theo nhịp: phủ một lớp màu chủ đạo cộng sáng lên khung vừa vẽ (chung cho mọi hiệu ứng, không đụng mã vẽ riêng). Chỉ chạy khi bật `beat`. */
@@ -381,6 +405,7 @@
       g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = prev; flashes++;
     }
     const runner = createRunner({
+      fpsCap: env && env.fpsCap,
       raf: cb => win.requestAnimationFrame(cb), caf: h => win.cancelAnimationFrame(h), hidden: () => !!doc.hidden,
       draw: (t, dt) => { inst.frame(t, dt); flash(dt); }
     });
@@ -390,11 +415,12 @@
       canvas: cv, info: () => ({ ...runner.info(), beat: !!cur.beat, flashes, pulse: Math.round(pulse.level() * 100) / 100 }), pause: () => runner.stop(), resume: () => runner.start(),
       setOpts(n) { cur = normOpts(n, def.color); if (!cur.beat) pulse.reset(); if (inst.setOpts) inst.setOpts(cur); },
       /** Một nhịp từ đồng hồ BPM (kênh 'kmix-beat', đã qua cổng nhịp): ev = { beat, running:true }. Không bật `beat` / sự kiện không ghi rõ running:true thì bỏ qua. */
+      setDensity(d) { if (ov && inst.setDensity) inst.setDensity(d); },
       beat(ev) { if (!cur.beat || !ev || typeof ev !== 'object' || ev.running !== true) return; pulse.hit(ev.beat === 1); },
       destroy() { runner.stop(); cv.remove(); inst = { frame() {}, resize() {} }; }
     };
   }
 
-  const api = { FPS_CAP, SPEED_MIN, SPEED_MAX, COLOR_DEF, PULSE_SEC, FLASH_MAX, list, get, register, normOpts, createRunner, createPulse, createBeatGate, mount, hsl };
+  const api = { FPS_CAP, SPEED_MIN, SPEED_MAX, COLOR_DEF, PULSE_SEC, FLASH_MAX, DENSITY_MIN, DENSITY_MAX, DENSITY_DEF, normDensity, overlayList, list, clipList, canClip, visualList, get, register, normOpts, createRunner, createPulse, createBeatGate, mount, hsl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ytpFx = api;
 })(typeof window !== 'undefined' ? window : globalThis);

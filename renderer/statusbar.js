@@ -32,6 +32,7 @@
     const ram = pct(snap.ram); out.push({ id: 'ram', text: 'RAM ' + (ram == null ? '—' : ram + '%'), level: lvHigh(ram, TH.ram) });
     const fps = fin(o.fps) && o.fps >= 0 && o.fps < 1000 ? Math.round(o.fps) : null;
     out.push({ id: 'fps', text: 'FPS ' + (fps == null ? '—' : fps), level: lvFps(fps) });
+    if (o.snap && o.snap.lic) out.push({ id: 'lic', text: String(o.snap.lic), level: 'ok' });
     return out;
   }
 
@@ -43,7 +44,7 @@
     let conf = Object.assign({}, DEF), mode = 'KARAOKE', snap = {}, fps = null, version = '', timer = null, busy = false, dead = false;
     const visible = () => conf[mode] === true;
 
-    const IDS = ['app', 'cpu', 'gpu1', 'gpu2', 'gpu3', 'gpu4', 'ram', 'fps'], spans = {};
+    const IDS = ['app', 'cpu', 'gpu1', 'gpu2', 'gpu3', 'gpu4', 'ram', 'fps', 'lic'], spans = {};
     for (const id of IDS) { const sp = doc.createElement('span'); sp.className = 'sbseg sb-ok'; sp.dataset.seg = id; sp.textContent = ''; el.appendChild(sp); spans[id] = sp; }   // thẻ cố định: đổi chế độ không thêm/xoá phần tử nào
     const setHidden = (sp, h) => { if (typeof sp.removeAttribute === 'function' && !h) sp.removeAttribute('hidden'); sp.hidden = h; };
     function draw() {

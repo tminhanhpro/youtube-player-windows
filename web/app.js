@@ -4,8 +4,9 @@
   // ------------------------------------------------------------ i18n
   var T = {
     en: {
-      cats_title: 'TV categories', cats_btn: 'Manage categories (TV)', cat_name_ph: 'Category name (e.g. Bolero)', cat_q_ph: 'Search keyword (optional, default = name)', cat_add: 'Add category', cat_save: 'Save', cat_reset: 'Restore default categories', cat_del_confirm: 'Delete this category?', cat_empty: 'No categories yet.', cat_dup: 'This category already exists', cat_changed: 'The list was changed elsewhere. Reloaded.', cat_saved: 'Saved', cat_deleted: 'Deleted', cat_edit: 'Edit', cat_up: 'Move up', cat_down: 'Move down', cat_search: 'Tap the name to search it',
+      cats_title: 'TV categories', cats_btn: 'Manage categories (TV)', admin_btn: 'Admin (needs Admin PIN)…', cat_name_ph: 'Category name (e.g. Bolero)', cat_q_ph: 'Search keyword (optional, default = name)', cat_add: 'Add category', cat_save: 'Save', cat_reset: 'Restore default categories', cat_del_confirm: 'Delete this category?', cat_empty: 'No categories yet.', cat_dup: 'This category already exists', cat_changed: 'The list was changed elsewhere. Reloaded.', cat_saved: 'Saved', cat_deleted: 'Deleted', cat_edit: 'Edit', cat_up: 'Move up', cat_down: 'Move down', cat_search: 'Tap the name to search it',
       search_ph: 'Search song / paste YouTube link', tab_search: 'SEARCH', tab_queue: 'QUEUE',
+      sung_open: 'Played', sung_none: 'No songs played yet', sung_added: 'Added to the queue', sung_nf: 'That song is no longer in the list', sung_missing: 'The file is no longer on the computer', sung_dup: 'Already in the queue',
       add: 'Add', added: 'Added: ', in_queue: 'In queue', dl_have: 'Saved', play_next: 'Play next', play_now: 'Play now',
       prioritize: 'Move to top', remove: 'Remove', move_up: 'Move up', move_down: 'Move down', close: 'Close',
       now_playing: 'Now playing', next: 'Next: ', nothing: 'Nothing is waiting. The TV plays suggested songs.',
@@ -15,7 +16,7 @@
       karaoke_mode: 'Karaoke mode (append "karaoke" to searches)', reset_pairing: 'Reset pairing',
       reset_confirm: 'Disconnect all phones and change the QR code?', conn: 'Connection', about: 'About',
       reconnecting: 'Reconnecting…', lost: 'Connection lost. Make sure your phone is on the same Wi-Fi as the TV',
-      unauth: 'Not connected. Scan the QR code on the TV again.',
+      unauth: 'Not connected. Scan the QR code again or enter the PIN.',
       err_UNAVAILABLE: 'Video unavailable, skipped: ', err_PLAYBACK_FAILED: 'Could not play, skipped: ',
       err_generic: 'Something went wrong', dup_confirm: 'Already in queue. Add anyway?', yes: 'Add',
       skip_confirm: 'Someone else just changed the queue. Continue?', vol: 'Volume ',
@@ -49,8 +50,9 @@
       q6: 'Absolutely fire! 🔥', q7: 'Golden voice! 🌟', q8: 'Keep singing! 🎶', q9: 'Better than the original! 😍', q10: 'One more song! 🙌', q11: 'Happy New Year! 🧧', q12: 'Congrats on the wedding! 💍', q13: 'Happy housewarming! 🏠', q14: 'Happy birthday to our elder! 🎂', q15: 'Cheers to good health! 🥂', q16: 'Bottoms up! 🍻', q17: 'Perfect score! 💯', q18: 'Goosebumps! 😳', q19: 'Play something upbeat! 💃', q20: 'Next song please! ⏭️', q21: 'Turn it up! 🔊', q22: 'A bit quieter please! 🔉', q23: 'Sing along everyone! 🎤', q24: 'Mic is free, who is next? 🎙️', q25: 'Thank you all! 🙏', q26: 'Love you all! 💖', q27: 'So much fun! 🥳', q28: 'Top of the top! 👑', q29: 'Hello everyone! 👋', q30: 'Have fun everyone! 🌈', q31: 'This song is mine! 😎', q32: 'Sing it again! 🔁', q33: 'Everyone sounds great! 💫', q34: 'Time to eat! 🍽️', q35: 'See you next song! 👋'
     },
     vi: {
-      cats_title: 'Thể loại trên TV', cats_btn: 'Quản lý thể loại (TV)', cat_name_ph: 'Tên thể loại (vd: Bolero)', cat_q_ph: 'Từ khoá tìm (không bắt buộc, mặc định = tên)', cat_add: 'Thêm thể loại', cat_save: 'Lưu', cat_reset: 'Khôi phục thể loại mặc định', cat_del_confirm: 'Xoá thể loại này?', cat_empty: 'Chưa có thể loại nào.', cat_dup: 'Thể loại này đã có', cat_changed: 'Danh sách vừa được đổi ở nơi khác. Đã tải lại.', cat_saved: 'Đã lưu', cat_deleted: 'Đã xoá', cat_edit: 'Sửa', cat_up: 'Lên', cat_down: 'Xuống', cat_search: 'Chạm tên để tìm bài',
+      cats_title: 'Thể loại trên TV', cats_btn: 'Quản lý thể loại (TV)', admin_btn: 'Admin (cần PIN Admin)…', cat_name_ph: 'Tên thể loại (vd: Bolero)', cat_q_ph: 'Từ khoá tìm (không bắt buộc, mặc định = tên)', cat_add: 'Thêm thể loại', cat_save: 'Lưu', cat_reset: 'Khôi phục thể loại mặc định', cat_del_confirm: 'Xoá thể loại này?', cat_empty: 'Chưa có thể loại nào.', cat_dup: 'Thể loại này đã có', cat_changed: 'Danh sách vừa được đổi ở nơi khác. Đã tải lại.', cat_saved: 'Đã lưu', cat_deleted: 'Đã xoá', cat_edit: 'Sửa', cat_up: 'Lên', cat_down: 'Xuống', cat_search: 'Chạm tên để tìm bài',
       search_ph: 'Tìm bài hát / dán link YouTube', tab_search: 'TÌM KIẾM', tab_queue: 'DANH SÁCH',
+      sung_open: 'Đã hát', sung_none: 'Chưa có bài nào được hát', sung_added: 'Đã thêm vào danh sách', sung_nf: 'Bài này không còn trong danh sách «Đã hát»', sung_missing: 'File này không còn trong máy tính', sung_dup: 'Bài này đã có trong danh sách chờ',
       add: 'Thêm', added: 'Đã thêm: ', in_queue: 'Đã chọn', dl_have: 'Đã tải', play_next: 'Phát tiếp theo', play_now: 'Phát ngay',
       prioritize: 'Đưa lên đầu', remove: 'Xóa', move_up: 'Lên', move_down: 'Xuống', close: 'Đóng',
       now_playing: 'Đang phát', next: 'Tiếp theo: ', nothing: 'Chưa có bài nào chờ. TV đang phát bài gợi ý.',
@@ -60,7 +62,7 @@
       karaoke_mode: 'Chế độ karaoke (tự thêm chữ "karaoke" khi tìm)', reset_pairing: 'Đặt lại ghép nối',
       reset_confirm: 'Ngắt tất cả điện thoại và đổi mã QR?', conn: 'Kết nối', about: 'Giới thiệu',
       reconnecting: 'Đang kết nối lại…', lost: 'Mất kết nối. Hãy chắc chắn điện thoại dùng cùng Wi-Fi với TV',
-      unauth: 'Chưa kết nối. Hãy quét lại mã QR trên TV.',
+      unauth: 'Chưa kết nối. Hãy quét lại mã QR hoặc nhập PIN.',
       err_UNAVAILABLE: 'Video không phát được, đã bỏ qua: ', err_PLAYBACK_FAILED: 'Không phát được, đã bỏ qua: ',
       err_generic: 'Có lỗi xảy ra', dup_confirm: 'Bài này đã có trong danh sách. Vẫn thêm?', yes: 'Thêm',
       skip_confirm: 'Người khác vừa thay đổi danh sách. Tiếp tục?', vol: 'Âm lượng ',
@@ -211,6 +213,49 @@
     return (e && e.message) || t('err_generic');
   }
 
+  // ------------------------------------------------------------ chat với máy chủ (U19.2d)
+  var CHAT = (function () {
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    var btn = el('button', 'chatfab led-only', '💬'), box = el('div', 'chatbox led-only'), list = el('div', 'chatlist'),
+      row = el('div', 'chatrow'), input = el('input'), send = el('button', 'primary', 'Gửi'), close = el('button', 'plain', '✕ Đóng'),
+      last = 0, unread = 0, busy = false, again = false;
+    btn.type = send.type = close.type = 'button'; btn.id = 'chatfab'; box.id = 'chatbox'; box.hidden = true;
+    input.maxLength = 500; input.placeholder = 'Nhắn cho máy chủ…';
+    row.appendChild(input); row.appendChild(send); box.appendChild(close); box.appendChild(list); box.appendChild(row);
+    document.body.appendChild(box); document.body.appendChild(btn);
+    function badge() { btn.textContent = '💬' + (unread ? ' ' + (unread > 9 ? '9+' : unread) : ''); }
+    function load() {
+      if (busy) { again = true; return; }
+      busy = true;
+      api('GET', '/api/chat?since=' + last).then(function (r) {
+        (r.msgs || []).forEach(function (m) {
+          if (m.seq <= last) return;
+          last = m.seq;
+          var d = el('div', 'chatmsg ' + (m.from === 'host' ? 'host' : 'phone'));
+          d.appendChild(el('small', '', m.name)); d.appendChild(el('div', '', m.text)); list.appendChild(d);
+          if (m.from === 'host' && box.hidden) unread++;
+        });
+        while (list.children.length > 200) list.removeChild(list.firstChild);
+        list.scrollTop = list.scrollHeight; badge();
+      }).catch(function () {}).then(function () { busy = false; if (again) { again = false; load(); } });
+    }
+    function submit() {
+      var text = input.value.trim(); if (!text || send.disabled) return;
+      send.disabled = true;
+      api('POST', '/api/chat', { text: text }).then(function () { input.value = ''; load(); })
+        .catch(function (e) { toast(e.status === 429 ? 'Gửi nhanh quá, đợi một chút' : 'Chưa gửi được'); })
+        .then(function () { send.disabled = false; });
+    }
+    btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) { unread = 0; badge(); list.scrollTop = list.scrollHeight; load(); } };
+    close.onclick = function () { box.hidden = true; };
+    send.onclick = submit;
+    input.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) submit(); };
+    return { seen: function (n) {
+      if (n < last) { last = 0; unread = 0; list.textContent = ''; badge(); }   // máy chủ khởi động lại
+      if (n > last) load();
+    } };
+  })();
+
   // ------------------------------------------------------------ state
   var S = null;           // last snapshot
   var lastVersion = -1;
@@ -271,6 +316,7 @@
     try { syncKChips(s.searchFilters); } catch (e) {}
     try { syncFavVer(s.favVer); } catch (e) {}
     try { syncDlVer(s.dlVer); } catch (e) {}
+    try { syncSung(s); } catch (e) {}
     try { mirrorTvSearch(s.tvSearch); } catch (e) {}
     S = s;
     // counter
@@ -436,10 +482,11 @@
       if (fails >= 3) { setBanner(null); }
       fails = 0;
       applyState(s.state ? s.state : s);
-      if (s && s.mode !== undefined) applyMode(s.mode);   // đổi chế độ ở máy tính thì điện thoại theo sau trong ~1 giây
+      if (s && s.mode !== undefined) applyMode(s.mode);
+      if (s && s.chatSeq !== undefined) CHAT.seen(s.chatSeq);   // đổi chế độ ở máy tính thì điện thoại theo sau trong ~1 giây
     }).catch(function (e) {
       fails++;
-      if (e.status === 403) setBanner(t('unauth'));
+      if (e.status === 403) { setBanner(t('unauth')); if (e.code === 'UNAUTHORIZED') setTimeout(function () { location.replace('/'); }, 1500); }   // U16.2: mất quyền (đổi mã ghép nối/ngắt kết nối) → về trang nhập PIN
       else if (fails >= 3) setBanner(t('lost'));
       else setBanner(t('reconnecting'));
     }).then(function () {
@@ -1246,6 +1293,62 @@
   }
 
   // ------------------------------------------------------------ tabs / sheets
+  // ------------------------------------------------------------ U13.2c: «Đã hát» (chỉ xem + thêm lại; không xoá)
+  var sungOpen = false, sungVer = -1, sungRows = [], sungCount = 0;
+  function sungBtnText() { return t('sung_open') + (sungCount > 0 ? ' (' + sungCount + ')' : ''); }
+  function sungTime(ms) {
+    if (!(ms > 0)) return '';
+    var d = new Date(ms), n = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var hm = p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.toDateString() === n.toDateString() ? hm : p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hm;
+  }
+  function syncSung(s) {
+    if (!s || typeof s.sungCount !== 'number') return;
+    sungCount = s.sungCount;
+    $('sung-open').textContent = sungBtnText();
+    if (sungOpen && s.sungVer !== sungVer) loadSung();
+  }
+  function loadSung() {
+    return api('GET', '/api/sung').then(function (r) {
+      sungRows = r && Array.isArray(r.items) ? r.items : []; sungVer = r ? r.ver : -1; sungCount = sungRows.length;
+      $('sung-open').textContent = sungBtnText(); renderSung();
+    }).catch(function () {});
+  }
+  function renderSung() {
+    var ul = $('sung-list'), em = $('sung-empty');
+    ul.hidden = !sungOpen; em.hidden = !(sungOpen && !sungRows.length);
+    em.textContent = t('sung_none'); ul.textContent = '';
+    if (!sungOpen) return;
+    sungRows.forEach(function (it) {
+      var r = el('li', 'row-item sung-row'); r.dataset.id = it.id;
+      var col = el('div', 'info-col');
+      col.appendChild(el('div', 'title', it.title));
+      col.appendChild(el('div', 'sub', [sungTime(it.atEpochMs), it.local ? (lang === 'vi' ? 'Trong máy' : 'On the computer') : (it.channel || 'YouTube')].filter(Boolean).join(' · ')));
+      r.appendChild(col);
+      r.addEventListener('click', function () {
+        openMenu(it.title, [
+          { label: t('add'), run: function () { sungAdd(it, 'end'); } },
+          { label: t('play_next'), run: function () { sungAdd(it, 'next'); } }
+        ]);
+      });
+      ul.appendChild(r);
+    });
+  }
+  function sungAdd(it, position) {
+    api('POST', '/api/sung/' + encodeURIComponent(it.id) + '/add', { position: position }).then(function (r) {
+      if (r.state) applyState(r.state);
+      toast(t('sung_added'));
+    }).catch(function (e) {
+      var k = { SUNG_NOT_FOUND: 'sung_nf', SUNG_FILE_MISSING: 'sung_missing', DUPLICATE_PENDING: 'sung_dup' }[e && e.code];
+      toast(k ? t(k) : errText(e));
+      if (e && e.code === 'SUNG_NOT_FOUND') loadSung();
+    });
+  }
+  function toggleSung() {
+    sungOpen = !sungOpen; $('sung-open').setAttribute('aria-expanded', sungOpen ? 'true' : 'false');
+    if (sungOpen) loadSung(); else renderSung();
+  }
+
   function showTab(name) {
     ['search', 'queue', 'favs'].forEach(function (n) {
       $('view-' + n).hidden = (n !== name);
@@ -1415,6 +1518,8 @@
     $('tab-search').textContent = t('tab_search');
     $('tab-queue').textContent = t('tab_queue') + ' (' + (S ? S.queue.length : 0) + ')';
     $('tab-favs').textContent = t('tab_favs');
+    $('sung-open').textContent = sungBtnText();
+    if (sungOpen) renderSung();
     $('r-title').textContent = t('react_title');
     $('r-hint').textContent = t('react_hint');
     $('r-close').textContent = t('close');
@@ -1446,6 +1551,7 @@
     $('d-fs-l').textContent = t('text_size'); $('d-hc-l').textContent = t('hc_mode'); renderFsChips();
     $('y-genre-l').textContent = t('genre');
     $('d-cats').textContent = t('cats_btn');
+    $('d-admin').textContent = t('admin_btn');
     renderFilterChips(); updateFilterUi();
     $('y-close').textContent = t('close');
     $('a-title').textContent = t('paste_title');
@@ -1537,6 +1643,8 @@
   function wireCats() {
     $('d-cats').textContent = t('cats_btn');
     $('d-cats').addEventListener('click', openCats);
+    $('d-admin').textContent = t('admin_btn');
+    $('d-admin').addEventListener('click', function () { location.href = '/admin'; });
     $('c-close').addEventListener('click', closeAll);
     $('c-cancel').addEventListener('click', function () { catResetForm(); renderCats(); });
     $('c-reset').addEventListener('click', function () { catResetForm(); catCall('reset', {}, t('cat_saved')); });
@@ -1569,6 +1677,7 @@
     $('tab-search').addEventListener('click', function () { showTab('search'); });
     $('tab-queue').addEventListener('click', function () { showTab('queue'); });
     $('tab-favs').addEventListener('click', function () { showTab('favs'); });
+    $('sung-open').addEventListener('click', toggleSung);
 
     $('btn-menu').addEventListener('click', function () { fillInfo(); openSheet('drawer'); });
     $('btn-yt').addEventListener('click', function () { openSheet('sheet-yt'); });

@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+const { make } = require('./make-latest-json');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lj-')), exe = path.join(dir, 'a.exe'), out = path.join(dir, 'latest.json');
+fs.writeFileSync(exe, 'abc');
+const url = 'https://github.com/o/r/releases/download/win-v1.7/SLED-Control-Center.exe';
+cp.execFileSync(process.execPath, [path.join(__dirname, 'make-latest-json.js'), exe, '1.7.0', url, 'ghi chú', out]);
+const j = JSON.parse(fs.readFileSync(out, 'utf8'));
+assert.deepStrictEqual(j, { version: '1.7.0', url, sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', notes: 'ghi chú', size: 3 });
+assert.throws(() => make(exe, '7', url)); assert.throws(() => make(exe, '1.7.0', 'http://x/y'));
+const yml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-exe.yml'), 'utf8');
+assert.ok(yml.includes('make-latest-json.js') && /files: \|[\s\S]*latest\.json/.test(yml), 'workflow đăng latest.json');
+fs.rmSync(dir, { recursive: true, force: true });
+console.log('latest-json-test: OK');

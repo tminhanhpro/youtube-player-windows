@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
+const L = require('../main/licensekey');
+const k = crypto.generateKeyPairSync('ed25519'), code = 'AAAA-BBBB-CCCC-DDDD';
+const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lic-')), 'license.json');
+assert.strictEqual(L.release(f, code, k.publicKey).ok, false);
+const key = L.makeKey(code, k.privateKey);
+assert(L.activate(f, key, code, k.publicKey).ok);
+const r = L.release(f, code, k.publicKey);
+assert(r.ok && r.transfer.startsWith('SLEDX-'));
+assert.strictEqual(L.status(f, code, k.publicKey).ok, false);
+assert.strictEqual(L.activate(f, key, code, k.publicKey).reason, 'RELEASED');
+assert(L.activate(f, L.makeKey(code, k.privateKey), code, k.publicKey).ok, 'Key cấp lại phải dùng được');
+console.log('license-transfer-test OK');

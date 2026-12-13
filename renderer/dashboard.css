@@ -63,6 +63,30 @@ body:not(.m-karaoke) .top .tag{display:none}
 .fxb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.25rem;height:6.5rem;padding:0.375rem 0.25rem;border-radius:1rem;background:var(--panel2);border:0.125rem solid var(--border);outline:none}
 .fxb .e{font-size:2.625rem;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}.fxb .l{font-size:0.9375rem;font-weight:600;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fxb:hover,.fxb:focus-visible{border-color:var(--cyan);background:var(--hov)}.fxb:active{transform:scale(.94)}
+.qtb{color:var(--cyan);font-weight:800}
+.qtdlg{min-width:40rem}
+.sgdlg{min-width:45rem}
+.sgdlg .sg-head{font-size:1.125rem;margin:0.375rem 0 0.625rem}
+.sgdlg .sg-list{max-height:35rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.5rem}
+.sgdlg .sg-row{display:flex;align-items:stretch;gap:0.5rem}
+.sgdlg .sg-main{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;text-align:left;padding:0.625rem 0.875rem;border-radius:0.75rem;background:var(--panel2);border:0.125rem solid var(--border);color:inherit;font:inherit;cursor:pointer}
+.sgdlg .sg-main:hover,.sgdlg .sg-main:focus-visible{border-color:var(--cyan);background:var(--hov)}
+.sgdlg .sg-time{flex:none;width:6rem;font-size:1.125rem;font-weight:700;color:var(--cyan)}
+.sgdlg .sg-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.125rem}
+.sgdlg .sg-t{font-size:1.25rem;font-weight:700}.sgdlg .sg-a{font-size:1rem}
+.sgdlg .sg-btn{flex:none;padding:0 0.875rem;min-height:3rem;border-radius:0.75rem;background:var(--panel2);border:0.125rem solid var(--border);color:inherit;font:inherit;font-size:1.0625rem;font-weight:700;cursor:pointer}
+.sgdlg .sg-btn:hover,.sgdlg .sg-btn:focus-visible{border-color:var(--cyan);background:var(--hov)}
+.sgdlg .sg-del{width:3rem;padding:0}
+.qtrim .qt-row{display:flex;align-items:center;gap:1rem;margin:0.625rem 0}
+.qtrim .qt-l{flex:none;width:11.875rem;font-size:1.25rem;font-weight:700;color:var(--txt2)}
+.qtrim .qt-range{flex:1;min-width:0;width:auto}
+.qtrim .qt-time{flex:none;width:8.25rem;text-align:center;font-size:1.375rem;font-variant-numeric:tabular-nums}
+.qtrim .qt-rs{flex:none;width:2.75rem;height:2.5rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);color:inherit;font-size:1.25rem;font-weight:800}
+.qtrim .qt-rs:disabled{opacity:.35}
+.qtrim .qt-rs:not(:disabled):hover{background:var(--hov2)}
+.qtrim .qt-info{margin:0 0 0.625rem;font-size:1.125rem;font-weight:700;color:var(--muted)}
+.qtrim .qt-len{font-size:1.25rem;font-weight:800;color:var(--cyan)}
+.qtrim .qt-hint{margin:0.375rem 0 0;font-size:1rem;color:var(--dim)}
 .qa{display:flex;gap:0.375rem;margin-top:0.375rem}.cardv .qa{margin-top:0.5rem}
 .qa button{flex:none;width:2.125rem;height:2.125rem;border-radius:0.625rem;background:var(--panel2);border:0.125rem solid var(--border);display:flex;align-items:center;justify-content:center;outline:none}
 .qa button .ic{font-size:1.25rem}.qa button:hover:not(:disabled){border-color:var(--cyan)}.qa button:focus-visible{box-shadow:0 0 0 0.1875rem var(--cyan)}
@@ -494,6 +518,7 @@ body:not(.m-karaoke) #ledPrev.ar{width:clamp(3rem,calc(var(--lay-pw,10rem) * 9 /
 .ledcell.full.th{color:#fff;text-shadow:0 0.0625rem 0.1875rem #000;aspect-ratio:auto}   /* .th chung của thẻ bài có aspect-ratio 16/9: không cho áp vào ô lưới (ô fx cao 15.875rem đè ô dưới) */
 .ledcell.full .ci{flex:none}.ledcell.full .cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ledcell.miss{border-color:var(--red);color:var(--red)}.ledcell.miss .cn{text-decoration:line-through}
+.ledcell.camlost{border-color:var(--red);color:var(--red)}
 .ledcell .cm{position:absolute;right:0.25rem;bottom:0.125rem;padding:0 0.375rem;border-radius:0.375rem;background:var(--red);color:#fff;font-size:0.75rem;font-weight:800}
 .ledcell[draggable=true]{cursor:grab}.ledcell.dragging{opacity:.4}
 .ledb{flex:none;height:4rem;padding:0 1.375rem;border-radius:0.875rem;background:var(--panel2);border:0.125rem solid var(--border);font-size:1.25rem;font-weight:800;white-space:nowrap}
@@ -853,3 +878,80 @@ body:not(.m-karaoke) .right{scrollbar-width:thin;scrollbar-color:var(--border) t
 .obbtn.ghost{background:transparent;color:var(--muted)}
 .obbtn[hidden]{display:none}
 .obbtn:focus-visible{outline:0.1875rem solid #ffb300;outline-offset:0.125rem}
+
+/* U8.2 — hộp «⚙ Cài đặt nguồn» của clip + nút ⚙ và chấm nhóm màu trên ô */
+.ledcell.full .csrc{flex:none;width:1.875rem;height:2.125rem;border-radius:0.5rem;background:#0006;color:inherit;font-size:1.0625rem;font-weight:800;line-height:1}
+.ledcell.full .csrc:hover{background:var(--hov2)}
+.ledcell.full .ctg{position:absolute;right:0.375rem;top:0.25rem;width:0.75rem;height:0.75rem;border-radius:50%;border:0.125rem solid #000a;pointer-events:none;z-index:1}
+.dlg.clipsrc{min-width:47.5rem;max-width:60rem}
+.clipsrc .cs-h{display:flex;align-items:center;gap:0.875rem;margin:0 0 0.25rem}
+.clipsrc .cs-type{padding:0.125rem 0.75rem;border-radius:62.4375rem;background:var(--panel2);border:0.125rem solid var(--border);color:var(--cyan);font-size:1.125rem;font-weight:800}
+.clipsrc .cs-title{margin:0 0 0.75rem;font-size:1.25rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clipsrc .cs-tabs{display:flex;gap:0.375rem;border-bottom:0.125rem solid var(--border);margin-bottom:0.875rem}
+.clipsrc .cs-tab{padding:0.5rem 1.125rem;border-radius:0.625rem 0.625rem 0 0;font-size:1.25rem;font-weight:800;color:var(--muted);background:transparent}
+.clipsrc .cs-tab[aria-selected=true]{color:var(--fg);background:var(--panel2);box-shadow:inset 0 -0.1875rem 0 var(--cyan)}
+.clipsrc .cs-row{display:flex;align-items:center;gap:1rem;margin:0.625rem 0}
+.clipsrc .cs-l{flex:none;width:15.625rem;font-size:1.25rem;font-weight:700;color:var(--txt2)}
+.clipsrc .cs-in{flex:1;min-width:0;font-size:1.375rem}
+.clipsrc .cs-radios{display:flex;flex-wrap:wrap;gap:0.5rem}
+.clipsrc .cs-r{padding:0.5rem 0.875rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);font-size:1.125rem;font-weight:700;color:inherit}
+.clipsrc .cs-r[aria-checked=true]{border-color:var(--cyan);color:var(--cyan);background:var(--hov2)}
+.clipsrc .cs-tags{display:flex;gap:0.5rem}
+.clipsrc .cs-tag{width:2.5rem;height:2.5rem;border-radius:50%;border:0.1875rem solid var(--border);background:var(--tg,var(--panel2));color:var(--muted);font-size:1.125rem;font-weight:800}
+.clipsrc .cs-tag[aria-checked=true]{border-color:#fff;box-shadow:0 0 0 0.1875rem var(--cyan)}
+.clipsrc .cs-range{flex:1;min-width:0;width:auto}
+.clipsrc .cs-vo{width:4rem;text-align:right;font-size:1.25rem;font-weight:800;color:var(--cyan)}
+.clipsrc .cs-hint{margin:-0.25rem 0 0.375rem 16.625rem;font-size:1rem;color:var(--dim)}
+.clipsrc .cs-checks{gap:0.75rem;flex-wrap:wrap}
+.clipsrc .cs-chk{display:flex;align-items:center;gap:0.625rem;padding:0.5rem 1rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);font-size:1.25rem;font-weight:700;color:inherit}
+.clipsrc .cs-chk[aria-checked=true]{border-color:var(--cyan)}
+.clipsrc .cs-box{display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;border-radius:0.375rem;border:0.125rem solid var(--line2);font-size:1.125rem;font-weight:900;color:var(--cyan)}
+.clipsrc .cs-rs{flex:none;width:2.75rem;height:2.5rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);color:inherit;font-size:1.25rem;font-weight:800}
+.clipsrc .cs-rs:disabled{opacity:.35}
+.clipsrc .cs-rs:not(:disabled):hover{background:var(--hov2)}
+.clipsrc .cs-checks .dbtn:disabled{opacity:.45}
+.clipsrc .cs-time{flex:none;width:8.25rem;text-align:center;font-variant-numeric:tabular-nums}
+.clipsrc .cs-info{margin:0 0 0.625rem;font-size:1.125rem;font-weight:700;color:var(--muted)}
+.clipsrc .cs-len{width:auto;min-width:6rem;text-align:left}
+.clipsrc .cs-sub{margin:0.625rem 0 0.125rem;font-size:1.125rem;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.clipsrc .cs-sub:first-child{margin-top:0}
+.clipsrc .cs-color{flex:none;width:4rem;height:2.5rem;padding:0.125rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);cursor:pointer}
+.clipsrc .cs-hex{width:6rem;text-align:left}
+.clipsrc .cs-comp{gap:0.625rem}
+.clipsrc .cs-lsel{flex:none;width:9.375rem;min-width:0}
+.clipsrc .cs-csel{flex:1;min-width:0}
+.clipsrc .cs-empty{margin:0.375rem 0 0.625rem;font-size:1.25rem;color:var(--dim)}
+.clipsrc .cs-warn{margin:0 0 0.625rem;padding:0.5rem 0.875rem;border-radius:0.625rem;border:0.125rem solid var(--red);color:#ffb4b4;background:rgba(255,23,68,.12);font-size:1.125rem;font-weight:700}
+/* U19.1: phóng to khung Program / Preview. Nút kính lúp chỉ có ở FULL/SMIX (Program: class led-only; Preview nằm trong Bàn LED = full-only). Khung phóng giữ nguyên node, chỉ đổi vị trí/cỡ (--zoom-w/--zoom-h do zoompanel.js đặt). */
+.zoombtn{position:absolute;z-index:4;right:0.375rem;top:0.375rem;width:2.25rem;height:2.25rem;border-radius:1.125rem;background:#0009;border:0.125rem solid #fff5;color:#fff;display:flex;align-items:center;justify-content:center;opacity:.55}
+.zoombtn .ic{font-size:1.25rem}.zoombtn:hover,.zoombtn:focus-visible,.zoombtn[aria-pressed=true]{opacity:1}
+#ledPrev .zoombtn{width:1.625rem;height:1.625rem;border-radius:0.8125rem;right:0.25rem;top:0.25rem}#ledPrev .zoombtn .ic{font-size:0.9375rem}
+.vbox.full .zoombtn{display:none}
+.zoomshade{position:fixed;inset:0;z-index:140;background:#000d;cursor:zoom-out}
+.zoomshade[hidden]{display:none}
+.zoomshade::after{content:attr(data-name) "  ·  Esc hoặc bấm nền để thu nhỏ";position:absolute;left:0;right:0;top:0.75rem;text-align:center;color:#fff;font-size:1.25rem;font-weight:700;letter-spacing:0.0625rem}
+body #vbox.zoomed,body #ledPrev.zoomed{position:fixed!important;inset:auto!important;left:50%!important;top:50%!important;width:var(--zoom-w)!important;height:var(--zoom-h)!important;transform:translate(-50%,-50%)!important;z-index:150!important;border-radius:0.75rem;box-shadow:0 0 0 0.1875rem var(--cyan),0 1.25rem 5rem #000}
+body #vbox.zoomed .zoombtn,body #ledPrev.zoomed .zoombtn{width:2.75rem;height:2.75rem;border-radius:1.375rem;opacity:1}
+body #vbox.zoomed .zoombtn .ic,body #ledPrev.zoomed .zoombtn .ic{font-size:1.5rem}
+body #ledPrev.zoomed .ledprevname{font-size:1.25rem;padding:0.375rem 0.875rem}
+
+/* U19.2c — hộp Chat với điện thoại remote (FULL/SMIX; KARAOKE không có, R15). Dựng bằng JS ở renderer/chatui.js. */
+.chatbox{position:fixed;right:1.5rem;bottom:3.5rem;z-index:130;width:23.75rem;max-width:calc(100vw - 3rem);height:27.5rem;max-height:calc(100vh - 7.5rem);display:flex;flex-direction:column;background:var(--pop);color:var(--fg);border:0.125rem solid var(--border);border-radius:1rem;box-shadow:0 0.75rem 2.5rem var(--shd,#0009)}
+.chatbox[hidden],body.m-karaoke .chatbox{display:none}
+.chathead{display:flex;align-items:center;gap:0.5rem;padding:0.625rem 0.875rem;border-bottom:0.0625rem solid var(--border)}
+.chathead b{flex:1;font-size:1rem}
+.chatx{width:2rem;height:2rem;border-radius:1rem;border:0;background:var(--ov2,#ffffff14);color:var(--fg);font-size:0.9375rem}
+.chatx:hover,.chatx:focus-visible{background:var(--hov2,#ffffff26)}
+.chatlog{flex:1;min-height:0;overflow-y:auto;padding:0.625rem 0.75rem;display:flex;flex-direction:column;gap:0.5rem}
+.chatempty{margin:auto;padding:0 1.125rem;text-align:center;color:var(--muted);font-size:0.875rem;line-height:1.5}
+.chatmsg{max-width:86%;padding:0.375rem 0.625rem;border-radius:0.75rem;background:var(--panel2);align-self:flex-start;overflow-wrap:anywhere}
+.chatmsg.me{align-self:flex-end;background:var(--cyan);color:#06121c}
+.chatmeta{font-size:0.6875rem;opacity:.7;margin-bottom:0.125rem}
+.chattxt{font-size:0.9375rem;line-height:1.35}
+.chathint{padding:0.25rem 0.875rem;font-size:0.7188rem;color:var(--muted)}
+.chatrow{display:flex;gap:0.5rem;padding:0.625rem 0.75rem;border-top:0.0625rem solid var(--border)}
+.chatin{flex:1;min-width:0;padding:0.5rem 0.625rem;border-radius:0.625rem;border:0.125rem solid var(--border);background:var(--panel2);color:var(--fg);font:inherit}
+.chatsend{padding:0.5rem 1rem;border-radius:0.625rem;border:0;background:var(--cyan);color:#06121c;font-weight:700}
+.mitem .chatbadge{display:inline-block;min-width:1.125rem;margin-left:0.5rem;padding:0 0.3125rem;border-radius:0.5625rem;background:var(--red);color:#fff;font-size:0.6875rem;line-height:1.125rem;text-align:center;vertical-align:middle}
+.mitem .chatbadge[hidden]{display:none}
+#prepBtn[data-unread]::after{content:attr(data-unread);display:inline-block;min-width:1.125rem;margin-left:0.375rem;padding:0 0.3125rem;border-radius:0.5625rem;background:var(--red);color:#fff;font-size:0.6875rem;line-height:1.125rem;text-align:center;vertical-align:middle}

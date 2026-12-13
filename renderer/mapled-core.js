@@ -8,8 +8,14 @@
  *   ytpMapLed.snapMove(r, targets, thr) / snapResize(r, handle, targets, thr, size)
  *   ytpMapLed.newZone(zones, size) / newZoneId(zones) / newMapId(maps, rnd) / newMapName(maps)
  *   ytpMapLed.keyStep(key, shift, alt)               phím mũi tên -> { dx, dy, resize }
+ *   ytpMapLed.splitZones(kind, size, opts) / applySplit(draft, kind, opts)   U7.2: chia nhanh Cánh–Giữa–Cánh · Trái–Phải · Dải chữ dưới · Lưới cột × hàng
+ *   ytpMapLed.alignZones / distributeZones / moveGroup / pickRect / bbox      U7.3.b: căn, phân bố đều, dời nhóm, chọn khung
+ *   ytpMapLed.shapeOf(z) / ZONE_SHAPES                U7.4: hình của vùng (rect = mặc định; xem renderer/zoneshape.js)
+ *   ytpMapLed.histNew / histPush / histUndo / histRedo / snapOf / snapParse     U7.3.b: Hoàn tác / Làm lại
  */
 (function (root) {
+  const ZS = (typeof module !== 'undefined' && module.exports) ? require('./zoneshape') : root.sledZoneShape;   // U7.4: hình của vùng
+  const shapeOf = z => (ZS && z ? ZS.normShape(z.shape) : 'rect');
   const MIN_ZONE = 16, MAX_ZONES = 12, MAX_MAPS = 10, NAME_MAX = 30;
   const CANVAS_MIN = 16, CANVAS_MAX_W = 16384, CANVAS_MAX_H = 8192, CANVAS_MAX_AREA = 7680 * 4320;
   const ID_OK = /^[A-Za-z0-9_-]{1,24}$/;
@@ -130,7 +136,12 @@
     return { id: newMapId(maps, rnd), name: newMapName(maps), canvas: size, zones: [{ id: 'z_full', name: 'Toàn màn', x: 0, y: 0, w: size.w, h: size.h }] };
   }
   /** Sao chép sâu một Map thành bản nháp (không dùng chung tham chiếu với dữ liệu từ main). */
-  const draftOf = m => ({ id: m.id, name: m.name, canvas: { w: m.canvas.w, h: m.canvas.h }, zones: m.zones.map(z => ({ id: z.id, name: z.name, x: z.x, y: z.y, w: z.w, h: z.h })) });
+  /** U7.8 — chế độ nội dung: 'zones' Theo vùng (mặc định, không ghi) · 'span' Trải dài (cùng luật main/outputs.js). */
+  const CONTENT_MODES = [{ id: 'zones', name: 'Theo vùng' }, { id: 'span', name: 'Trải dài' }];
+  const normContent = v => (v === 'span' ? 'span' : 'zones');
+  /** Đặt chế độ nội dung cho bản nháp (trả bản mới; 'zones' = bỏ khoá content). */
+  const withContent = (d, v) => { const o = { ...d }; if (normContent(v) === 'span') o.content = 'span'; else delete o.content; return o; };
+  const draftOf = m => Object.assign(({ id: m.id, name: m.name, canvas: { w: m.canvas.w, h: m.canvas.h }, zones: m.zones.map(z => (shapeOf(z) === 'rect' ? { id: z.id, name: z.name, x: z.x, y: z.y, w: z.w, h: z.h } : { id: z.id, name: z.name, x: z.x, y: z.y, w: z.w, h: z.h, shape: shapeOf(z) })) }), m.content === 'span' ? { content: 'span' } : {});
   /** Đổi cỡ canvas của bản nháp: mọi vùng được kẹp lại cho vừa canvas mới. Cỡ không hợp lệ -> trả lại bản cũ. */
   function resizeCanvas(draft, w, h) {
     const size = normSize(w, h);
@@ -138,12 +149,190 @@
     return { ...draft, canvas: size, zones: draft.zones.map(z => clampZone(z, size)) };
   }
   /** Chuỗi chuẩn để so hai bản nháp (đã sửa hay chưa). Tên được cắt/gọn như main làm. */
-  const canon = d => JSON.stringify({ n: cleanName(d.name, ''), c: [d.canvas.w, d.canvas.h], z: d.zones.map(z => [z.id, cleanName(z.name, z.id), z.x, z.y, z.w, z.h]) });
+  const canon = d => JSON.stringify({ n: cleanName(d.name, ''), c: [d.canvas.w, d.canvas.h], z: d.zones.map(z => (shapeOf(z) === 'rect' ? [z.id, cleanName(z.name, z.id), z.x, z.y, z.w, z.h] : [z.id, cleanName(z.name, z.id), z.x, z.y, z.w, z.h, shapeOf(z)])), ...(d.content === 'span' ? { k: 'span' } : {}) });
   /** Hệ số thu phóng để canvas nằm gọn trong khung rộng×cao (chừa lề), tối đa 1,5. */
   function fitScale(availW, availH, size) {
     if (!(availW > 0) || !(availH > 0)) return 0.1;
     return Math.max(0.02, Math.min(1.5, availW / size.w, availH / size.h));
   }
+
+  // ---------------------------------------------------------------- U7.2 — bộ chia nhanh
+  /** Các kiểu chia nhanh: Cánh–Giữa–Cánh · Trái–Phải · Dải chữ dưới · Lưới cột × hàng. */
+  const SPLIT_KINDS = Object.freeze(['wings', 'lr', 'bottom', 'grid']);
+  const SPLIT_DEFAULTS = Object.freeze({ wing: 0.2, left: 0.5, band: 0.15 });
+  const fracIn = (v, def, lo, hi) => { const n = num(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def; };
+  /** Mốc chia đều `total` điểm ảnh thành `parts` phần: [0, ..., total]. Phần dư rải đều nên các phần lệch nhau tối đa 1 px và khít kín. */
+  const cuts = (total, parts) => Array.from({ length: parts + 1 }, (_, i) => Math.round(i * total / parts));
+  /** Vùng nằm trong canvas, id z1..zn. `list` = [[tên, x, y, w, h], ...]. Có cạnh < MIN_ZONE -> null. */
+  function zonesOf(list) {
+    const out = list.map((q, i) => ({ id: 'z' + (i + 1), name: q[0], x: q[1], y: q[2], w: q[3], h: q[4] }));
+    return out.every(z => z.w >= MIN_ZONE && z.h >= MIN_ZONE) ? out : null;
+  }
+  /**
+   * Chia canvas thành các vùng KHÍT KÍN, không chồng nhau (tổng diện tích = canvas).
+   *   splitZones('wings',  size, { wing: 0.2 })        3 vùng: Cánh trái | Giữa | Cánh phải, mỗi cánh `wing` bề ngang (5%…45%)
+   *   splitZones('lr',     size, { left: 0.5 })        2 vùng: Trái | Phải, Trái chiếm `left` (10%…90%)
+   *   splitZones('bottom', size, { band: 0.15 })       2 vùng: Hình chính (trên) + Dải chữ (dưới, `band` bề cao, 5%…50%)
+   *   splitZones('grid',   size, { cols, rows })       cols × rows ô (số nguyên ≥ 1), tổng ≤ MAX_ZONES, đánh tên "Ô hàng.cột"
+   * Trả { ok, zones, error }: error 'KIND' (kiểu lạ) | 'SIZE' (canvas hỏng) | 'BAD' (cột/hàng không phải số nguyên ≥ 1) | 'TOO_MANY' (quá MAX_ZONES) | 'SMALL' (có vùng < MIN_ZONE).
+   */
+  function splitZones(kind, size, opts) {
+    const fail = error => ({ ok: false, zones: [], error });
+    const sz = size && normSize(size.w, size.h);
+    if (!SPLIT_KINDS.includes(kind)) return fail('KIND');
+    if (!sz) return fail('SIZE');
+    const o = opts && typeof opts === 'object' ? opts : {};
+    let list;
+    if (kind === 'wings') {
+      const wing = Math.max(MIN_ZONE, Math.round(sz.w * fracIn(o.wing, SPLIT_DEFAULTS.wing, 0.05, 0.45))), mid = sz.w - 2 * wing;
+      list = [['Cánh trái', 0, 0, wing, sz.h], ['Giữa', wing, 0, mid, sz.h], ['Cánh phải', wing + mid, 0, wing, sz.h]];
+    } else if (kind === 'lr') {
+      const l = Math.max(MIN_ZONE, Math.round(sz.w * fracIn(o.left, SPLIT_DEFAULTS.left, 0.1, 0.9)));
+      list = [['Trái', 0, 0, l, sz.h], ['Phải', l, 0, sz.w - l, sz.h]];
+    } else if (kind === 'bottom') {
+      const band = Math.max(MIN_ZONE, Math.round(sz.h * fracIn(o.band, SPLIT_DEFAULTS.band, 0.05, 0.5))), top = sz.h - band;
+      list = [['Hình chính', 0, 0, sz.w, top], ['Dải chữ', 0, top, sz.w, band]];
+    } else {
+      const cols = num(o.cols), rows = num(o.rows);
+      if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1) return fail('BAD');
+      if (cols * rows > MAX_ZONES) return fail('TOO_MANY');
+      const xs = cuts(sz.w, cols), ys = cuts(sz.h, rows);
+      list = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) list.push(['Ô ' + (r + 1) + '.' + (c + 1), xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r]]);
+    }
+    const zones = zonesOf(list);
+    return zones ? { ok: true, zones, error: null } : fail('SMALL');
+  }
+  /** Bản nháp chỉ có một vùng phủ kín canvas (chưa vẽ gì): chia nhanh không làm mất công sức nên không cần hỏi lại. */
+  const isPristine = d => !!d && d.zones.length === 1 && d.zones[0].x === 0 && d.zones[0].y === 0 && d.zones[0].w === d.canvas.w && d.zones[0].h === d.canvas.h;
+  /** Thay toàn bộ vùng của bản nháp bằng kết quả chia nhanh; canvas, tên, id Map giữ nguyên. Lỗi thì trả lại đúng bản cũ. */
+  function applySplit(draft, kind, opts) {
+    const r = splitZones(kind, draft.canvas, opts);
+    return r.ok ? { ok: true, draft: { ...draft, zones: r.zones }, error: null } : { ok: false, draft, error: r.error };
+  }
+  /** Câu báo lỗi chia nhanh cho người dùng. */
+  function splitError(code) {
+    return ({
+      KIND: 'Kiểu chia không hợp lệ.', SIZE: 'Cỡ canvas không hợp lệ.', BAD: 'Cột và hàng phải là số nguyên từ 1 trở lên.',
+      TOO_MANY: 'Cột × hàng không được quá ' + MAX_ZONES + ' vùng.', SMALL: 'Canvas quá nhỏ để chia: mỗi vùng phải từ ' + MIN_ZONE + ' điểm ảnh mỗi cạnh.'
+    })[code] || 'Không chia được.';
+  }
+
+  // ---------------------------------------------------------------- U7.3.a — công cụ xem: zoom, thước, lưới
+  /** Mức phóng to/thu nhỏ có sẵn (% so với điểm ảnh thật; 100 = 1:1). */
+  const ZOOM_LEVELS = Object.freeze([10, 25, 50, 75, 100, 150, 200, 300, 400, 800]);
+  const MAX_VIEW_PX = 32000;                    // cạnh dài nhất của khung xem (CSS px): trình duyệt vẽ canvas 8K ở 800% vẫn ổn
+  const GRID_STEPS = Object.freeze([0, 8, 16, 32]);   // 0 = tắt lưới
+  const RULER_STEPS = Object.freeze([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]);
+  /** Trần zoom (%) cho canvas này: không quá 800% và khung xem không dài quá MAX_VIEW_PX. */
+  const zoomMax = size => Math.max(10, Math.min(800, Math.floor(MAX_VIEW_PX * 100 / Math.max(1, size.w, size.h))));
+  /** Zoom (%) hợp lệ: số nguyên 10…trần của canvas; không phải số thì 100. */
+  function clampZoom(pct, size) {
+    const n = num(pct);
+    return Number.isFinite(n) ? clampInt(n, 10, zoomMax(size)) : 100;
+  }
+  /** Bấm + (dir > 0) hoặc − (dir < 0): mức có sẵn kế tiếp so với `curPct`; hết mức thì giữ mức cuối. */
+  function zoomStep(curPct, dir, size) {
+    const lv = ZOOM_LEVELS.filter(v => v <= zoomMax(size)), cur = Number.isFinite(num(curPct)) ? num(curPct) : 100;
+    if (dir > 0) return lv.find(v => v > cur + 0.5) || lv[lv.length - 1];
+    const lower = lv.filter(v => v < cur - 0.5); return lower.length ? lower[lower.length - 1] : lv[0];
+  }
+  /** Lưới hợp lệ: 0 (tắt), 8, 16 hoặc 32; giá trị lạ -> 0. */
+  const normGrid = v => (GRID_STEPS.includes(num(v)) ? num(v) : 0);
+  /** Bước thước (điểm ảnh canvas) để hai vạch cách nhau ít nhất `minGap` px trên màn hình; k = hệ số zoom (0,1 = 10%…). */
+  function rulerStep(k, minGap) {
+    const gap = Number.isFinite(num(minGap)) && num(minGap) > 0 ? num(minGap) : 60, kk = Number.isFinite(num(k)) && num(k) > 0 ? num(k) : 1;
+    return RULER_STEPS.find(s => s * kk >= gap) || RULER_STEPS[RULER_STEPS.length - 1];
+  }
+  /** Các vạch thước 0, step, 2·step… ≤ len. */
+  function rulerTicks(len, step) {
+    const out = [], n = Math.floor(Math.max(0, num(len) || 0) / Math.max(1, step));
+    for (let i = 0; i <= n && i <= 2000; i++) out.push(i * step);
+    return out;
+  }
+  const toGrid = (v, step) => Math.round(v / step) * step;
+  /** Dời vùng: góc trái-trên làm tròn vào lưới `step`; giữ cỡ, kẹp trong canvas. step = 0 -> giữ nguyên. */
+  function gridSnapMove(r, step, size) {
+    const s = normGrid(step); if (!s) return r;
+    return clampZone({ ...r, x: toGrid(r.x, s), y: toGrid(r.y, s) }, size);
+  }
+  /** Đổi cỡ: chỉ các mép ĐANG kéo ('n','s','e','w'…) làm tròn vào lưới; giữ MIN_ZONE và trong canvas. */
+  function gridSnapResize(r, handle, step, size) {
+    const s = normGrid(step), h = String(handle || ''); if (!s) return r;
+    let l = r.x, t = r.y, rt = r.x + r.w, b = r.y + r.h;
+    if (h.includes('w')) l = clampInt(toGrid(l, s), 0, rt - MIN_ZONE);
+    if (h.includes('e')) rt = clampInt(toGrid(rt, s), l + MIN_ZONE, size.w);
+    if (h.includes('n')) t = clampInt(toGrid(t, s), 0, b - MIN_ZONE);
+    if (h.includes('s')) b = clampInt(toGrid(b, s), t + MIN_ZONE, size.h);
+    return { ...r, x: l, y: t, w: rt - l, h: b - t };
+  }
+
+  // ---------------------------------------------------------------- U7.3.b — chọn nhiều, căn/phân bố đều, Hoàn tác/Làm lại
+  /** Khung bao (x, y, w, h) của các vùng có id trong `ids`; không có vùng nào -> null. */
+  function bbox(zones, ids) {
+    const set = new Set(ids), list = (zones || []).filter(z => set.has(z.id));
+    if (!list.length) return null;
+    const l = Math.min(...list.map(z => z.x)), t = Math.min(...list.map(z => z.y)), r = Math.max(...list.map(z => z.x + z.w)), b = Math.max(...list.map(z => z.y + z.h));
+    return { x: l, y: t, w: r - l, h: b - t };
+  }
+  /** Kiểu căn: 'left' | 'hcenter' | 'right' | 'top' | 'vmiddle' | 'bottom'. */
+  const ALIGN_KINDS = Object.freeze(['left', 'hcenter', 'right', 'top', 'vmiddle', 'bottom']);
+  /** Căn các vùng `ids` (≥ 2) theo khung bao của chúng; vùng khác giữ nguyên. Sai kiểu / < 2 vùng -> trả lại đúng mảng cũ. */
+  function alignZones(zones, ids, kind, size) {
+    const set = new Set(ids || []), bb = bbox(zones, ids);
+    if (!ALIGN_KINDS.includes(kind) || !bb || (zones || []).filter(z => set.has(z.id)).length < 2) return zones;
+    return zones.map(z => {
+      if (!set.has(z.id)) return z;
+      const n = { ...z };
+      if (kind === 'left') n.x = bb.x; else if (kind === 'right') n.x = bb.x + bb.w - z.w; else if (kind === 'hcenter') n.x = Math.round(bb.x + (bb.w - z.w) / 2);
+      else if (kind === 'top') n.y = bb.y; else if (kind === 'bottom') n.y = bb.y + bb.h - z.h; else n.y = Math.round(bb.y + (bb.h - z.h) / 2);
+      return clampZone(n, size);
+    });
+  }
+  /** Phân bố đều theo trục 'h' (ngang) hoặc 'v' (dọc): vùng đầu và cuối đứng yên, khoảng hở giữa các vùng bằng nhau (lệch tối đa 1 px do làm tròn). Cần ≥ 3 vùng. */
+  function distributeZones(zones, ids, axis, size) {
+    const set = new Set(ids || []), h = axis === 'h', list = (zones || []).filter(z => set.has(z.id));
+    if ((axis !== 'h' && axis !== 'v') || list.length < 3) return zones;
+    const pos = z => (h ? z.x : z.y), len = z => (h ? z.w : z.h);
+    const order = [...list].sort((a, b) => pos(a) - pos(b));
+    const first = order[0], last = order[order.length - 1], span = pos(last) + len(last) - pos(first);
+    const gap = (span - order.reduce((s, z) => s + len(z), 0)) / (order.length - 1), at = new Map();
+    let cur = pos(first);
+    order.forEach((z, i) => { at.set(z.id, i === order.length - 1 ? pos(last) : Math.round(cur)); cur += len(z) + gap; });
+    return zones.map(z => (at.has(z.id) ? clampZone(h ? { ...z, x: at.get(z.id) } : { ...z, y: at.get(z.id) }, size) : z));
+  }
+  /** Dời cả nhóm `ids` cùng (dx, dy): giữ nguyên vị trí tương đối, khung bao không ra ngoài canvas. */
+  function moveGroup(zones, ids, dx, dy, size) {
+    const bb = bbox(zones, ids); if (!bb) return zones;
+    const set = new Set(ids), ddx = clampInt(dx, -bb.x, size.w - bb.w - bb.x), ddy = clampInt(dy, -bb.y, size.h - bb.h - bb.y);
+    return zones.map(z => (set.has(z.id) ? { ...z, x: z.x + ddx, y: z.y + ddy } : z));
+  }
+  /** Chọn khung (kéo chuột trên nền): id các vùng giao với hình chữ nhật `rect` {x1, y1, x2, y2} (điểm ảnh canvas, thứ tự tuỳ ý). */
+  function pickRect(zones, rect) {
+    const x1 = Math.min(rect.x1, rect.x2), x2 = Math.max(rect.x1, rect.x2), y1 = Math.min(rect.y1, rect.y2), y2 = Math.max(rect.y1, rect.y2);
+    return (zones || []).filter(z => z.x < x2 && z.x + z.w > x1 && z.y < y2 && z.y + z.h > y1).map(z => z.id);
+  }
+  // Lịch sử Hoàn tác/Làm lại: lưu ảnh chụp (chuỗi JSON) của canvas + vùng; không lưu tên cấu hình, không lưu zoom/lưới/khoá.
+  const HIST_MAX = 100;
+  const histNew = () => ({ undo: [], redo: [] });
+  const snapOf = d => JSON.stringify({ c: [d.canvas.w, d.canvas.h], z: d.zones.map(z => (shapeOf(z) === 'rect' ? [z.id, z.name, z.x, z.y, z.w, z.h] : [z.id, z.name, z.x, z.y, z.w, z.h, shapeOf(z)])) });   // U7.4: hình ghi ở phần tử thứ 7, chỉ khi khác chữ nhật (ảnh chụp cũ vẫn đọc được)
+  /** Ảnh chụp -> { canvas, zones } hoặc null nếu hỏng. */
+  function snapParse(str) {
+    try {
+      const o = JSON.parse(str);
+      if (!o || !Array.isArray(o.c) || o.c.length !== 2 || !o.c.every(Number.isFinite) || !Array.isArray(o.z)) return null;
+      const zones = o.z.map(q => (Array.isArray(q) && typeof q[0] === 'string' && typeof q[1] === 'string' && q.length >= 6 && q.length <= 7 && q.slice(2, 6).every(Number.isFinite) ? (q[6] && ZS && ZS.normShape(q[6]) !== 'rect' ? { id: q[0], name: q[1], x: q[2], y: q[3], w: q[4], h: q[5], shape: ZS.normShape(q[6]) } : { id: q[0], name: q[1], x: q[2], y: q[3], w: q[4], h: q[5] }) : null));
+      return zones.every(Boolean) ? { canvas: { w: o.c[0], h: o.c[1] }, zones } : null;
+    } catch (e) { return null; }
+  }
+  /** Ghi trạng thái TRƯỚC khi sửa. Trùng ảnh chụp trên cùng thì bỏ qua. Sửa mới thì bỏ chuỗi Làm lại. Tối đa HIST_MAX bước. */
+  function histPush(h, snap) {
+    if (h.undo[h.undo.length - 1] !== snap) { h.undo.push(snap); if (h.undo.length > HIST_MAX) h.undo.shift(); }
+    h.redo.length = 0; return h;
+  }
+  /** Hoàn tác: trả ảnh chụp cần khôi phục (và cất trạng thái hiện tại `cur` vào chuỗi Làm lại); hết bước -> null. */
+  function histUndo(h, cur) { if (!h.undo.length) return null; const s = h.undo.pop(); h.redo.push(cur); return s; }
+  function histRedo(h, cur) { if (!h.redo.length) return null; const s = h.redo.pop(); h.undo.push(cur); return s; }
 
   /** 17.10 — như outputs.cropWarning nhưng chỉ lấy câu cảnh báo (cho bản nháp đang soạn): null nếu vừa/thiếu dữ liệu. */
   function cropText(size, display) {
@@ -159,7 +348,10 @@
   const api = {
     MIN_ZONE, MAX_ZONES, MAX_MAPS, NAME_MAX, ID_OK,
     normSize, clampZone, overlaps, overlapPairs, moveZone, resizeZone, snapTargets, snapMove, snapResize, keyStep, resizeByKey,
-    newZoneId, newZone, newMapId, newMapName, newDraft, draftOf, resizeCanvas, canon, fitScale, cleanName, cropText
+    newZoneId, newZone, newMapId, newMapName, newDraft, draftOf, resizeCanvas, canon, CONTENT_MODES, normContent, withContent, fitScale, cleanName, cropText,
+    SPLIT_KINDS, SPLIT_DEFAULTS, splitZones, isPristine, applySplit, splitError,
+    ZOOM_LEVELS, MAX_VIEW_PX, GRID_STEPS, RULER_STEPS, zoomMax, clampZoom, zoomStep, normGrid, rulerStep, rulerTicks, gridSnapMove, gridSnapResize,
+    ZONE_SHAPES: ZS ? ZS.SHAPES : [], shapeOf, ALIGN_KINDS, HIST_MAX, bbox, alignZones, distributeZones, moveGroup, pickRect, histNew, snapOf, snapParse, histPush, histUndo, histRedo
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ytpMapLed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

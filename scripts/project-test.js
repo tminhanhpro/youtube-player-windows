@@ -40,7 +40,7 @@ assert.deepEqual(P.collect(B), dataA, 'lưu → mở lại: dữ liệu giống 
 assert.equal(P.serialize(B, { name: 'Tiệc cưới Nam & Lan', now: NOW }), text, 'lưu lần hai ra cùng nội dung (ổn định)');
 // ---- 2) apply chỉ ghi 6 khoá
 assert.equal(B.raw.volume, 12); assert.equal(B.raw.quickPlayFx, 'fade'); assert.equal(B.raw.token, 'bí-mật', 'cài đặt khác nguyên vẹn');
-assert.deepEqual(Object.keys(B.raw).sort(), ['clips', 'decks', 'kmix', 'ledMaps', 'quickPlayFx', 'volume', 'token', 'tplEvent', 'tplUser'].sort(), 'chỉ thêm đúng 6 khoá');
+assert.deepEqual(Object.keys(B.raw).sort(), ['clips', 'decks', 'kmix', 'ledMaps', 'quickPlayFx', 'volume', 'token', 'tplEvent', 'tplUser', 'outputs'].sort(), 'chỉ thêm đúng 7 khoá');
 assert.throws(() => P.apply(mem(), null), /không hợp lệ/);
 
 // ---- 3) từ chối

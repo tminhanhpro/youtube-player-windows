@@ -2,23 +2,23 @@
 /**
  * GĐ21P.2 — TÌM ffmpeg + DỰNG DÒNG LỆNH PHÁT TRỰC TIẾP (logic thuần: mọi thứ ngoài — đĩa, PATH, chạy tiến trình — truyền vào `env`, test bằng node).
  *
- * Luồng hình: cửa sổ TV -> MediaRecorder (WebM vp8/vp9 + opus, bước 21P.3) -> stdin của ffmpeg -> x264 + aac -> FLV -> rtmp://a.rtmp.youtube.com/live2/<khoá>.
+ * Luồng hình: cửa sổ TV -> MediaRecorder (WebM vp8/vp9 + opus, bước 21P.3) -> stdin của ffmpeg -> x264 + aac -> FLV -> <máy chủ của đích>/<khoá> (YouTube · Facebook · RTMP khác; máy chủ chỉ lấy từ liveconf.TARGETS / normServer).
  * Không đóng gói ffmpeg kèm app (nặng 80–100 MB, x264 có ràng buộc GPL): người dùng chọn `ffmpeg.exe`, hoặc để vào `bin\`, hoặc có sẵn trong PATH.
  *
  *   findFfmpeg({ user, binDir, pathDirs, isWin, exists }) -> { ok:true, path, source:'user'|'bin'|'path' } | { ok:false, why:'usermissing'|'none', path? }
  *       Thứ tự: file người dùng chọn -> bin\ffmpeg.exe -> PATH. File người dùng chọn mà mất thì BÁO (không âm thầm dùng ffmpeg khác).
  *   parseProbe(versionText, encodersText) -> { version, h264, aac }
  *   encodeArgs({ kbps, fps, audio }) -> mảng đối số ffmpeg (KHÔNG có đích ra; không đi qua shell nên không có chuyện chèn lệnh)
- *   buildArgs({ kbps, fps, audio, key }) -> encodeArgs + ['-f','flv', 'rtmp://a.rtmp.youtube.com/live2/<khoá>']   (khoá là phần tử cuối cùng)
- *   describe(args) -> chuỗi để ghi log/hiện lỗi, khoá luôn bị thay bằng ***
- *   parseProgress(line) -> { frame, fps, kbps, speed } | null        classify(line) -> { code, msg, fatal } | null        load(speed) -> 'ok'|'slow'|'bad'
+ *   buildArgs({ kbps, fps, audio, key, server }) -> encodeArgs + ['-f','flv', '<server>/<khoá>']   (khoá là phần tử cuối cùng; `server` thiếu = YouTube; `server` phải là máy chủ sạch: ném lỗi nếu không)
+ *   describe(args) -> chuỗi để ghi log/hiện lỗi, khoá luôn bị thay bằng *** (mọi địa chỉ rtmp/rtmps, không riêng YouTube)
+ *   parseProgress(line) -> { frame, fps, kbps, speed } | null        classify(line, name?) -> { code, msg, fatal } | null  (name = tên đích để câu báo nói đúng nơi, mặc định «máy chủ phát»)        load(speed) -> 'ok'|'slow'|'bad'
  *   const lc = createLiveCmd(env)
  *   env = { conf (liveconf: get(), takeKey()), binDir() -> thư mục bin | null, pathDirs() -> [], isWin, exists(p) -> bool, run(file, args, timeoutMs) -> Promise<{ code, stdout, stderr }> }
  *   lc.check()          -> Promise<{ ok, why?, path, source, version, h264, aac }>     why: 'none'|'usermissing'|'run'|'noh264'|'noaac'   (path là đường dẫn ffmpeg, không phải bí mật)
- *   lc.prepare({audio}) -> Promise<{ ok:true, file, args, shown, source } | { ok:false, why:'nokey'|<why của check> }>   CHỈ cho bộ phát ở main (`args` chứa khoá); KHÔNG đưa vào `methods`
+ *   lc.prepare({audio}) -> Promise<{ ok:true, file, args, shown, source, name } | { ok:false, why:'nokey'|'noserver'|<why của check> }>   (noserver: đích «RTMP khác» chưa nhập địa chỉ)   CHỈ cho bộ phát ở main (`args` chứa khoá); KHÔNG đưa vào `methods`
  */
 const path = require('path');
-const { SERVER } = require('./liveconf');
+const { SERVER, TARGETS, normServer } = require('./liveconf');
 
 const RES_MAX_W = 1920, RES_MAX_H = 1080;   // YouTube Full HD; màn LED lớn hơn thì thu nhỏ (4,5 Mbps không đủ cho 4K)
 const AUDIO_KBPS = 128, AUDIO_HZ = 44100, GOP_SEC = 2;   // YouTube yêu cầu khung chính mỗi ≤ 4 giây (khuyến nghị 2)
@@ -67,11 +67,14 @@ function encodeArgs(o) {
 function buildArgs(o) {
   const k = o && typeof o.key === 'string' ? o.key : '';
   if (!/^[A-Za-z0-9_-]{4,100}$/.test(k)) throw new Error('khoá luồng không hợp lệ');   // khoá đi vào dòng lệnh: chỉ chữ/số/-/_ (liveconf đã lọc, kiểm lại lần nữa ở đây)
-  return encodeArgs(o).concat(['-f', 'flv', SERVER + '/' + k]);
+  const server = o && o.server != null ? o.server : SERVER;
+  if (typeof server !== 'string' || !server || normServer(server) !== server) throw new Error('máy chủ phát không hợp lệ');   // chỉ rtmp(s):// sạch, đã chuẩn hoá (không user@, ?, dấu cách…)
+  return encodeArgs(o).concat(['-f', 'flv', server + '/' + k]);
 }
 
 function describe(args) {
-  return (Array.isArray(args) ? args : []).map(x => String(x).replace(/(rtmps?:\/\/[^\s/]+\/live2\/)[^\s]+/gi, '$1***')).join(' ');
+  // địa chỉ đầy đủ rtmp(s)://…/<khoá>: thay đoạn cuối (khoá) bằng ***, bất kể máy chủ nào
+  return (Array.isArray(args) ? args : []).map(x => String(x).replace(/(rtmps?:\/\/[^\s]*\/)[^\s/]+/gi, '$1***')).join(' ');
 }
 
 /** "frame=  120 fps= 30 q=28.0 size=  1024kB time=00:00:04.00 bitrate=2097.2kbits/s speed=1.01x" */
@@ -87,15 +90,16 @@ function load(speed) { const s = Number(speed); return !Number.isFinite(s) || s 
 const RULES = [
   [/Unknown encoder 'libx264'|Encoder libx264 not found/i, 'noh264', 'ffmpeg này không có bộ mã hoá H.264 (libx264). Hãy dùng bản ffmpeg "full" hoặc "essentials".', true],
   [/Invalid data found when processing input|EBML header parsing failed|Error while decoding stream/i, 'badin', 'ffmpeg không đọc được hình từ cửa sổ LED.', true],
-  [/Could not resolve|Failed to resolve|getaddrinfo|Name or service not known|Network is unreachable|No route to host/i, 'net', 'Không nối được tới YouTube. Kiểm tra mạng Internet.', true],
-  [/Connection reset|Broken pipe|Error writing|av_interleaved_write_frame|Input\/output error|Connection timed out|Error muxing/i, 'drop', 'Mất kết nối tới YouTube giữa chừng.', true],
-  [/RTMP_Connect|rtmp.*(error|failed)|Handshake|Cannot open connection|Connection refused|Server returned [45]\d\d|Unknown error occurred|Error opening output/i, 'refused', 'YouTube không nhận luồng. Kiểm tra khoá luồng và buổi phát trực tiếp đã bật chưa.', true],
+  [/Could not resolve|Failed to resolve|getaddrinfo|Name or service not known|Network is unreachable|No route to host/i, 'net', 'Không nối được tới {n}. Kiểm tra mạng Internet.', true],
+  [/Connection reset|Broken pipe|Error writing|av_interleaved_write_frame|Input\/output error|Connection timed out|Error muxing/i, 'drop', 'Mất kết nối tới {n} giữa chừng.', true],
+  [/RTMP_Connect|rtmp.*(error|failed)|Handshake|Cannot open connection|Connection refused|Server returned [45]\d\d|Unknown error occurred|Error opening output/i, 'refused', '{n} không nhận luồng. Kiểm tra khoá luồng, địa chỉ máy chủ và buổi phát trực tiếp đã bật chưa.', true],
   [/non[- ]?monoton|Past duration .* too large|buffer underflow|Queue input is backward/i, 'timing', 'Hình/tiếng bị lệch nhịp (máy hơi chậm).', false]
 ];
-function classify(line) {
+function classify(line, name) {
   const s = String(line || '');
   if (!s.trim()) return null;
-  for (const [re, code, msg, fatal] of RULES) if (re.test(s)) return { code, msg, fatal };
+  const n = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : 'máy chủ phát';
+  for (const [re, code, msg, fatal] of RULES) if (re.test(s)) return { code, msg: msg.split('{n}').join(n), fatal };
   return null;
 }
 
@@ -119,8 +123,11 @@ function createLiveCmd(env) {
     if (!key) return { ok: false, why: 'nokey' };
     const c = await check(); if (!c.ok) return { ok: false, why: c.why };
     const cf = safe(() => env.conf.get(), {}) || {};
-    let args; try { args = buildArgs({ kbps: cf.kbps, fps: cf.fps, audio: o && o.audio, key }); } catch (e) { return { ok: false, why: 'nokey' }; }
-    return { ok: true, file: c.path, args, shown: describe(args), source: c.source };
+    const server = typeof env.conf.takeServer === 'function' ? safe(() => env.conf.takeServer(), '') : SERVER;   // conf cũ (không có takeServer) = YouTube
+    if (!server) return { ok: false, why: 'noserver' };
+    let args; try { args = buildArgs({ kbps: cf.kbps, fps: cf.fps, audio: o && o.audio, key, server }); } catch (e) { return { ok: false, why: typeof e.message === 'string' && /máy chủ/.test(e.message) ? 'noserver' : 'nokey' }; }
+    const name = TARGETS[cf.target] ? TARGETS[cf.target].name : TARGETS.youtube.name;
+    return { ok: true, file: c.path, args, shown: describe(args), source: c.source, name };
   }
   return { check, prepare };
 }

@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert');
+process.chdir(path.join(__dirname,'..'));
+const read=f=>fs.readFileSync(f,'utf8');
+const b=fs.readFileSync('build/icon.ico'),s=[];for(let i=0;i<b.readUInt16LE(4);i++)s.push(b[6+i*16]||256);
+assert.deepEqual(s.sort((a,c)=>a-c),[16,24,32,48,64,128,256]);
+const size=f=>{const p=fs.readFileSync(f);return p.readUInt32BE(16)+'x'+p.readUInt32BE(20);};
+assert.equal(size('build/icon.png'),'512x512');assert.equal(size('web/icon.png'),'512x512');assert.equal(size('web/icon-192.png'),'192x192');
+assert.equal(require('../package.json').build.win.icon,'build/icon.ico');
+console.log('icon-test: OK');

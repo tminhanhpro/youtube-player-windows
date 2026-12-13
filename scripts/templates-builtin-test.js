@@ -4,10 +4,17 @@
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const T = require('../main/templates');
+const G = require('./tpl-gen');   // U12.5: 12 mẫu do bộ sinh tạo (renderer/templates/<occasion>-<layout>-<palette>-<motif>.json)
 
 const ROOT = path.join(__dirname, '..', 'renderer'), SHOTS = path.join(__dirname, '..', 'docs', 'nghiem-thu');
-const IDS = ['vuquy-do-hy', 'tan-hon-vang', 'chao-mung-quy-khach', 'an-hoi-hong', 'dam-ngo-ruou-vang', 'dinh-hon-xanh-ngoc', 'gia-tien-nau-do', 'thanh-hon-xanh-navy', 'sinh-nhat-hong-kem', 'thoi-noi-xanh-nang', 'cam-on-do-vang'];
+const GEN = [...G.TRIAL, ...Object.values(G.LOTS).flat()].map(r => [r.occasion, r.layout, r.palette, r.motif].join('-'));   // 12 mẫu thử + các lô (U12.6: lô 1 = 20 mẫu)
+const IDS = [...GEN, 'vuquy-do-hy', 'tan-hon-vang', 'chao-mung-quy-khach', 'an-hoi-hong', 'dam-ngo-ruou-vang', 'dinh-hon-xanh-ngoc', 'gia-tien-nau-do', 'thanh-hon-xanh-navy', 'sinh-nhat-hong-kem', 'thoi-noi-xanh-nang', 'cam-on-do-vang'];
 const GROUPS = { 'vuquy-do-hy': 'Vu Quy', 'tan-hon-vang': 'Tân Hôn', 'chao-mung-quy-khach': 'Chào mừng', 'an-hoi-hong': 'Ăn Hỏi', 'dam-ngo-ruou-vang': 'Đạm Ngõ', 'dinh-hon-xanh-ngoc': 'Đính Hôn', 'gia-tien-nau-do': 'Gia Tiên', 'thanh-hon-xanh-navy': 'Thành Hôn', 'sinh-nhat-hong-kem': 'Sinh nhật', 'thoi-noi-xanh-nang': 'Thôi nôi', 'cam-on-do-vang': 'Cảm ơn' };
+for (const r of [...G.TRIAL, ...Object.values(G.LOTS).flat()]) GROUPS[[r.occasion, r.layout, r.palette, r.motif].join('-')] = G.OCCASIONS[r.occasion].group;
+// U12.6: càng nhiều mẫu càng lâu (> 5 phút) -> TPL_SLICE=k/n chỉ vẽ thật phần k trong n (mặc định 1/1 = tất cả); phần dữ liệu (node) luôn kiểm đủ
+const SL = (process.env.TPL_SLICE || '1/1').split('/').map(Number), ONLY = process.env.TPL_ONLY ? new RegExp(process.env.TPL_ONLY) : null;   // TPL_ONLY=regex chỉ vẽ thật các mẫu có id khớp (vd. lô mới); phần dữ liệu vẫn kiểm đủ
+const part = a => a.filter((_, i) => i % SL[1] === SL[0] - 1).filter(id => !ONLY || ONLY.test(id));
+const RIDS = part(IDS), RGEN = part(GEN);
 const KID = { 'sinh-nhat-hong-kem': 'Bé Bảo An', 'thoi-noi-xanh-nang': 'Bé Bảo An' };   // mẫu sinh nhật/thôi nôi dùng ô "Loại lễ" làm tên bé
 const evFor = (id, ev) => (KID[id] && ev.loaiLe ? { ...ev, loaiLe: KID[id] } : ev);
 const FULL = { loaiLe: 'Lễ Vu Quy', chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', ngay: '2026-12-20', gio: '10:30', diaDiem: 'Nhà hàng tiệc cưới Hoa Sen, 25 Nguyễn Huệ, TP. Bà Rịa',
@@ -55,6 +62,7 @@ console.log('16.5 ' + IDS.length + ' mẫu có sẵn: dữ liệu sạch, điề
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
     if (u === '/page.html') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><html><body style="margin:0;background:#222"><div id="box" style="position:fixed;left:0;top:0;width:1920px;height:1080px"></div></body></html>'); }
+    if (u === '/ui/fonts-user/user.css') { res.writeHead(200, { 'content-type': 'text/css' }); return res.end(''); }   // U12.2: trang tự nạp user.css (font của máy); bản thử không có font nạp
     const p = path.join(ROOT, u.replace(/^\/ui\//, ''));
     if (!u.startsWith('/ui/') || !p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(fs.readFileSync(p));
@@ -70,10 +78,10 @@ console.log('16.5 ' + IDS.length + ' mẫu có sẵn: dữ liệu sạch, điề
   const setBox = (w, h) => page.evaluate(([a, b]) => { const e = document.getElementById('box'); e.style.width = a + 'px'; e.style.height = b + 'px'; }, [w, h]);
   const notes = [];
 
-  for (const id of IDS) for (const [cn, ev] of Object.entries(CASES)) {
+  for (const id of RIDS) for (const [cn, ev] of Object.entries(CASES)) {
     const t = T.resolve(byId[id], evFor(id, ev));
     await setBox(1920, 1080);
-    await page.evaluate(() => { if (window.tp) window.tp.destroy(); window.tp = createTpl(document.getElementById('box'), { loop: false, seed: 5 }); });
+    await page.evaluate(() => { if (window.tp) window.tp.destroy(); window.tp = createTpl(document.getElementById('box'), { loop: false, seed: 5, animate: false }); });   // đo bố cục ở trạng thái cuối (U12.4b: animate:false); chuyển động kiểm riêng ở phần 3
     await page.evaluate(x => window.tp.apply(x), t);
     for (let si = 0; si < t.scenes.length; si++) {
       await page.evaluate(i => window.tp.go(i), si); await sleep(750);
@@ -102,12 +110,52 @@ console.log('16.5 ' + IDS.length + ' mẫu có sẵn: dữ liệu sạch, điề
   }
   if (notes.length) console.log('16.5 LƯU Ý (tên/địa chỉ quá dài, chỉ báo):\n  ' + notes.join('\n  '));
   // 1280×720: cùng mẫu, tỉ lệ co đúng, một ảnh mỗi mẫu
-  for (const id of IDS) {
+  for (const id of RIDS) {
     await setBox(1280, 720);
-    await page.evaluate(() => { if (window.tp) window.tp.destroy(); window.tp = createTpl(document.getElementById('box'), { loop: false, seed: 5 }); });
+    await page.evaluate(() => { if (window.tp) window.tp.destroy(); window.tp = createTpl(document.getElementById('box'), { loop: false, seed: 5, animate: false }); });
     await page.evaluate(x => window.tp.apply(x), T.resolve(byId[id], evFor(id, FULL))); await sleep(750);
     assert.ok(Math.abs(await page.evaluate(() => window.tp.scale()) - 1280 / 1920) < 1e-6, '1280×720: tỉ lệ 2/3');
     
+  }
+
+  // ---- 3) U12.5: mỗi mẫu do bộ sinh tạo phải CHUYỂN ĐỘNG thật (nền động + hiệu ứng chữ): 3 khung cách ~450 ms khác nhau từng đôi,
+  //         nền động đang chạy ≤ 30 FPS; ảnh nghiệm thu = chuỗi 3 khung ghép ngang (docs/nghiem-thu/u12.5-<id>-3khung.jpg)
+  {
+    const mp = await browser.newPage({ viewport: { width: 960, height: 540 } }); const merrors = [];
+    mp.on('pageerror', e => merrors.push(String(e)));
+    await mp.goto(base + '/page.html');
+    for (const f of ['fx-gen.js', 'fx-particles.js', 'fx-lot-cuoi.js', 'tpl.js']) await mp.addScriptTag({ url: base + '/ui/' + f });
+    await mp.evaluate(() => { const e = document.getElementById('box'); e.style.width = '960px'; e.style.height = '540px'; });
+    const pixDiff = async (a, b) => mp.evaluate(async ([x, y]) => {
+      const load = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+      const [ia, ib] = await Promise.all([load(x), load(y)]), c = document.createElement('canvas'); c.width = ia.width; c.height = ia.height;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(ia, 0, 0); const da = g.getImageData(0, 0, c.width, c.height).data; g.clearRect(0, 0, c.width, c.height); g.drawImage(ib, 0, 0); const db = g.getImageData(0, 0, c.width, c.height).data;
+      let n = 0; for (let i = 0; i < da.length; i += 4) if (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]) > 48) n++;
+      return n;
+    }, ['data:image/png;base64,' + a.toString('base64'), 'data:image/png;base64,' + b.toString('base64')]);
+    for (const id of RGEN) {
+      const t = T.resolve(byId[id], FULL);
+      await mp.evaluate(() => { if (window.tp) window.tp.destroy(); window.tp = createTpl(document.getElementById('box'), { loop: false, seed: 5 }); });
+      await mp.evaluate(x => window.tp.apply(x), t);
+      const shots = [];
+      await mp.waitForTimeout(400); shots.push(await mp.locator('#box').screenshot({ type: 'png' }));
+      await mp.waitForTimeout(450); shots.push(await mp.locator('#box').screenshot({ type: 'png' }));
+      await mp.waitForTimeout(450); shots.push(await mp.locator('#box').screenshot({ type: 'png' }));
+      const d01 = await pixDiff(shots[0], shots[1]), d12 = await pixDiff(shots[1], shots[2]), d02 = await pixDiff(shots[0], shots[2]);
+      assert.ok(d01 > 300 && d12 > 300 && d02 > 300, `${id}: 3 khung cách ~450 ms phải khác nhau (điểm ảnh khác: ${d01}/${d12}/${d02})`);
+      const amb = await mp.evaluate(() => window.tp.ambientInfo());
+      assert.ok(amb && amb.running && amb.fxId === byId[id].ambient.fxId, id + ': nền động đang chạy (' + JSON.stringify(amb) + ')');
+      assert.ok(amb.fps <= 31, id + ': nền động ≤ 30 FPS (đo ' + amb.fps + ')');
+      const hasAnim = await mp.evaluate(() => [...document.querySelectorAll('#box .tp-scene.on .tp-t')].length > 0);
+      assert.ok(hasAnim, id + ': cảnh 1 vẽ chữ');
+      // ghép 3 khung thành một ảnh JPEG (480×270 mỗi khung)
+      const sp = await browser.newPage({ viewport: { width: 1440, height: 270 } });
+      await sp.setContent('<body style="margin:0;display:flex;background:#111">' + shots.map(b => '<img style="width:480px;height:270px;display:block" src="data:image/png;base64,' + b.toString('base64') + '">').join('') + '</body>');
+      await sp.waitForTimeout(150); await sp.screenshot({ path: path.join(SHOTS, `u12.5-${id}-3khung.jpg`), type: 'jpeg', quality: 78 }); await sp.close();
+    }
+    assert.deepEqual(merrors, [], 'không lỗi trang khi chạy động: ' + merrors.join(' | '));
+    console.log('12.5 ' + GEN.length + ' mẫu sinh ra: nền động đang chạy ≤ 30 FPS, 3 khung cách ~450 ms khác nhau từng đôi; ảnh: docs/nghiem-thu/u12.5-*-3khung.jpg');
+    await mp.close();
   }
   console.log('16.5 vẽ thật 1920×1080 và 1280×720 (4 bộ dữ liệu × '+IDS.length+' mẫu × mọi cảnh): chữ không tràn, không chồng, đúng font; ảnh: docs/nghiem-thu/16.5-*.jpg');
   assert.deepEqual(errors, [], 'không có lỗi trang: ' + errors.join(' | '));

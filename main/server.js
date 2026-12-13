@@ -2,6 +2,9 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const remoteauth = require('./remoteauth');
+const remoteadmin = require('./remoteadmin');
 const { ApiError, constEq, parseVideoId, clean, norm, thumb } = require('./util');
 const chanSearch = require('./chansearch');
 const { Cats, Favs } = require('./data');
@@ -13,6 +16,9 @@ const REACT_IDS = require('./react-ids');
 const { Soundboard } = require('./sfx');
 
 const MIME = {
+  '.otf': 'font/otf',
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'
@@ -20,6 +26,13 @@ const MIME = {
 
 const REMOTE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.ytimg.com data:; " +
   "connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+
+// U16.2: đăng nhập PIN. Phiên Admin nằm trong RAM (tắt app/đổi token là mất), sống tối đa 8 giờ, tối đa 50 phiên.
+const ADMIN_TTL_MS = 8 * 3600 * 1000, MAX_SESSIONS = 50;
+const ADMIN_AREAS = new Set(['admin']);   // /api/admin/... cần PIN Admin (U16.5 thêm đường thật); mọi đường khác cần ≥ Operator
+// Trần toàn cục cho PIN sai (chống đổi địa chỉ để né khoá theo từng địa chỉ): 60 lần sai / 10 phút trên cả máy → khoá nhập PIN tới hết cửa sổ. Token QR không bị ảnh hưởng.
+const PIN_GLOBAL_MAX = 60, PIN_GLOBAL_WINDOW_MS = 600000;
+const COOKIE_FLAGS = '; HttpOnly; SameSite=Strict; Path=/';
 
 function isLoopback(ip) { return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'; }
 
@@ -29,6 +42,8 @@ class KaraokeServer {
    * extraRoutes: hàm (req,res,url) => boolean cho các đường nội bộ (proxy video...) — chỉ nhận từ localhost.
    */
   constructor(o) {
+    this.fontsDir = o.fontsDir || null;
+    this.imageFile = typeof o.imageFile === 'function' ? o.imageFile : null;   // U12.2b.d: id ảnh -> đường dẫn (kho ảnh Template)
     Object.assign(this, o);
     this.lastRemoteSeen = 0;
     this.failures = new Map();
@@ -41,15 +56,26 @@ class KaraokeServer {
     this.lastMsgAt = 0;
     this.port = 0;
     this.extraRoutes = o.extraRoutes || null;
+    this.isLocal = typeof o.isLocal === 'function' ? o.isLocal : isLoopback;   // chỉ test truyền vào để giả lập điện thoại; main.js không truyền
+    this.auth = remoteauth.createAuth({ getPins: () => this.settings.pins, getToken: () => this.settings.token });
+    this.sessions = new Map();     // sid -> { role, token, exp }
+    this.pinGlobal = [];           // thời điểm các lần nhập PIN sai gần đây
+    // U16.3a: máy chủ thứ hai chỉ để điện thoại vào (địa chỉ LAN). Tắt Remote = đóng máy chủ này; máy chủ chính (127.0.0.1) cho cửa sổ của app luôn chạy.
+    this.lan = null; this.lanHost = ''; this.lanPort = 0;
+    this.lanExtra = [];            // U16.4: máy chủ phụ cùng cổng ở địa chỉ khác (Bluetooth); {host, srv}
+    this.lanSockets = new Set();
+    this.seen = new Map();         // địa chỉ điện thoại -> thời điểm thấy gần nhất (đếm «Đang kết nối: N thiết bị»)
   }
 
-  async listen() {
+  /** Máy chủ chính. Mặc định nghe mọi địa chỉ (hành vi cũ, các test cũ dựa vào); main.js truyền { host: '127.0.0.1' } và để startRemote lo phần LAN. */
+  async listen(o) {
+    const host = o && typeof o.host === 'string' && o.host ? o.host : '0.0.0.0';
     for (let p = 8080; p <= 8099; p++) {
       try {
         await new Promise((resolve, reject) => {
           const srv = http.createServer((req, res) => this.handle(req, res));
           srv.once('error', reject);
-          srv.listen(p, '0.0.0.0', () => { srv.removeListener('error', reject); this.srv = srv; resolve(); });
+          srv.listen(p, host, () => { srv.removeListener('error', reject); this.srv = srv; resolve(); });
         });
         this.port = p;
         return p;
@@ -58,7 +84,60 @@ class KaraokeServer {
     throw new Error('Không còn cổng trống trong 8080..8099');
   }
 
-  close() { try { this.srv.close(); } catch (e) { /* ignore */ } }
+  /**
+   * U16.3a: bật nghe ở địa chỉ LAN. host = IPv4 của một bộ điều hợp; port = 0 (tự chọn: thử cổng chính trước rồi 8080..8099) hoặc 1024..65535.
+   * Mọi yêu cầu vào đây bị coi là điện thoại (không bao giờ là «localhost») nên luôn phải có token/PIN. Trả về cổng; cổng cố định bị chiếm thì ném lỗi EADDRINUSE.
+   */
+  async startRemote(host, port, extraHosts) {
+    await this.stopRemote();
+    if (typeof host !== 'string' || !host) throw new Error('Chưa có địa chỉ mạng');
+    const listenOn = (h, p) => new Promise((resolve, reject) => {
+      const s = http.createServer((req, res) => { req.viaLan = true; this.handle(req, res); });
+      s.on('connection', sock => { this.lanSockets.add(sock); sock.on('close', () => this.lanSockets.delete(sock)); });
+      s.once('error', reject);
+      s.listen(p, h, () => { s.removeListener('error', reject); s.on('error', () => { /* lỗi sau khi đã nghe: bỏ qua */ }); resolve(s); });
+    });
+    const tries = port ? [port] : [this.port, ...Array.from({ length: 20 }, (_, i) => 8080 + i)].filter((v, i, a) => v && a.indexOf(v) === i);
+    let lastErr = null;
+    for (const p of tries) {
+      try {
+        const srv = await listenOn(host, p);
+        this.lan = srv; this.lanHost = host; this.lanPort = p;
+        // U16.4: nghe thêm cùng cổng ở các địa chỉ phụ (Bluetooth). Không nghe được ở địa chỉ nào thì bỏ qua địa chỉ đó, không làm hỏng Remote chính.
+        for (const h of Array.isArray(extraHosts) ? extraHosts : []) {
+          if (typeof h !== 'string' || !h || h === host || this.lanExtra.some(x => x.host === h)) continue;
+          try { this.lanExtra.push({ host: h, srv: await listenOn(h, p) }); } catch (e) { /* bỏ qua */ }
+        }
+        return p;
+      } catch (e) { lastErr = e; if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') break; }
+    }
+    throw lastErr || new Error('Không mở được cổng');
+  }
+
+  /** Tắt nghe LAN: đóng máy chủ và ngắt mọi kết nối đang mở (điện thoại thấy ngay mất kết nối). Gọi nhiều lần vẫn an toàn. */
+  async stopRemote() {
+    const srv = this.lan, extra = this.lanExtra;
+    this.lan = null; this.lanHost = ''; this.lanPort = 0; this.lanExtra = [];
+    this.seen.clear();
+    for (const s of Array.from(this.lanSockets)) { try { s.destroy(); } catch (e) { /* bỏ qua */ } }
+    this.lanSockets.clear();
+    for (const x of extra) await new Promise(r => { try { x.srv.close(() => r()); } catch (e) { r(); } });
+    if (srv) await new Promise(r => { try { srv.close(() => r()); } catch (e) { r(); } });
+  }
+
+  remoteState() {
+    return { on: !!this.lan, host: this.lanHost, port: this.lanPort, extra: this.lanExtra.map(x => x.host), clients: require('./remotecfg').countClients(this.seen, Date.now()) };
+  }
+
+  /** «Ngắt tất cả»: thu hồi phiên Admin, đóng mọi kết nối đang mở, quên danh sách thiết bị. Đổi token do main.js làm (resetPairing). */
+  disconnectAll() {
+    this.revokeSessions();
+    this.seen.clear();
+    for (const s of Array.from(this.lanSockets)) { try { s.destroy(); } catch (e) { /* bỏ qua */ } }
+    this.lanSockets.clear();
+  }
+
+  close() { try { this.srv.close(); } catch (e) { /* ignore */ } this.stopRemote().catch(() => {}); }
 
   // ---------------------------------------------------------------- tiện ích
   sendJson(res, status, obj, extra) {
@@ -80,11 +159,58 @@ class KaraokeServer {
     if (!f.startsWith(path.normalize(dir + path.sep))) throw new ApiError(404, 'NOT_FOUND', 'Not found');
     return f;
   }
-  cookieToken(req) {
+  cookie(req, name) {
     const c = req.headers.cookie;
     if (!c) return null;
-    for (const p of c.split(';')) { const t = p.trim(); if (t.startsWith('kt=')) return t.slice(3); }
+    for (const p of c.split(';')) { const t = p.trim(); if (t.startsWith(name + '=')) return t.slice(name.length + 1); }
     return null;
+  }
+  cookieToken(req) { return this.cookie(req, 'kt'); }
+  // U16.2: phiên Admin (cookie ks) chỉ có hiệu lực khi token hiện tại vẫn là token lúc đăng nhập (đổi/ngắt ghép nối thì mất quyền Admin)
+  newSession(role) {
+    const now = Date.now();
+    for (const [k, v] of this.sessions) if (v.exp <= now) this.sessions.delete(k);
+    while (this.sessions.size >= MAX_SESSIONS) this.sessions.delete(this.sessions.keys().next().value);
+    const sid = crypto.randomBytes(24).toString('base64url');
+    this.sessions.set(sid, { role, token: this.settings.token, exp: now + ADMIN_TTL_MS });
+    return sid;
+  }
+  sessionRole(req) {
+    const sid = this.cookie(req, 'ks'); if (!sid) return null;
+    const v = this.sessions.get(sid);
+    if (!v) return null;
+    if (v.exp <= Date.now() || v.token !== this.settings.token) { this.sessions.delete(sid); return null; }
+    return v.role;
+  }
+  /** Vai trò của một yêu cầu: máy tính (localhost) = admin; token đúng = operator, hoặc admin nếu có phiên Admin hợp lệ; còn lại null. */
+  roleOf(req, tokenOk, local) {
+    if (local) return 'admin';
+    if (!tokenOk) return null;
+    return this.sessionRole(req) === 'admin' ? 'admin' : 'operator';
+  }
+  /** Thu hồi mọi phiên Admin (U16.3 «Ngắt tất cả», đổi PIN). */
+  revokeSessions() { this.sessions.clear(); }
+  async login(req, res, method, ip) {
+    if (method !== 'POST') throw new ApiError(404, 'NOT_FOUND', 'Not found');
+    const origin = req.headers.origin;
+    if (origin && origin !== 'http://' + req.headers.host) throw new ApiError(403, 'BAD_ORIGIN', 'Bad origin');
+    const b = await this.readBody(req);
+    const pin = typeof b.pin === 'string' ? b.pin.trim() : '';
+    if (!remoteauth.PIN_RE.test(pin)) throw new ApiError(400, 'INVALID_PIN', 'PIN must be 6 digits');   // gõ thiếu số: không tính là nhập sai
+    const now = Date.now();
+    this.pinGlobal = this.pinGlobal.filter(t => now - t < PIN_GLOBAL_WINDOW_MS);
+    const locked = sec => this.sendJson(res, 429, { error: { code: 'LOCKED', message: 'Too many wrong PINs' }, retryAfter: sec }, { 'retry-after': String(sec) });
+    if (this.pinGlobal.length >= PIN_GLOBAL_MAX) return locked(Math.max(1, Math.ceil((this.pinGlobal[0] + PIN_GLOBAL_WINDOW_MS - now) / 1000)));
+    const r = this.auth.check({ ip, pin });
+    if (r.ok) {
+      const cookies = ['kt=' + this.settings.token + COOKIE_FLAGS + '; Max-Age=2592000'];
+      cookies.push(r.role === 'admin' ? 'ks=' + this.newSession('admin') + COOKIE_FLAGS + '; Max-Age=' + (ADMIN_TTL_MS / 1000) : 'ks=' + COOKIE_FLAGS + '; Max-Age=0');
+      return this.sendJson(res, 200, { ok: true, role: r.role }, { 'set-cookie': cookies });
+    }
+    if (r.reason === 'BAD_PIN') this.pinGlobal.push(now);
+    if (r.locked) return locked(Math.max(1, r.retryAfter));
+    if (r.reason === 'NO_PINS') throw new ApiError(503, 'NO_PINS', 'PIN login is not available');
+    throw new ApiError(401, 'BAD_PIN', 'Wrong PIN');
   }
   tokenOf(req, url) {
     const q = url.searchParams.get('token');
@@ -136,10 +262,12 @@ class KaraokeServer {
     const uri = url.pathname;
     const method = req.method;
     const ip = req.socket.remoteAddress || '?';
-    const local = isLoopback(ip);
+    const local = !req.viaLan && this.isLocal(ip);   // U16.3a: cổng LAN không bao giờ coi ai là localhost
 
     // Cửa sổ của chính app (localhost): giao diện + đường nội bộ, không cần token
     if (local && (uri.startsWith('/ui/') || uri.startsWith('/internal/'))) {
+      if (this.fontsDir && uri.startsWith('/ui/fonts-user/')) return this.sendFile(res, this.safeJoin(this.fontsDir, uri.slice(15)), { 'cache-control': 'no-store' });
+      if (this.imageFile && uri.startsWith('/ui/tplimg/')) { const f = this.imageFile(uri.slice(11)); if (!f) throw new ApiError(404, 'NOT_FOUND', 'Not found'); return this.sendFile(res, f, { 'cache-control': 'no-store' }); }   // U12.2b.d: chỉ id đúng dạng có trong kho
       if (uri.startsWith('/ui/')) return this.sendFile(res, this.safeJoin(this.uiDir, uri.slice(4)), { 'cache-control': 'no-store' });
       if (this.extraRoutes && await this.extraRoutes(req, res, url)) return;
       throw new ApiError(404, 'NOT_FOUND', 'Not found');
@@ -155,40 +283,76 @@ class KaraokeServer {
     if (uri === '/manifest.webmanifest') return this.sendFile(res, path.join(this.webDir, 'manifest.webmanifest'));
     if (uri === '/favicon.ico') return this.sendFile(res, path.join(this.webDir, 'icon.png'));
 
-    if (this.blocked(ip)) throw new ApiError(429, 'RATE_LIMITED', 'Too many attempts');
+    // U16.2: đăng nhập bằng PIN (không cần token). Trang «/» không kèm token đúng thì hiện trang nhập PIN (không tính vào bộ đếm token sai).
+    if (uri === '/api/login') return this.login(req, res, method, ip);
     const ok = constEq(this.tokenOf(req, url), this.settings.token);
+    if ((uri === '/' || uri === '/admin') && method === 'GET' && !ok && !local) return this.sendFile(res, path.join(this.webDir, 'login.html'));
+    if (this.blocked(ip)) throw new ApiError(429, 'RATE_LIMITED', 'Too many attempts');
     if (!ok && !local) {
       this.noteFailure(ip);
-      if (uri === '/') {
-        const page = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
-          "<body style='font:20px sans-serif;padding:24px'><h2>SLED Control Center</h2>" +
-          '<p>Hãy quét mã QR trên máy tính để kết nối.<br>Scan the QR code on the computer.</p></body>';
-        res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
-        return res.end(page);
-      }
       throw new ApiError(403, 'UNAUTHORIZED', 'Unauthorized');
     }
+    const role = this.roleOf(req, ok, local);
 
     if (uri === '/' && method === 'GET') {
       const f = path.join(this.webDir, 'index.html');
       res.setHeader('set-cookie', 'kt=' + this.settings.token + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000');
       return this.sendFile(res, f);
     }
+    if (uri === '/admin' && method === 'GET') return this.sendFile(res, path.join(this.webDir, 'admin.html'));   // U16.5: trang chỉ là khung; số liệu + thao tác đều qua /api/admin (cần PIN Admin)
     if (!uri.startsWith('/api/')) throw new ApiError(404, 'NOT_FOUND', 'Not found');
-    await this.api(req, res, url, method, uri);
+    if (req.viaLan && ok) { this.seen.set(ip, Date.now()); if (this.seen.size > 64) this.seen.delete(this.seen.keys().next().value); }
+    await this.api(req, res, url, method, uri, role);
   }
 
   // ---------------------------------------------------------------- API
   reply(res, item) {
     const o = { state: this.ctl.snapshot() };
     if (this.modeApi) o.mode = this.modeApi.get();   // điện thoại đổi giao diện theo chế độ ngay trong lần hỏi trạng thái kế tiếp
+    if (this.chatApi) o.chatSeq = this.chatApi.lastSeq();   // U19.2b: điện thoại biết có tin mới (hiện số chưa đọc) mà không phải hỏi riêng
     if (item) o.item = itemJson(item);
     this.sendJson(res, 200, o);
   }
   catsReply(res) { this.sendJson(res, 200, { cats: Cats.toJson(Cats.load(this.store)) }); }
   favsReply(res) { this.sendJson(res, 200, { favs: Favs.load(this.store), ver: this.ctl.favVersion }); }
 
-  async api(req, res, url, method, uri) {
+  /** U19.2b — Chat với máy chủ. GET /api/chat?since=N -> { msgs, seq } · POST /api/chat { text } -> { ok, msg }. Lõi + giới hạn ở main/chatcore.js (chatApi do main.js nối).
+   *  Chỉ phiên đã đăng nhập remote (cổng ở api()). Nội dung tin KHÔNG vào log. Khoá giới hạn tốc độ = địa chỉ máy (không phải tên thiết bị, vì tên tự đặt được). */
+  async chatRoute(req, res, method, q, dev, ip) {
+    const C = this.chatApi; if (!C) throw new ApiError(404, 'NOT_FOUND', 'Not found');
+    if (method === 'GET') return this.sendJson(res, 200, { msgs: C.since(q.get('since')), seq: C.lastSeq() });
+    if (method === 'POST') {
+      const b = await this.readBody(req);
+      const r = C.post(b && b.text, ip, dev);
+      if (r && r.ok) return this.sendJson(res, 200, { ok: true, msg: r.msg });
+      const why = (r && r.why) || 'INVALID';
+      throw new ApiError(why === 'RATE' ? 429 : 400, 'CHAT_' + why, 'Chat message refused: ' + why);
+    }
+    throw new ApiError(404, 'NOT_FOUND', 'Not found');
+  }
+
+  /** U16.5 — Admin trên điện thoại. Lõi thuần ở main/remoteadmin.js (adminApi do main.js nối vào); ở đây chỉ định tuyến + đổi lý do thành mã HTTP.
+   *  GET /api/admin/state · POST /api/admin/layer/:id/hidden {hidden} · /layer/:id/box {x,y,w,h} · /zone/:id/box {x,y,w,h} · /map/active {id} */
+  async adminRoute(req, res, method, parts) {
+    const A = this.adminApi; if (!A) throw new ApiError(404, 'NOT_FOUND', 'Not found');
+    const p1 = parts[1], id = parts[2], p3 = parts[3];
+    const done = r => {
+      if (r && r.ok) return this.sendJson(res, 200, r);
+      const why = (r && r.why) || 'INVALID';
+      throw new ApiError(remoteadmin.statusOf(why), 'ADMIN_' + why, 'Admin action refused: ' + why);
+    };
+    if (method === 'GET' && p1 === 'state' && parts.length === 2) return this.sendJson(res, 200, A.state());
+    if (method === 'POST') {
+      const b = await this.readBody(req);
+      if (p1 === 'layer' && id && p3 === 'hidden' && parts.length === 4) return done(A.layerHidden(id, b && b.hidden));
+      if (p1 === 'layer' && id && p3 === 'box' && parts.length === 4) return done(A.layerBox(id, b));
+      if (p1 === 'zone' && id && p3 === 'box' && parts.length === 4) return done(A.zoneBox(id, b));
+      if (p1 === 'map' && id === 'active' && parts.length === 3) return done(A.setActive(b && b.id));
+    }
+    throw new ApiError(404, 'NOT_FOUND', 'Not found');
+  }
+
+  async api(req, res, url, method, uri, role = 'operator') {
     const ctl = this.ctl, settings = this.settings, store = this.store;
     const write = method === 'POST' || method === 'DELETE';
     if (write) {
@@ -202,7 +366,19 @@ class KaraokeServer {
     const parts = uri.slice(5).split('/').filter(Boolean);
     const p0 = parts[0] || '', p1 = parts[1], p2 = parts[2];
     const q = url.searchParams;
+    // U16.2: cổng quyền — /api/admin/... cần Admin, mọi đường khác cần ≥ Operator (token QR hoặc PIN)
+    const gate = remoteauth.requireRole(role, ADMIN_AREAS.has(p0) ? 'admin' : 'operator');
+    if (!gate.ok) throw new ApiError(gate.status, gate.code, gate.code === 'FORBIDDEN' ? 'Admin PIN required' : 'Unauthorized');
 
+    if (method === 'GET' && p0 === 'whoami') return this.sendJson(res, 200, { role });
+    if (method === 'POST' && p0 === 'logout') {
+      await this.readBody(req);
+      const sid = this.cookie(req, 'ks'); if (sid) this.sessions.delete(sid);
+      return this.sendJson(res, 200, { ok: true }, { 'set-cookie': ['kt=' + COOKIE_FLAGS + '; Max-Age=0', 'ks=' + COOKIE_FLAGS + '; Max-Age=0'] });
+    }
+
+    if (p0 === 'chat') return this.chatRoute(req, res, method, q, dev, req.socket.remoteAddress || '?');   // U19.2b: cổng ở trên đã đòi ≥ Operator (token QR/PIN)
+    if (p0 === 'admin') return this.adminRoute(req, res, method, parts);   // U16.5: cổng Admin ở trên (ADMIN_AREAS) đã chặn người không đủ quyền
     if (method === 'GET' && p0 === 'state') return this.reply(res);
     if (method === 'GET' && p0 === 'search') return this.search(res, q);
 
@@ -256,6 +432,24 @@ class KaraokeServer {
     }
     if (method === 'POST' && p0 === 'queue' && p1 && p2 === 'play') {
       await this.readBody(req); ctl.noteActor(dev); ctl.playNow(p1); return this.reply(res);
+    }
+
+    // U13.2c — «Đã hát»: điện thoại chỉ XEM + THÊM LẠI vào hàng đợi (không có xoá, không đường dẫn file). Xoá một dòng / xoá hết chỉ ở cửa sổ chủ.
+    if (p0 === 'sung') {
+      if (method === 'GET' && !p1) return this.sendJson(res, 200, { items: ctl.sungList(), ver: ctl.sung.ver });
+      if (method === 'POST' && p1 && p2 === 'add') {
+        const b = await this.readBody(req);
+        ctl.noteActor(dev);
+        const r = ctl.sungAdd(String(p1), b && b.position === 'next' ? 'next' : 'end', dev || 'Điện thoại');
+        if (!r.ok) {
+          if (r.reason === 'NOTFOUND') throw new ApiError(404, 'SUNG_NOT_FOUND', 'Song is no longer in the list');
+          if (r.reason === 'MISSING') throw new ApiError(409, 'SUNG_FILE_MISSING', 'The file is no longer on the computer');
+          if (r.reason === 'DUPLICATE') throw new ApiError(409, 'DUPLICATE_PENDING', 'Already in queue');
+          throw new ApiError(409, 'QUEUE_FULL', 'Queue is full');
+        }
+        return this.sendJson(res, 200, { state: ctl.snapshot(), item: r.item });
+      }
+      throw new ApiError(404, 'NOT_FOUND', 'Not found');
     }
 
     if (method === 'POST' && p0 === 'player') {
@@ -372,7 +566,7 @@ class KaraokeServer {
       };
       if (method === 'GET' && !p1) {
         const c = cur();
-        const slot = x => x ? { id: x.id, name: String(x.name || '').slice(0, 60), type: x.type, missing: !!x.missing, playable: (x.type === 'local' || x.type === 'image' || x.type === 'tpl' || x.type === 'fx') && !x.missing, live: c.onAir === 'CLIP' && !!c.programClipId && (x.type === 'tpl' ? String(c.programClipId).startsWith('tpl:' + x.tplId + ':') : x.type === 'fx' ? String(c.programClipId).startsWith('fx:' + x.id + ':') : c.programClipId === x.id) } : null;
+        const slot = x => x ? { id: x.id, name: String(x.name || '').slice(0, 60), type: x.type, missing: !!x.missing, playable: (x.type === 'local' || x.type === 'image' || x.type === 'tpl' || x.type === 'fx' || x.type === 'cam' || x.type === 'color') && !x.missing, live: c.onAir === 'CLIP' && !!c.programClipId && (x.type === 'tpl' ? String(c.programClipId).startsWith('tpl:' + x.tplId + ':') : x.type === 'fx' ? String(c.programClipId).startsWith('fx:' + x.id + ':') : x.type === 'color' ? String(c.programClipId).startsWith('col:' + x.id + ':') : c.programClipId === x.id) } : null;
         return this.sendJson(res, 200, { mode, ...c, tabs: mx.list().tabs.map(t => ({ id: t.id, name: t.name, color: t.color, slots: t.slots.map(slot) })) });
       }
       if (method === 'POST' && (p1 === 'take' || p1 === 'tok') && !p2) {
@@ -384,7 +578,7 @@ class KaraokeServer {
           const f = mx.find(id);
           if (!f) throw new ApiError(404, 'CLIP_MISSING', 'Clip not found');
           const how = b.how === 'cut' ? 'cut' : 'take';
-          if (f.clip.type !== 'local' && f.clip.type !== 'image' && f.clip.type !== 'tpl' && f.clip.type !== 'fx') return this.sendJson(res, 200, done(false, 'NO_FILE'));   // GĐ16.10d: clip mẫu Template bấm được (main điền Thông tin lễ lúc bấm); GĐ19.4: nền fx bấm được (vẽ bằng code, không cần file)
+          if (f.clip.type !== 'local' && f.clip.type !== 'image' && f.clip.type !== 'tpl' && f.clip.type !== 'fx' && f.clip.type !== 'cam' && f.clip.type !== 'color') return this.sendJson(res, 200, done(false, 'NO_FILE'));   // GĐ16.10d: clip mẫu Template bấm được (main điền Thông tin lễ lúc bấm); GĐ19.4: nền fx bấm được (vẽ bằng code, không cần file)
           if (f.clip.missing) return this.sendJson(res, 200, done(false, 'MISSING'));
           if (!allowLed()) return this.sendJson(res, 200, { ok: false, reason: 'BUSY', dropped: true, ...cur() });
           ctl.noteActor(dev);
@@ -533,9 +727,10 @@ class KaraokeServer {
       await this.readBody(req);
       settings.token = require('./util').newToken();
       this.ctl.emit('token');
-      return this.sendJson(res, 200, { token: settings.token, ok: true }, {
-        'set-cookie': 'kt=' + settings.token + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000'
-      });
+      this.revokeSessions();
+      const cookies = ['kt=' + settings.token + COOKIE_FLAGS + '; Max-Age=2592000'];
+      if (role === 'admin' && !this.isLocal(req.socket.remoteAddress || '?')) cookies.push('ks=' + this.newSession('admin') + COOKIE_FLAGS + '; Max-Age=' + (ADMIN_TTL_MS / 1000));   // người đang là Admin giữ quyền Admin sau khi đổi token
+      return this.sendJson(res, 200, { token: settings.token, ok: true }, { 'set-cookie': cookies });
     }
     throw new ApiError(404, 'NOT_FOUND', 'Not found');
   }

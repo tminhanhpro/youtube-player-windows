@@ -97,7 +97,7 @@ const fb3 = fakeBlocker(); fb3.id = 0; const g3 = G.createShowGuard({ blocker: f
 // ---- nối dây ở main (đọc mã: chống bản sửa sau làm rơi nối)
 const fs = require('fs'), path = require('path');
 const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8'), tvSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'tv.js'), 'utf8');
-assert.ok(/powerSaveBlocker\s*}\s*=\s*require\('electron'\)/.test(mainSrc), 'main.js lấy powerSaveBlocker từ electron');
+assert.ok(/powerSaveBlocker[^}]*}\s*=\s*require\('electron'\)/.test(mainSrc), 'main.js lấy powerSaveBlocker từ electron');
 assert.ok(/showModeGet:/.test(mainSrc) && /showModeSet:/.test(mainSrc), 'có hai lệnh showModeGet/showModeSet');
 assert.ok(/onActive:\s*a\s*=>/.test(mainSrc) && /this\.d\.onActive/.test(tvSrc), 'Output mở/tắt báo cho bộ chống ngủ');
 assert.ok(/uiMode === 'KARAOKE' && showGuard\(\)\.state\(\)\.live/.test(mainSrc), 'sang KARAOKE thì ĐANG DIỄN tự tắt');

@@ -230,7 +230,7 @@ class StreamProxy {
         else if (m[2] !== '') { start = Math.max(0, total - Number(m[2])); }
         if (start >= total || start > end) { res.writeHead(416, { 'content-range': 'bytes */' + total }); res.end(); return; }
       }
-      const h = { 'content-type': e.mime, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-length': total ? end - start + 1 : 0 };
+      const h = { 'content-type': e.mime, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'content-length': total ? end - start + 1 : 0 };   // U8.5: CORS để WebGL (tách phông) đọc được khung hình
       if (m) { h['content-range'] = 'bytes ' + start + '-' + end + '/' + total; res.writeHead(206, h); } else res.writeHead(200, h);
       if (!total) { res.end(); return; }
       const rs = fs.createReadStream(e.path, { start, end });
@@ -259,7 +259,7 @@ class StreamProxy {
       end = Math.min(end, start + CHUNK - 1, total - 1);
       const { res: up } = await this.fetchRange(e, start, end, ac.signal);
       res.writeHead(206, {
-        'content-type': e.mime, 'accept-ranges': 'bytes', 'cache-control': 'no-store',
+        'content-type': e.mime, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'access-control-allow-origin': '*',
         'content-range': 'bytes ' + start + '-' + end + '/' + total, 'content-length': end - start + 1
       });
       up.on('error', () => { try { res.destroy(); } catch (x) { /* ignore */ } });

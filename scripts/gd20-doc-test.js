@@ -17,8 +17,8 @@ assert.ok(!/đang làm dở/.test(g), 'không còn chữ \"đang làm dở\"');
 // 2) mục hướng dẫn + con số = hằng số trong code
 const i = g.indexOf('## Dự án (lưu / mở)'); assert.ok(i >= 0, 'có mục Dự án (lưu / mở)');
 const sec = g.slice(i, g.indexOf('\n## ', i + 5));
-assert.equal(P.MAX_BYTES, 5 * 1024 * 1024); assert.equal(R.MAX, 5); assert.equal(S.KEYS.length, 19); assert.equal(P.KEYS.length, 6);
-assert.deepEqual(P.KEYS, ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps']);
+assert.equal(P.MAX_BYTES, 5 * 1024 * 1024); assert.equal(R.MAX, 5); assert.equal(S.KEYS.length, 19); assert.equal(P.KEYS.length, 7);
+assert.deepEqual(P.KEYS, ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'outputs']);
 assert.equal(S.FILE, 'settings.backup.json');
 assert.deepEqual(S.GROUPS.map(x => x.group), ['Âm thanh', 'Chuyển cảnh', 'Màn LED', 'Dự án']);
 for (const w of ['.ytp.json', '**6 thứ**', '**5 MB**', '**5** mục', '**19 cài đặt**', 'project.backup.json', 'settings.backup.json', '`media`', 'ten (2).mp3', '`Ctrl+S`', '`Ctrl+O`', 'KARAOKE không thấy gì mới', 'không có đường nào từ điện thoại', 'Bị mất', 'N ô đang thiếu file', 'GĐ20 đã xong'])

@@ -116,6 +116,7 @@ function createRecorderSink(env) {
       await endStream(c.stream);
       let removed = false;
       if (c.bytes === 0) { try { await fn('unlink', async () => {})(c.file); removed = true; } catch (e) { /* bỏ qua */ } }
+      if (!removed && c.bytes > 0) { try { fn('closed', () => {})(c.file); } catch (e) { /* U14.2b: việc sau khi ghi không được làm hỏng bộ ghi */ } }
       return { ok: true, file: c.file, bytes: c.bytes, removed, failed: c.failed };
     })();
     return c.closing;

@@ -61,6 +61,36 @@ assert.deepEqual(U.endText({ why: 'mode', ms: 0 }), { text: 'Đã dừng phát t
 assert.deepEqual(U.endText({ why: 'lost', msg: 'Màn LED đã đóng nên buổi phát dừng.', ms: 61000 }), { text: 'Màn LED đã đóng nên buổi phát dừng. Đã phát 1:01.', kind: 'bad' });
 assert.deepEqual(U.endText({ why: 'net' }), { text: 'Buổi phát đã dừng.', kind: 'bad' }); assert.equal(U.endText(null).kind, 'bad');
 
+// 11) U14.1d — đích phát: danh sách khớp main/liveconf.TARGETS, tên, chữ hướng dẫn khoá theo đích, địa chỉ RTMP khác, chặn sớm, báo lỗi
+assert.deepEqual(U.TARGETS.map(t => t.id), LC.TARGET_IDS); assert.equal(U.TARGET_DEF, LC.TARGET_DEF);
+for (const t of U.TARGETS) assert.equal(t.name, LC.TARGETS[t.id].name, 'tên đích khớp main: ' + t.id);
+assert.equal(U.targetOf(null), 'youtube'); assert.equal(U.targetOf({ target: 'facebook' }), 'facebook'); assert.equal(U.targetOf({ target: 'custom' }), 'custom'); assert.equal(U.targetOf({ target: 'hack' }), 'youtube'); assert.equal(U.targetOf({ target: 5 }), 'youtube');
+assert.equal(U.targetName({ target: 'facebook' }), 'Facebook'); assert.equal(U.targetName({ target: 'custom' }), 'RTMP khác'); assert.equal(U.placeName({ target: 'custom' }), 'máy chủ RTMP'); assert.equal(U.placeName(undefined), 'YouTube');
+assert.equal(U.needsUrl({ target: 'custom' }), true); assert.equal(U.needsUrl({ target: 'facebook' }), false); assert.equal(U.needsUrl(null), false);
+assert.equal(U.hasServer({ target: 'youtube' }), true); assert.equal(U.hasServer({ target: 'custom', server: '' }), false); assert.equal(U.hasServer({ target: 'custom' }), false); assert.equal(U.hasServer({ target: 'custom', server: 'rtmp://a.b/c' }), true);
+assert.equal(U.normUrlInput('  rtmp://a.b/c  '), 'rtmp://a.b/c'); assert.equal(U.normUrlInput(''), ''); assert.equal(U.normUrlInput(null), ''); assert.equal(U.normUrlInput('rtmp://' + 'a'.repeat(300)), ''); assert.equal(U.URL_MAX, 200);
+assert.deepEqual(U.urlState({ target: 'youtube', customUrl: 'rtmp://x.y/z' }), { text: '', kind: '' }); assert.equal(U.urlState({ target: 'custom', customUrl: '' }).kind, 'idle');
+const us = U.urlState({ target: 'custom', customUrl: 'rtmps://a.example.com:443/app' }); assert.equal(us.kind, 'ok'); assert.ok(/rtmps:\/\/a\.example\.com:443\/app/.test(us.text) && /KHÔNG nằm trong địa chỉ/.test(us.text));
+for (const why of ['busy', 'empty', 'bad', 'x', undefined]) assert.ok(U.urlFailText(why).length > 10, String(why)); assert.ok(/KHÔNG gồm khoá/.test(U.urlFailText('bad'))); for (const why of ['busy', 'bad', 'x']) assert.ok(U.targetFailText(why).length > 10);
+assert.equal(U.keyLabel({ target: 'facebook' }), 'Khoá luồng Facebook'); assert.equal(U.keyLabel(null), 'Khoá luồng YouTube'); assert.ok(/Facebook/.test(U.keyPlaceholder({ target: 'facebook' }))); assert.ok(/máy chủ RTMP/.test(U.keyPlaceholder({ target: 'custom' }))); assert.ok(/bí mật/.test(U.keyAria({ target: 'custom' })));
+assert.ok(/a\.rtmp\.youtube\.com\/live2/.test(U.keyHelp({ target: 'youtube' })) && /live-api-s\.facebook\.com:443\/rtmp/.test(U.keyHelp({ target: 'facebook' })) && /rtmp:\/\/ hoặc rtmps:\/\//.test(U.keyHelp({ target: 'custom' })));
+assert.ok(U.keyHelp({ target: 'youtube' }).includes(LC.TARGETS.youtube.server) && U.keyHelp({ target: 'facebook' }).includes(LC.TARGETS.facebook.server), 'chữ hướng dẫn nêu đúng máy chủ ghim sẵn của main');
+// cảnh báo theo đích: vẫn 3 dòng cố định, dòng đầu nói đúng nơi phát; mặc định (không đích) = YouTube như cũ
+for (const [t, re, no] of [['youtube', /YouTube Studio/, /Facebook/], ['facebook', /Facebook/, /YouTube Studio/], ['custom', /MÁY CHỦ RTMP/, /YouTube Studio/]]) { const ww = U.warnings({ target: t }); assert.equal(ww.length, 3, t); assert.ok(re.test(ww[0]) && !no.test(ww[0]), t); assert.ok(/BÍ MẬT/.test(ww[1])); }
+assert.equal(U.warnings({ target: 'hack' })[0], U.warnings()[0]); assert.ok(/rtmp:\/\/ thì KHÔNG mã hoá/.test(U.warnings({ target: 'custom' })[0]));
+// nhãn trạng thái + menu theo tên đích (không truyền tên = YouTube như cũ)
+assert.equal(U.stateText({ running: true, ms: 1 }, { status: 'connecting' }, false, 'Facebook').text, '● Đang kết nối tới Facebook…'); assert.equal(U.stateText({ running: true, ms: 1 }, { status: 'connecting' }, false, '').text, '● Đang kết nối tới YouTube…');
+assert.equal(U.menuSub(off, null, 'Facebook'), 'Phát màn LED lên Facebook (cần ffmpeg và khoá luồng).'); assert.equal(U.menuSub(off, null, 'máy chủ RTMP'), 'Phát màn LED lên máy chủ RTMP (cần ffmpeg và khoá luồng).'); assert.equal(U.menuSub(off, null, 'YouTube'), U.menuSub(off, null));
+assert.equal(U.menuSub({ running: true, ms: 1 }, { status: 'connecting' }, 'Facebook'), '● Đang kết nối tới Facebook…');
+// chặn sớm: thứ tự nokey → nosafe → nourl; RTMP khác chưa có máy chủ thì không bắt đầu
+assert.equal(U.startGuard({ hasKey: true, canEncrypt: true, target: 'custom', server: '' }), 'nourl'); assert.equal(U.startGuard({ hasKey: true, canEncrypt: true, target: 'custom', server: 'rtmp://a.b/c' }), ''); assert.equal(U.startGuard({ hasKey: true, canEncrypt: true, target: 'facebook', server: 'rtmps://live-api-s.facebook.com:443/rtmp' }), '');
+assert.equal(U.startGuard({ hasKey: false, canEncrypt: true, target: 'custom', server: '' }), 'nokey'); assert.equal(U.startGuard({ hasKey: true, canEncrypt: false, target: 'custom', server: '' }), 'nosafe');
+assert.ok(/khoá luồng Facebook/.test(U.startFailText({ why: 'nokey' }, { target: 'facebook' }))); assert.ok(/khoá luồng cho máy chủ RTMP/.test(U.startFailText({ why: 'nokey' }, { target: 'custom' }))); assert.ok(/LƯU KHOÁ/.test(U.startFailText({ why: 'nokey' }, null)));
+for (const why of ['noserver', 'nourl']) assert.ok(/địa chỉ máy chủ RTMP/.test(U.startFailText({ why })) && /LƯU ĐỊA CHỈ/.test(U.startFailText({ why }, { target: 'custom' })), why);
+// các chữ mới không rò khoá, không nhắc hàm bí mật (kiểm cả bằng mã nguồn ở mục 10)
+for (const id of LC.TARGET_IDS) for (const f of [U.keyLabel, U.keyPlaceholder, U.keyAria, U.keyHelp]) assert.ok(!/[A-Za-z0-9_-]{30,}/.test(f({ target: id, hasKey: true })), 'chữ hướng dẫn không chứa chuỗi giống khoá');
+
 // 10) không hàm nào nhận/in khoá: mã nguồn không nhắc `takeKey`, `keyEnc`, `liveSetKey`
 const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'liveui.js'), 'utf8'); assert.ok(!/takeKey|keyEnc|liveSetKey|decrypt/.test(src), 'liveui.js không đụng khoá');
 console.log('21P.4 liveui: hằng số khớp main, ép khoảng, ước tính, khoá/ffmpeg, nhãn trạng thái, số liệu, cảnh báo, báo lỗi, không đụng khoá: đạt');
+console.log('U14.1d liveui đích phát: danh sách/tên khớp main, nhãn khoá + hướng dẫn theo đích, địa chỉ RTMP khác, cảnh báo/menu/trạng thái theo đích, chặn sớm nourl, báo lỗi: đạt');

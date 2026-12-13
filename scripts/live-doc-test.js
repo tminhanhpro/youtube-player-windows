@@ -67,7 +67,7 @@ assert.ok(/không bao giờ hiện lại/.test(warns[1]) && /không đưa vào f
   const r = await lc.setKey(KEY); assert.ok(r.ok, 'lưu khoá được');
   assert.ok(!JSON.stringify(r).includes(KEY) && !JSON.stringify(lc.get()).includes(KEY) && !JSON.stringify(lc.get()).includes('keyEnc'), 'giá trị trả về giao diện không chứa khoá / khoá mã hoá');
   assert.equal(lc.get().hasKey, true);
-  assert.ok(!JSON.stringify(st.live).includes(KEY), 'cái ghi vào settings không chứa chữ rõ của khoá'); assert.ok(st.live.keyEnc && st.live.keyEnc !== KEY, 'chỉ lưu bản mã hoá');
+  assert.ok(!JSON.stringify(st.live).includes(KEY), 'cái ghi vào settings không chứa chữ rõ của khoá'); assert.ok(st.live.keys.youtube && st.live.keys.youtube !== KEY, 'chỉ lưu bản mã hoá');
   assert.equal(lc.takeKey(), KEY, 'chỉ main lấy lại được khoá');
   assert.ok(!lc.redact('lỗi rtmp://a.rtmp.youtube.com/live2/' + KEY + ' bị từ chối').includes(KEY), 'redact che khoá trong mọi chuỗi');
   assert.ok(!CMD.describe(CMD.buildArgs({ kbps: 4500, fps: 30, audio: 'input', key: KEY })).includes(KEY), 'describe (log / hiện lỗi) luôn che khoá');
@@ -82,7 +82,7 @@ assert.ok(/không bao giờ hiện lại/.test(warns[1]) && /không đưa vào f
   // 4) Về mặc định và Dự án không đụng Phát trực tiếp; chuẩn hoá đúng như hướng dẫn
   assert.ok(SR.KEPT.includes('live') && !SR.KEYS.includes('live'), 'Về mặc định không đụng cài đặt Phát trực tiếp');
   for (const f of ['main/project.js', 'main/projectio.js', 'main/projectpack.js']) assert.ok(!/\blive\b|keyEnc/.test(read(f).replace(/liveOf|getLive|decks\.live/g, '')), f + ' không chứa cài đặt Phát trực tiếp (đúng như hướng dẫn)');
-  assert.deepEqual(LC.normLive(null), { kbps: 4500, fps: 30, ffmpeg: '', keyEnc: '' }); assert.equal(LC.normLive({ kbps: 1 }).kbps, 500); assert.equal(LC.normLive({ kbps: 99999 }).kbps, 20000); assert.equal(LC.normLive({ fps: 29 }).fps, 30);
+  assert.deepEqual(LC.normLive(null), { kbps: 4500, fps: 30, ffmpeg: '', target: 'youtube', customUrl: '', keys: { youtube: '', facebook: '', custom: '' } }); assert.equal(LC.normLive({ kbps: 1 }).kbps, 500); assert.equal(LC.normLive({ kbps: 99999 }).kbps, 20000); assert.equal(LC.normLive({ fps: 29 }).fps, 30);
   assert.equal(LC.normKey('rtmp://a.rtmp.youtube.com/live2/abcd-efgh-ijkl'), 'abcd-efgh-ijkl'); assert.equal(LC.normKey('abc'), ''); assert.equal(LC.normKey('x'.repeat(101)), '');
 
   // 5) menu LED có mục Phát trực tiếp…; KHÔNG nút mới ở thanh trên (R2); điện thoại không có đường vào
@@ -97,6 +97,21 @@ assert.ok(/không bao giờ hiện lại/.test(warns[1]) && /không đưa vào f
   assert.ok(js.includes("lvOnMode(UI_MODES.includes(m) ? m : 'KARAOKE')"), 'rời FULL thì Phát trực tiếp tự dừng');
   assert.ok(!/live(Start|Chunk|Stop|State|Log|Check|SetKey|ClearKey|PickFfmpeg|ResetFfmpeg)|getLive|setLive/.test(srv), 'điện thoại (server.js) không có đường vào Phát trực tiếp');
   assert.ok(!/liveStart|liveChunk|liveStop|liveSetKey|getLive|setLive|Phát trực tiếp|khoá luồng/.test(read('web/app.js')), 'điện thoại (web/app.js) không có đường vào Phát trực tiếp');
+
+  // 5b) U14.1e — mục «Nơi phát» khớp code: máy chủ ghim sẵn, 3 đích, lệnh cửa sổ chủ, khoá riêng từng đích, CHỜ BẠN THỬ
+  const tsec = g.slice(g.indexOf('### Nơi phát: YouTube · Facebook · RTMP khác (U14.1)')); assert.ok(g.includes('### Nơi phát: YouTube · Facebook · RTMP khác (U14.1)'), 'có mục Nơi phát');
+  const tsec2 = tsec.slice(0, tsec.indexOf('\n## ') > 0 ? tsec.indexOf('\n## ') : undefined);
+  assert.deepEqual([...LC.TARGET_IDS], ['youtube', 'facebook', 'custom']); assert.equal(LC.TARGET_DEF, 'youtube');
+  assert.ok(tsec2.includes('`' + LC.TARGETS.youtube.server + '`') && tsec2.includes('`' + LC.TARGETS.facebook.server + '`'), 'hướng dẫn nêu đúng máy chủ ghim sẵn của code');
+  for (const t of UI.TARGETS) assert.ok(tsec2.includes('**' + t.name + '**'), 'hướng dẫn nêu đích: ' + t.name);
+  for (const w of ['**Phát lên**', '**LƯU ĐỊA CHỈ**', '**Xoá địa chỉ**', '`rtmps://`', 'không gồm khoá luồng', 'riêng từng đích', '`safeStorage`', 'không bao giờ hiện lại', 'Đang phát thì không đổi được', 'CHỜ BẠN THỬ', 'bản quyền nhạc', 'live-target-test.js'])
+    assert.ok(tsec2.includes(w), 'mục Nơi phát nêu: ' + w);
+  assert.equal(LC.normServer('rtmps://live.example.com:443/app/'), 'rtmps://live.example.com:443/app'); assert.equal(LC.normServer('http://x.y/z'), ''); assert.equal(LC.normServer('rtmp://u@h/a'), ''); assert.equal(LC.normServer('rtmp://h/a?x=1'), ''); assert.equal(LC.normServer('rtmp://h/a b'), '', 'địa chỉ đúng như hướng dẫn: chỉ rtmp(s), không user@, ?, dấu cách');
+  for (const m of ['liveSetTarget', 'liveSetCustomUrl', 'liveClearCustomUrl']) assert.ok(mainJs.includes(m + ':'), 'main có lệnh ' + m);
+  assert.ok(!/liveSetTarget|liveSetCustomUrl|liveClearCustomUrl|takeServer/.test(srv) && !/liveSetTarget|liveSetCustomUrl|takeServer/.test(read('web/app.js')), 'điện thoại không có đường vào đổi đích / địa chỉ');
+  for (const f of ['main/project.js', 'main/projectio.js', 'main/projectpack.js']) assert.ok(!/customUrl|liveSetTarget/.test(read(f)), f + ' không chứa đích phát / địa chỉ (không đi theo file Dự án)');
+  assert.ok(!/takeServer|takeKey/.test(read('renderer/liveui.js')) && !/takeServer/.test(js), 'giao diện không lấy máy chủ/khoá chữ rõ');
+  const pl = read('plan_updater_v2.md'); assert.ok(/- \[x\] \*\*U14\.1 — Chọn đích phát\./.test(pl) && /- \[x\] \*\*U14\.1[abcde] /.test(pl) && !/- \[ \] \*\*U14\.1[a-e] /.test(pl), 'plan tick U14.1 và 5 bước con');
 
   // 6) chuỗi check đủ test Phát trực tiếp (node + giao diện), file test có thật; test tài liệu chạy sau các test logic
   const chk = pkg.scripts.check.split(' && '), ui = pkg.scripts['check:ui'].split(' && ');

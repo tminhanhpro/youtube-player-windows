@@ -8,12 +8,14 @@ const fs = require('fs');
 const path = require('path');
 
 const ID_OK = /^k[A-Za-z0-9_-]{4,14}$/;
+const LIB_ID_OK = /^m[A-Za-z0-9_-]{4,14}$/;       // U10.2c-2: id mục của kho «Thư viện Video & Nhóm» (thư mục riêng userData/libthumbs, không lẫn ảnh clip)
 const MAX_BYTES = 120 * 1024;                      // ảnh 160×90 JPEG chỉ cỡ vài KB; trên mức này là dữ liệu lạ
 const DATA_RE = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/;
 
 class Thumbs {
-  constructor(dir) { this.dir = dir; }
-  file(id) { return ID_OK.test(String(id)) ? path.join(this.dir, String(id) + '.jpg') : null; }
+  /** idRe: dạng id hợp lệ (mặc định id clip `k…`; kho thư viện truyền LIB_ID_OK). */
+  constructor(dir, idRe) { this.dir = dir; this.idRe = idRe instanceof RegExp ? idRe : ID_OK; }
+  file(id) { return typeof id === 'string' && this.idRe.test(id) ? path.join(this.dir, id + '.jpg') : null; }
   has(id) { const f = this.file(id); try { return !!f && fs.statSync(f).isFile(); } catch (e) { return false; } }
 
   /** Lưu từ data URL JPEG. Trả về true nếu đã ghi; id lạ, không phải JPEG thật, quá lớn -> false (không ghi gì). Ghi tmp + rename. */
@@ -31,7 +33,7 @@ class Thumbs {
 
   /** Các id đang có ảnh. */
   ids() {
-    try { return fs.readdirSync(this.dir).filter(n => n.endsWith('.jpg')).map(n => n.slice(0, -4)).filter(id => ID_OK.test(id)); } catch (e) { return []; }
+    try { return fs.readdirSync(this.dir).filter(n => n.endsWith('.jpg')).map(n => n.slice(0, -4)).filter(id => this.idRe.test(id)); } catch (e) { return []; }
   }
 
   /** Xoá ảnh của clip không còn trong lưới (keep = tập id còn dùng) và file tạm bỏ dở. Trả về số file đã xoá. */
@@ -41,11 +43,11 @@ class Thumbs {
     try {
       for (const name of fs.readdirSync(this.dir)) {
         const id = name.replace(/\.jpg(\.tmp)?$/, '');
-        if (name.endsWith('.tmp') || !ID_OK.test(id) || !k.has(id)) { try { fs.unlinkSync(path.join(this.dir, name)); n++; } catch (e) { /* bỏ qua */ } }
+        if (name.endsWith('.tmp') || !this.idRe.test(id) || !k.has(id)) { try { fs.unlinkSync(path.join(this.dir, name)); n++; } catch (e) { /* bỏ qua */ } }
       }
     } catch (e) { /* chưa có thư mục */ }
     return n;
   }
 }
 
-module.exports = { Thumbs, ID_OK, MAX_BYTES };
+module.exports = { Thumbs, ID_OK, LIB_ID_OK, MAX_BYTES };

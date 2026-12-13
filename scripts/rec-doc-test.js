@@ -34,7 +34,7 @@ assert.ok(/mp4/.test(read('renderer/recorder.js')) && /avc1/.test(read('renderer
 assert.ok(/'Ghi-hinh_'/.test(read('main/recorder.js')) && /\bwx\b/.test(read('main/recorder.js')), 'tên Ghi-hinh_… và mở file bằng cờ wx (không ghi đè)');
 for (const w of ['LED ▾ → Ghi hình…', '**Esc**', '**ĐÓNG**', 'không dừng ghi', '**BẮT ĐẦU GHI**', '**DỪNG GHI**', 'Đang dừng', '● Đang ghi', 'Đang ghi vào', '**một bản ghi một lúc**',
   '**Chất lượng … Mbps**', '**1 đến 50**', '**8**', '**Tự cắt file mỗi … phút**', '**0 đến 240**', '**30**', '**0 = không cắt**', 'hụt vài khung hình',
-  '**Thư mục lưu:**', 'Videos\\Youtube Player', '**Đổi…**', '**Mặc định**', '**Mở thư mục**', 'không âm thầm ghi sang chỗ khác',
+  '**Thư mục lưu:**', 'Videos\\SLED Control Center', '**Đổi…**', '**Mặc định**', '**Mở thư mục**', 'không âm thầm ghi sang chỗ khác',
   'Ghi-hinh_', '`-2`', 'không bao giờ ghi đè', 'khoá đổi thư mục', 'chỉ áp dụng từ lần ghi sau', '**MP4**', '**WebM**', 'mục lục tua',
   'phần đen', 'tiếng hệ thống Windows', 'loopback', 'không có tiếng', 'KARAOKE', 'SMIX', 'rời chế độ FULL', 'giữ phần đã ghi', '15 giây', 'xoá file rỗng',
   'nặng máy', 'không có đường nào từ điện thoại', 'không đụng nhạc và hàng đợi', 'không đi theo file Dự án', 'Về mặc định', '**Ghi hình (21G) đã xong.**'])

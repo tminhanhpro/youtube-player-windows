@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thư viện Video &amp; Nhóm</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#08080c;--panel:#111119;--panel2:#1a1a26;--border:#262634;--muted:#9a9ab0;--cyan:#29b6f6;--fg:#fff;--txt2:#d6d6e2;--dim:#6a6a80;--bad:#ff8a80;--warn:#ffcc80;--ok:#81c784}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
+#app{display:flex;flex-direction:column;height:100%}
+.row{display:flex;align-items:center;gap:10px;flex:none;padding:8px 14px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+.row strong{font-size:15px;letter-spacing:.3px;white-space:nowrap}
+.grow{flex:1}
+select,input[type=search],input[type=text]{padding:6px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border)}
+#q{width:260px;max-width:100%}
+.tbtn{flex:none;white-space:nowrap;padding:6px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:13px}
+.tbtn:hover:not(:disabled){border-color:var(--cyan)}.tbtn:disabled{opacity:.4;cursor:default}
+.tbtn[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#0f2330}
+.tbtn.sm{padding:3px 8px;font-size:12.5px}
+.addwrap{position:relative}
+#addMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:250px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:4px;box-shadow:0 8px 24px #000a}
+#addMenu[hidden]{display:none}
+#addMenu button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px}
+#addMenu button:hover,#addMenu button:focus-visible{background:#0f2330}
+#addMenu span{display:block;color:var(--muted);font-size:12px}
+#main{flex:1;display:flex;min-height:0}
+#side{flex:none;width:240px;border-right:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#side h2{margin:0;padding:10px 12px 6px;font-size:12px;letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
+#groups{flex:1;overflow:auto;padding:0 6px 6px}
+.g{display:flex;align-items:center;gap:2px;border-radius:8px;border:1px solid transparent}
+.g[aria-current=true]{background:#0f2330;border-color:var(--cyan)}
+.g .gn{flex:1;min-width:0;text-align:left;padding:7px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .gc{color:var(--muted);font-variant-numeric:tabular-nums;padding:0 4px}
+.g .ib{padding:4px 6px;border-radius:6px;color:var(--muted)}
+.g .ib:hover{color:var(--fg);background:var(--panel2)}
+.g .ib.armed{color:var(--bad)}
+.g input{flex:1;min-width:0}
+#side footer{padding:8px 10px;border-top:1px solid var(--border)}
+#newGroupRow{display:flex;gap:6px;margin-top:6px}
+#newGroupRow[hidden]{display:none}
+#newGroupRow input{flex:1;min-width:0}
+#content{flex:1;display:flex;flex-direction:column;min-width:0}
+#bar{display:flex;align-items:center;gap:10px;padding:6px 14px;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--border)}
+#items{flex:1;overflow:auto;margin:0;padding:6px 10px;list-style:none}
+#items li{display:grid;grid-template-columns:64px minmax(0,1fr) 92px 64px 150px 80px;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;border:1px solid transparent;cursor:default}
+#items li:hover{background:var(--panel)}
+#items li[aria-selected=true]{background:#0f2330;border-color:var(--cyan)}
+#items .ic{position:relative;display:flex;align-items:center;justify-content:center;width:64px;height:36px;border-radius:5px;background:#0b0b12;border:1px solid var(--border);font-size:16px;overflow:hidden}
+#items .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#items .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#items .tp,#items .du,#items .gr{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#items .du{text-align:right;font-variant-numeric:tabular-nums}
+#items .miss{color:var(--bad);font-size:12px;text-align:right}
+#empty{padding:40px 20px;text-align:center;color:var(--muted);line-height:1.6}
+#empty[hidden],#more[hidden],#relink[hidden]{display:none}
+#more{margin:6px 10px 10px;align-self:center}
+#ctx{position:fixed;z-index:9;min-width:240px;max-width:320px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:4px;box-shadow:0 8px 24px #000a}
+#ctx[hidden]{display:none}
+#ctx button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctx button:hover,#ctx button:focus-visible{background:#0f2330}
+#ctx button.armed{color:var(--bad)}
+#ctx button:disabled{opacity:.45;cursor:not-allowed}#ctx button:disabled:hover{background:transparent}
+#ctx .sep{height:1px;background:var(--border);margin:4px 2px}
+#ctx .hd{padding:5px 10px;color:var(--muted);font-size:12px}
+#ctx input{width:100%;margin:4px 0}
+#content.drop{outline:2px dashed var(--cyan);outline-offset:-6px;background:#0f233022}
+#camDlg{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#000a}
+#camDlg[hidden]{display:none}
+#camDlg .box{width:min(440px,92vw);max-height:84vh;display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 40px #000c}
+#camDlg h3{margin:0;padding:12px 14px 4px;font-size:15px}
+#camDlg p{margin:0;padding:0 14px 8px;color:var(--muted);font-size:12.5px;line-height:1.5}
+#camList{flex:1;overflow:auto;margin:0;padding:2px 10px;list-style:none}
+#camList li{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:8px}
+#camList li:hover{background:var(--panel)}
+#camList label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;cursor:pointer}
+#camList .cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#camList input{width:16px;height:16px;flex:none}
+#camNone{padding:14px;color:var(--muted);line-height:1.6}
+#camNone[hidden]{display:none}
+#camDlg footer{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--border)}
+#msg{flex:none;min-height:30px;padding:6px 14px;border-top:1px solid var(--border);background:var(--panel);color:var(--txt2);font-size:13px}
+#msg.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row">
+    <strong>Thư viện Video &amp; Nhóm</strong>
+    <input id="q" type="search" placeholder="Tìm theo tên (gõ không dấu cũng được)" aria-label="Tìm trong thư viện" autocomplete="off" spellcheck="false">
+    <select id="type" aria-label="Lọc theo loại">
+      <option value="all">Tất cả loại</option>
+      <option value="video">Video</option>
+      <option value="image">Hình ảnh</option>
+      <option value="fx">Nền động</option>
+      <option value="tpl">Mẫu</option>
+      <option value="color">Màu đơn sắc</option>
+      <option value="cam">Camera</option>
+    </select>
+    <button id="sort" class="tbtn" type="button" aria-pressed="false" title="Sắp theo tên A–Z (tắt = theo thứ tự đã thêm)">Sắp theo tên</button>
+    <span class="addwrap">
+      <button id="add" class="tbtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Thêm video/hình vào thư viện (vào nhóm đang chọn)">＋ Thêm ▾</button>
+      <div id="addMenu" role="menu" hidden>
+        <button id="addFiles" type="button" role="menuitem"><b>Thêm video / hình…</b><span>Chọn nhiều file cùng lúc.</span></button>
+        <button id="addFolder" type="button" role="menuitem"><b>Thêm cả thư mục…</b><span>Dò luôn các thư mục con.</span></button>
+        <button id="addCam" type="button" role="menuitem"><b>Thêm camera…</b><span>Chọn camera đang cắm vào máy.</span></button>
+      </div>
+    </span>
+    <button id="relink" class="tbtn" type="button" hidden title="Chọn một thư mục để tìm lại các file đã bị đổi chỗ (khớp theo tên file)">Tìm lại file mất…</button>
+    <span class="grow"></span>
+    <button id="bDone" class="tbtn" type="button" title="Đóng (Escape)">Xong</button>
+  </div>
+  <div id="main">
+    <aside id="side" aria-label="Nhóm">
+      <h2>Nhóm</h2>
+      <div id="groups" role="list"></div>
+      <footer>
+        <button id="groupNew" class="tbtn sm" type="button" title="Tạo nhóm mới (tối đa 50)">＋ Nhóm mới</button>
+        <div id="newGroupRow" hidden><input id="newGroupName" type="text" maxlength="40" placeholder="Tên nhóm" aria-label="Tên nhóm mới"><button id="newGroupOk" class="tbtn sm" type="button">Tạo</button></div>
+      </footer>
+    </aside>
+    <section id="content">
+      <div id="bar"><span id="count"></span><span class="grow"></span><span id="selCount"></span></div>
+      <ul id="items" role="listbox" aria-multiselectable="true" aria-label="Mục trong thư viện"></ul>
+      <div id="empty" hidden></div>
+      <button id="more" class="tbtn" type="button" hidden>Xem thêm…</button>
+    </section>
+  </div>
+  <div id="camDlg" role="dialog" aria-modal="true" aria-labelledby="camTitle" hidden>
+    <div class="box">
+      <h3 id="camTitle">Thêm camera vào thư viện</h3>
+      <p id="camHint">Tick camera muốn thêm. Lần đầu Windows có thể hỏi quyền dùng camera (chỉ để đọc tên thiết bị, app không ghi hình ở bước này).</p>
+      <ul id="camList" aria-label="Camera đang cắm vào máy"></ul>
+      <div id="camNone" hidden>Không thấy camera nào. Cắm camera (hoặc bật quyền camera cho app trong Cài đặt Windows) rồi bấm «Làm mới».</div>
+      <footer><button id="camOk" class="tbtn" type="button">Thêm đã chọn</button><button id="camRefresh" class="tbtn" type="button">Làm mới</button><span class="grow"></span><button id="camClose" class="tbtn" type="button">Đóng</button></footer>
+    </div>
+  </div>
+  <div id="ctx" role="menu" hidden></div>
+  <div id="msg" role="status" aria-live="polite"></div>
+</div>
+<script src="medialib.js"></script>
+<script src="tplstore-ui.js"></script>
+</body>
+</html>

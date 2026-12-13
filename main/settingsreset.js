@@ -3,6 +3,7 @@
  * GĐ20.6 — "Về mặc định" cài đặt, LOGIC THUẦN (không đụng Electron, đĩa, mạng; hộp xác nhận, ghi file, đẩy giao diện đưa vào qua `deps`).
  * Chỉ xoá một DANH SÁCH KHOÁ CỐ ĐỊNH (KEYS) trong store: Settings đọc khoá thiếu bằng giá trị mặc định, nên "về mặc định" = bỏ khoá.
  * KHÔNG BAO GIỜ đụng dữ liệu của người dùng: bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX, danh sách Map LED (decks, clips, tplUser, tplEvent, kmix, ledMaps),
+ * cũng không đụng kho «Của tôi» của LED FX (U11.11c: nằm ở userData/fxmine, không phải khoá trong store, nên Về mặc định không bao giờ chạm tới),
  * cũng không đụng hàng đợi, yêu thích, thể loại, file nhạc trong máy, mã ghép nối điện thoại, chế độ giao diện, dự án gần đây (xem KEPT, test giữ cho danh sách này đúng).
  * Âm lượng đang phát KHÔNG nằm trong danh sách (không ép nhạc đang hát đổi tiếng, R11): "âm lượng" ở đây là mức hạ nhạc khi MC nói, fade vào/ra, khoá Master.
  *   KEYS            -> [{ group, keys:[...] }] theo nhóm để hiện trong hộp xác nhận
@@ -24,8 +25,8 @@ const GROUPS = [
 ];
 const KEYS = GROUPS.reduce((a, g) => a.concat(g.keys), []);
 /** Dữ liệu và thiết lập KHÔNG BAO GIỜ bị Về mặc định đụng tới (test kiểm: không khoá nào ở đây nằm trong KEYS). */
-const KEPT = ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'queue', 'favs', 'cats2', 'localFiles', 'localFolders', 'welcomeTemplates', 'standbyTpl', 'bgFile',
-  'token', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput', 'outputDisplay', 'tvFullscreen', 'statusBar', 'sectionsConf', 'uiUsage', 'uiLayout', 'uiTopbar', 'onboarding'];
+const KEPT = ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'outputs', 'queue', 'sung', 'favs', 'cats2', 'localFiles', 'localFolders', 'mediaLib', 'welcomeTemplates', 'standbyTpl', 'standbyKho', 'bgFile',
+  'token', 'pins', 'remote', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput', 'outputDisplay', 'tvFullscreen', 'statusBar', 'sectionsConf', 'uiUsage', 'uiLayout', 'uiTopbar', 'onboarding', 'hotkeys', 'hotkeysGlobal', 'gpuPref'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
 /** Các khoá trong KEYS đang được đặt tay (khác undefined) với giá trị thô hiện có. */

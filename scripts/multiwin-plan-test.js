@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('assert');
+const { plan } = require('../main/multiwin-plan');
+const base = { outputs: [{ id: 'B', displayId: 2 }], wanted: ['B'], displays: [1, 2, 3], busy: 1, open: {} };
+assert.deepStrictEqual(plan(base), [{ op: 'open', id: 'B', displayId: 2 }]);
+assert.deepStrictEqual(plan({ ...base, open: { B: 2 } }), []);
+assert.deepStrictEqual(plan({ ...base, open: { B: 3 } }), [{ op: 'move', id: 'B', displayId: 2 }]);
+for (const change of [{ displays: [1] }, { wanted: [] }, { busy: 2 }, { outputs: [] }]) assert.deepStrictEqual(plan({ ...base, ...change, open: { B: 2 } }), [{ op: 'close', id: 'B' }]);
+assert.deepStrictEqual(plan(), []);
+console.log('multiwin-plan-test: OK');

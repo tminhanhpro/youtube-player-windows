@@ -90,6 +90,7 @@
 
     let mode = 'none', key = '', vol = 100, muted = false, hasAudio = false, started = false, wantPaused = false;
     let startMs = 0, posTimer = null, frameReady = false, pending = null;
+    let outWatch = null;   // U13.1b: bộ canh điểm ra của bài trong máy có cắt đoạn (renderer/trimout.js)
     // Âm lượng "mềm" nhân thêm vào âm lượng chính: MC nói (hạ nhạc), fade vào/ra. 0..1, chuyển mượt bằng rampGain.
     let gain = 1, gainWant = 1, rampT = null, pendingFadeIn = 0, lastFrameVol = -1;
 
@@ -182,6 +183,7 @@
 
     function stopAll() {
       clearInterval(posTimer); clearInterval(rampT); rampT = null; lastFrameVol = -1;
+      if (outWatch) { outWatch.stop(); outWatch = null; }
       clearMedia();
       toFrame({ fn: 'stop' });
       video.style.display = 'none'; frame.style.display = 'none'; cover.style.display = 'none';
@@ -262,6 +264,13 @@
               if (hasAudio) audio.src = c.src.audio.url;
               video.play().catch(() => {});
               startPosTimer();
+              // U13.1b: bài trong máy có cắt đoạn → tới điểm ra thì tạm dừng và báo «hết» ngay (không chờ nhịp 1 giây của `pos`)
+              if (c.trimOutMs > 0 && window.sledTrimOut) {
+                outWatch = window.sledTrimOut.watch({
+                  outMs: c.trimOutMs, getMs: () => video.currentTime * 1000, isPaused: () => wantPaused || video.paused,
+                  onEnd: () => { try { video.pause(); audio.pause(); } catch (e) { /* ignore */ } fire('ended'); }
+                });
+              }
             }
             break;
           }
@@ -271,10 +280,12 @@
             break;
           case 'resume':
             wantPaused = false;
+            if (outWatch && video.currentTime * 1000 < outWatch.outMs - 200) outWatch.reset();   // U13.1b
             if (mode === 'stream') { video.play().catch(() => {}); if (hasAudio) audio.play().catch(() => {}); } else if (mode === 'iframe') toFrame({ fn: 'resume' });
             if (pendingFadeIn > 0 && started) startFadeIn();
             break;
           case 'seek':
+            if (outWatch) outWatch.reset();   // U13.1b: tua (kể cả về điểm vào khi Lặp) → điểm ra có hiệu lực lại
             if (mode === 'stream') { const t = c.ms / 1000; video.currentTime = t; if (hasAudio) audio.currentTime = t; }
             else if (mode === 'iframe') toFrame({ fn: 'seek', ms: c.ms });
             break;

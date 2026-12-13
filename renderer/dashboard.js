@@ -26,7 +26,7 @@ let ledOn = 'K', ledFtbOn = false, ledProg = null, ledPrevClip = null, ledTrans 
 // ------------------------------------------------------------------ trình phát
 const player = window.createPlayer($('vbox'), (kind, key, a, b) => bridge.send('player-event', { kind, key, a, b }));
 // Bàn LED (GĐ13): hộp clip #mixbox nằm trong khung phát nhỏ (cùng thứ tự lớp như màn TV). Cửa sổ này chỉ có tiếng khi KHÔNG có màn hình lớn.
-const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), player, role: 'program', onEnded: clip => { if (clip && typeof clip.id === 'string') bridge.send('mixer-ended', { clipId: clip.id }); } });   // 21A.2: khi không có màn LED thì cửa sổ này là cửa sổ chủ; main bỏ qua nếu không phải chủ
+const led = window.createLedOut({ mixbox: $('mixbox'), ftb: $('ftb'), player, role: 'program', onEnded: clip => { if (clip && typeof clip.id === 'string') bridge.send('mixer-ended', { clipId: clip.id }); }, onCam: (clip, lost) => camSeen(clip, lost) });   // 21A.2: khi không có màn LED thì cửa sổ này là cửa sổ chủ; main bỏ qua nếu không phải chủ
 bridge.on('player', c => player.command(led.onPlayer(c)));
 // Đồng hồ mức tiếng (GĐ15.3): khi không có TV thì cửa sổ này là cửa sổ chủ (main chỉ nhận 'level' từ cửa sổ chủ)
 const levelFeed = window.createLevelFeed(player, d => bridge.send('level', d));
@@ -69,6 +69,7 @@ function modal(o) {
   (o.lines || []).forEach(l => { html += '<p' + (l.style ? ' style="' + l.style + '"' : '') + '>' + esc(l.text || l) + '</p>'; });
   d.innerHTML = html;
   if (o.pre != null) { const pre = document.createElement('pre'); pre.className = 'logpre'; pre.textContent = o.pre; d.appendChild(pre); setTimeout(() => { pre.scrollTop = pre.scrollHeight; }, 0); }
+  if (typeof o.build === 'function') o.build(d);   // U13.1c: thân hộp tuỳ biến (hộp «Cắt đoạn cần phát»)
   let input = null;
   if (o.input) { input = document.createElement('input'); input.placeholder = o.input.placeholder || ''; if (o.input.value != null) input.value = String(o.input.value); if (o.input.id) input.id = o.input.id; d.appendChild(input); }
   const close = () => { root.hidden = true; root.innerHTML = ''; dialogs = Math.max(0, dialogs - 1); document.removeEventListener('keydown', onKey, true); lastControlAt = Date.now(); if (prevFocus && prevFocus.isConnected) prevFocus.focus(); };
@@ -131,19 +132,20 @@ function renderState() {
   if (!snap || !info) return;
   syncDl();
   // đầu trang
-  const rc = info.remoteConnected;
+  const remOff = info.remoteOn === false;   // U16.3b: Remote tắt trong Cài đặt → chip báo «Remote tắt» (mặc định bật nên giao diện cũ không đổi)
+  const rc = info.remoteConnected && !remOff;
   $('remoteDot').className = 'ic dotic' + (rc ? ' on' : '');
-  $('remote').className = 'remote' + (rc ? ' on' : '');
-  $('remote').textContent = rc ? 'Remote Đã Kết Nối' + (info.who ? ' (' + info.who + ')' : '') : 'Chờ điện thoại kết nối';
+  $('remote').className = 'remote' + (rc ? ' on' : '') + (remOff ? ' off' : '');
+  $('remote').textContent = remOff ? 'Remote tắt' : rc ? 'Remote Đã Kết Nối' + (info.who ? ' (' + info.who + ')' : '') : 'Chờ điện thoại kết nối';
   $('remote').title = $('remote').textContent; // thanh trên cùng chật thì dòng này bị rút gọn: rê chuột để đọc đủ
   $('netText').textContent = info.net.text; $('netIcon').innerHTML = window.ICONS[info.net.icon] || window.ICONS.wifi;
   $('clock').textContent = new Date().toTimeString().slice(0, 5);
   // QR
-  $('port').textContent = 'CỔNG ' + info.port;
+  $('port').textContent = remOff ? 'REMOTE TẮT' : 'CỔNG ' + info.port;
   if (info.qr) {
     if (lastQr !== info.qr) { $('qr').src = info.qr; lastQr = info.qr; }
     $('qr').hidden = false; $('qrCap').textContent = 'Mở camera quét để điều khiển'; $('qrUrl').textContent = info.host;
-  } else { $('qr').hidden = true; lastQr = null; $('qrCap').textContent = 'Hãy kết nối Wi-Fi/LAN để dùng mã QR'; $('qrUrl').textContent = ''; }
+  } else { $('qr').hidden = true; lastQr = null; $('qrCap').textContent = remOff ? 'Remote đang tắt (bật lại ở Cài đặt → Điều khiển điện thoại)' : 'Hãy kết nối Wi-Fi/LAN để dùng mã QR'; $('qrUrl').textContent = ''; }
   $('qual').textContent = 'Tối đa ' + cfg.maxHeight + 'p · ' + cfg.backend;
   // lưới
   applyGrid();
@@ -183,10 +185,11 @@ function renderState() {
 function renderQueue() {
   const items = snap.queue;
   $('qcount').textContent = items.length + ' bài';
+  $('sungBtn').textContent = snap.sungCount > 0 ? 'Đã hát (' + snap.sungCount + ')' : 'Đã hát';   // U13.2b
   const total = items.reduce((a, b) => a + (b.durationSec || 0), 0), m = Math.floor(total / 60);
   $('qtotal').textContent = !items.length ? 'Hàng đợi trống' : total <= 0 ? 'Tổng thời gian: —' :
     m < 60 ? 'Tổng thời gian: ' + Math.max(1, m) + ' phút' : 'Tổng thời gian: ' + Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút';
-  const sig = items.map(i => i.itemId + i.title + (!i.local && dlSet.has(i.videoId) ? '*' : '')).join('|');
+  const sig = items.map(i => i.itemId + i.title + (!i.local && dlSet.has(i.videoId) ? '*' : '') + (i.trim ? '~' + i.trim.in + '-' + i.trim.out : '')).join('|');
   if (sig === lastQueueSig) return;
   lastQueueSig = sig;
   const box = $('qlist');
@@ -197,7 +200,7 @@ function renderQueue() {
     const r = document.createElement('div');
     r.className = 'q'; r.tabIndex = 0; r.dataset.kind = 'queue';
     r.innerHTML = '<span class="n">' + (i + 1) + '</span>' + (qi.local ? '<span class="lth">♪</span>' : '<img src="' + esc(thumb(qi.videoId)) + '" alt="">') + '<div class="i"><div class="t ell">' + esc(qi.title) +
-      '</div><div class="a ell">' + (qi.local ? 'Trong máy' : (dlSet.has(qi.videoId) ? '<span class="dlq">⬇ Đã tải sẵn</span> · ' : '') + (qi.addedBy ? 'Yêu cầu từ: ' + esc(qi.addedBy) : 'Tự động đề xuất')) + '</div></div>' +
+      '</div><div class="a ell">' + (qi.local ? 'Trong máy' + (window.sledQueueTrim && window.sledQueueTrim.badge(qi) ? ' · <span class="qtb">' + esc(window.sledQueueTrim.badge(qi)) + '</span>' : '') : (dlSet.has(qi.videoId) ? '<span class="dlq">⬇ Đã tải sẵn</span> · ' : '') + (qi.addedBy ? 'Yêu cầu từ: ' + esc(qi.addedBy) : 'Tự động đề xuất')) + '</div></div>' +
       '';
     const info = r.querySelector('.i');
     if (qi.durationSec > 0) r.querySelector('.a').insertAdjacentHTML('beforeend', ' · ' + mmss(qi.durationSec * 1000));
@@ -207,6 +210,7 @@ function renderQueue() {
       b.innerHTML = window.ICONS[icon]; b.onclick = e => { e.stopPropagation(); fn(); }; qa.appendChild(b);
     };
     qbtn('qp', 'play', 'Phát ngay', () => bridge.call('playNow', [qi.itemId]).catch(() => toast('Bài này không còn trong hàng đợi')));
+    if (qi.local && window.sledQueueTrim) qbtn('qc led-only', 'cut', 'Cắt đoạn cần phát', () => openQueueTrim(qi));   // U13.1c: chỉ bài trong máy; class led-only → CSS ẩn trong KARAOKE (R1, R6)
     qbtn('qu', 'up', 'Dời lên', () => bridge.call('moveItem', [qi.itemId, -1]).catch(() => {}), i === 0);
     qbtn('qd', 'down', 'Dời xuống', () => bridge.call('moveItem', [qi.itemId, 1]).catch(() => {}), i === items.length - 1);
     qbtn('qx', 'trash', 'Xoá khỏi hàng đợi', () => r._remove());
@@ -219,6 +223,49 @@ function renderQueue() {
   });
   if (fi >= 0 && box.children.length) box.children[Math.min(fi, box.children.length - 1)].focus();
 }
+
+// U13.1c — hộp «Cắt đoạn cần phát» cho bài trong máy ở hàng đợi
+function openQueueTrim(qi) {
+  const QT = window.sledQueueTrim; let view = null;
+  const send = raw => bridge.call('setTrim', [qi.itemId, raw]).then(r => {
+    if (r && r.ok) { lastQueueSig = ''; toast(r.trim ? 'Đã cắt đoạn phát' : 'Phát cả bài'); }
+    else toast(r && r.reason === 'NOLOCAL' ? 'Chỉ cắt được bài trong máy' : 'Bài này không còn trong hàng đợi');
+  }).catch(() => toast('Không đặt được đoạn phát'));
+  modal({
+    title: 'Cắt đoạn cần phát', cls: 'qtdlg', lines: [{ text: qi.title || '' }],
+    build: d => { view = QT.build(d, qi, { toast }); },
+    buttons: [
+      { label: 'Phát cả bài', run: () => send(null) },
+      { label: 'Xong', primary: true, run: () => send(QT.payload(view.get())) }
+    ],
+    focus: 1
+  });
+}
+
+// U13.2b — hộp «Đã hát» (100 bài vừa hát): bấm dòng = thêm cuối hàng đợi · «Lên đầu» · ✕ xoá dòng · «Xoá hết» (bấm 2 lần). Chỉ FULL/SMIX (nút led-only).
+function openSung() {
+  const SG = window.sledSung; if (!SG) return;
+  let view = null, armed = false;
+  modal({
+    title: 'Đã hát', cls: 'sgdlg',
+    build: d => { view = SG.build(d, { call: (m, a) => bridge.call(m, a), toast }); },
+    buttons: [{ label: 'Đóng', primary: true, run: () => {} }],
+    focus: 0
+  });
+  const dlg = document.querySelector('#modal .sgdlg .dbtns');
+  if (dlg) {
+    const clr = document.createElement('button'); clr.className = 'dbtn'; clr.type = 'button'; clr.textContent = 'Xoá hết'; clr.dataset.k = 'sgClear';
+    clr.onclick = async () => {
+      if (!view || !view.count()) return;
+      if (!armed) { armed = true; clr.textContent = 'Xoá hết? Bấm lần nữa'; clr.classList.add('primary'); setTimeout(() => { armed = false; clr.textContent = 'Xoá hết'; clr.classList.remove('primary'); }, 4000); return; }
+      armed = false; clr.textContent = 'Xoá hết'; clr.classList.remove('primary');
+      try { const n = await bridge.call('sungClear'); toast('Đã xoá ' + n + ' dòng «Đã hát»'); } catch (e) { toast('Không xoá được'); }
+      view.refresh();
+    };
+    dlg.insertBefore(clr, dlg.firstChild);
+  }
+}
+$('sungBtn').onclick = openSung;
 
 // ------------------------------------------------------------------ lưới kết quả
 const isFav = id => favs.some(f => f.videoId === id);
@@ -603,7 +650,7 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------------ Bàn LED (GĐ13.6–13.7): ngăn kéo đóng sẵn (chỉ chế độ FULL) + Preview nhỏ + CUT / FADE·MERGE·WIPE / T-BAR / FTB / Karaoke ↔ LED
 // Trạng thái thật nằm ở main (main/mixer.js); đây chỉ gửi lệnh và vẽ lại theo lệnh `mixer` nhận được. KHÔNG đụng nhạc, hàng đợi, trình phát (R11).
-const ledPrevMx = window.createMixer($('ledPrev'), { role: 'preview' });
+const ledPrevMx = window.createMixer($('ledPrev'), { role: 'preview', onCam: (clip, lost) => camSeen(clip, lost) });
 // Vùng LED (GĐ17.4): khung Program nhỏ và Preview đặt clip có `zoneId` đúng vùng như màn LED thật. Chỉ vẽ; không gửi lệnh.
 // Tỉ lệ khung (GĐ17.9): ô Program và Preview đúng tỉ lệ canvas LED để vùng không bị méo. Chỉ đổi CSS của hai ô; canvas Tự động -> bỏ lớp .ar, về 16:9 như cũ.
 function applyLedAspect(e) {
@@ -775,12 +822,12 @@ function projectMsg(r, kind) {
     if (kind === 'save') {
       const base = 'Đã lưu dự án «' + r.name + '» (' + Math.max(1, Math.round(r.bytes / 1024)) + ' KB)', k = r.packed;
       if (!k) return base;
-      return base + ', kèm ' + (k.copied + k.reused) + ' file media' + (k.copied > 0 ? ' (chép ' + fmtBytes(k.bytes) + ')' : ' (đã có sẵn)') + (k.missing > 0 ? '; ' + k.missing + ' file không còn nên giữ đường dẫn cũ' : '');
+      return base + ', kèm ' + (k.copied + k.reused) + ' file media' + (k.copied > 0 ? ' (chép ' + fmtBytes(k.bytes) + ')' : ' (đã có sẵn)') + (k.missing > 0 ? '; ' + k.missing + ' file không còn nên giữ đường dẫn cũ' : '') + (r.fxmine > 0 ? '; kèm ' + r.fxmine + ' hiệu ứng «Của tôi»' : '');
     }
     if (kind === 'new') return 'Đã tạo dự án mới (trống)' + (r.undo ? '. Hoàn tác được trong Cài đặt → Dự án' : '');   // U2.2
     if (kind === 'undo') return 'Đã hoàn tác: về như trước khi mở dự án «' + r.name + '»';
     const miss = r.missing && Number.isInteger(r.missing.total) && r.missing.total > 0 ? r.missing.total : 0;   // 20.7: ô thiếu file được giữ lại, hiện "Bị mất"
-    return 'Đã mở dự án «' + r.name + '»' + (r.droppedTotal > 0 ? ', bỏ ' + r.droppedTotal + ' mục sai' : '') + (miss ? ', ' + miss + ' ô đang thiếu file (giữ lại, hiện «Bị mất» để gán lại)' : '') + (r.undo ? '. Hoàn tác được trong Cài đặt → Dự án' : '');
+    return 'Đã mở dự án «' + r.name + '»' + (r.droppedTotal > 0 ? ', bỏ ' + r.droppedTotal + ' mục sai' : '') + (miss ? ', ' + miss + ' ô đang thiếu file (giữ lại, hiện «Bị mất» để gán lại)' : '') + (r.fxmine && r.fxmine.added > 0 ? ', thêm ' + r.fxmine.added + ' hiệu ứng «Của tôi» vào LED FX' + (r.fxmine.duplicates > 0 ? ' (' + r.fxmine.duplicates + ' cái đã có)' : '') : '') + (r.undo ? '. Hoàn tác được trong Cài đặt → Dự án' : '');
   }
   switch (r.reason) {
     case 'CANCEL': return r.stage === 'pack' ? 'Đã huỷ gói file: chưa ghi dự án, phần chép dở đã xoá' : '';
@@ -1002,6 +1049,7 @@ $('ledSys').onclick = () => {
 };
 $('ledSysMap').onclick = () => { closeLedMenu(); bridge.call('ledMapOpen').catch(e => toast('Không mở được cửa sổ Map LED: ' + (e && e.message || e))); };   // cửa sổ riêng (R3)
 const openSettings = () => { closeLedMenu(); bridge.call('settingsOpen').catch(e => toast('Không mở được cửa sổ Cài đặt: ' + (e && e.message || e))); };   // U1.1: cửa sổ riêng (R3)
+$('ledSysLib').onclick = () => { closeLedMenu(); bridge.call('mlOpen').then(r => { if (r === false) toast('Thư viện chỉ mở được ở chế độ FULL hoặc SMIX.'); }).catch(e => toast('Không mở được Thư viện: ' + (e && e.message || e))); };   // U10.2b: cửa sổ riêng (R3)
 $('ledSysSettings').onclick = openSettings; $('ledSettings').onclick = openSettings;
 $('ledSysTest').onclick = () => {
   const open = $('ledSysTestBox').hidden; ledSysTestOpen(open);
@@ -1019,6 +1067,9 @@ $('ledFade').onclick = async () => { if ((await ledCall('mixerTake', [null])) ==
 $('ledQuick').onclick = async () => { if ((await ledCall('mixerQuickPlay', [null])) == null) toast('Không phát được clip này (file bị mất hoặc sai định dạng)'); };
 $('ledFtb').onclick = () => ledCall('mixerFtb', [!ledFtbOn]);
 $('ledK').onclick = async () => { if (ledOn === 'CLIP') await ledCall('mixerToK'); else if ((await ledCall('mixerTake', [null])) == null) toast('Không phát được clip này (file bị mất hoặc sai định dạng)'); };
+const tv2Show = on => $('ledTv2').setAttribute('aria-pressed', String(on === true));   // U15.4a
+$('ledTv2').onclick = async () => { try { const r = await bridge.call('tv2Toggle'); tv2Show(r && r.open); if (r && r.why === 'noscreen') toast('Chưa có màn hình trống cho TV 2 (cắm thêm HDMI)'); } catch (e) { toast('Không mở được TV 2'); } };
+setInterval(async () => { if ($('ledPanel').hidden) return; try { tv2Show(await bridge.call('tv2State')); } catch (e) { /* bỏ qua */ } }, 2000);
 $('ledFadeMore').onclick = () => {
   const open = $('ledMenu').hidden; closeLedMenu(); $('ledMenu').hidden = !open; $('ledFadeMore').setAttribute('aria-expanded', String(open));
   if (open) { const s = $('ledMenu').querySelector('.mitem[aria-checked=true]') || $('ledMenu').querySelector('.mitem'); if (s) s.focus({ preventScroll: true }); }
@@ -1102,7 +1153,29 @@ async function ledOptsLoad() {
 let clipsData = { tabs: [], max: { tabs: 8, slots: 12 } }, clipTabId = '', clipDelArmed = false, clipDelT = 0, clipDragFrom = -1;
 let clipThumbUrl = {}, clipThumbQ = [], clipThumbBusy = false, clipMenuId = '';   // clipMenuId: clip đang mở menu ⋯ ('' = đóng)
 const clipThumbTried = new Set();   // clip đã thử vẽ ảnh (hỏng thì không thử lại liên tục; clip bị mất file được thử lại khi file quay về)
-const CLIP_ICON = { local: '🎞', image: '🖼', fx: '✨', tpl: '💍' };
+const CLIP_ICON = { local: '🎞', image: '🖼', fx: '✨', tpl: '💍', cam: '📷' };
+// U10.5c-2: «Mất camera» trên ô lưới. Main không biết camera còn cắm hay không (chỉ cửa sổ vẽ biết khi mở thiết bị), nên cờ này nằm ở giao diện:
+// (a) cửa sổ vẽ trong app (khung Program/Preview) báo qua onCam khi clip camera chạy/mất; (b) enumerateDevices báo thiết bị không còn trong danh sách (chỉ khi Windows đã cho phép, tức deviceId không rỗng).
+// Ô «Mất camera» VẪN bấm GO được (khác «Bị mất»): cửa sổ vẽ tự thử lại mỗi 3 giây nên cắm lại là chạy.
+const camLost = new Set();
+function camClips() { const out = []; (clipsData.tabs || []).forEach(t => t.slots.forEach(c => { if (c && c.type === 'cam') out.push(c); })); return out; }
+function camSeen(clip, lost) {
+  const id = clip && typeof clip.id === 'string' ? window.ytpCamGrid.gridIdOf(clip.id, camClips()) : ''; if (!id) return;
+  if (lost === true ? camLost.has(id) : !camLost.has(id)) return;
+  if (lost === true) camLost.add(id); else camLost.delete(id);
+  drawClips();
+}
+let camScanSeq = 0;
+async function camScan() {   // dò thiết bị: chạy lúc mở app, khi lưới đổi và khi cắm/rút camera
+  const my = ++camScanSeq, md = navigator.mediaDevices; if (!md || !md.enumerateDevices || !camClips().length) return;
+  let devs = null; try { devs = await md.enumerateDevices(); } catch (e) { devs = null; }
+  if (my !== camScanSeq) return;
+  const lost = window.ytpCamGrid.lostByDevices(camClips(), devs); if (!lost) return;
+  let changed = false;
+  for (const c of camClips()) { const was = camLost.has(c.id), now = lost.has(c.id); if (was !== now) { changed = true; if (now) camLost.add(c.id); else camLost.delete(c.id); } }
+  if (changed) drawClips();
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { camScan(); });
 const CLIP_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#fdd835', '#6d4c41'];
 const clipTab = () => clipsData.tabs.find(t => t.id === clipTabId) || clipsData.tabs[0] || null;
 const clipCall = (m, a) => bridge.call(m, a || []).catch(() => null);
@@ -1113,6 +1186,7 @@ function closeClipTabMenu() {
 function clipsNew(d) {
   if (!d || !Array.isArray(d.tabs)) return;
   clipsData = d;
+  { const ids = new Set(camClips().map(c => c.id)); [...camLost].forEach(i => { if (!ids.has(i)) camLost.delete(i); }); setTimeout(camScan, 0); }   // U10.5c-2
   if (!clipsData.tabs.some(t => t.id === clipTabId)) clipTabId = clipsData.tabs[0] ? clipsData.tabs[0].id : '';
   drawClips(); outStateDraw();   // UX.3: tên clip «TIẾP» có thể đổi
   if (arDlg) arDlg.setClips();   // 21A.3: hộp Tự chạy đang mở thì vẽ lại ô chọn clip + tên các mục
@@ -1145,24 +1219,31 @@ function drawClips() {
       const ic = document.createElement('span'); ic.className = 'ci'; ic.textContent = CLIP_ICON[c.type] || '🎞';
       const cn = document.createElement('span'); cn.className = 'cn'; cn.textContent = c.name; face.append(ic, cn);
       if (clipThumbUrl[c.id] && !c.missing) { b.classList.add('th'); b.style.backgroundImage = 'linear-gradient(90deg,#000c,#0003),url("' + clipThumbUrl[c.id] + '")'; }
+      if (c.type === 'color' && !c.missing && /^#[0-9a-f]{6}$/i.test(c.hex || '')) { b.classList.add('colorcell', 'th'); b.style.backgroundImage = 'none'; b.style.backgroundColor = c.hex; }   // U10.6b: ô màu đơn sắc tô đúng màu
       if (c.type === 'fx' && !c.missing) { const fc = c.params && /^#[0-9a-fA-F]{6}$/.test(c.params.color) ? c.params.color : '#18a0ff'; b.classList.add('fx', 'th'); b.style.backgroundImage = 'linear-gradient(90deg,#000c,#0003),linear-gradient(135deg,' + fc + ',#10101a)'; }   // 19.4: nền động không có ảnh thu nhỏ, tô theo màu chủ đạo
       if (c.missing) { const m = document.createElement('span'); m.className = 'cm'; m.textContent = 'Bị mất'; b.appendChild(m); }
+      else if (c.type === 'cam' && camLost.has(c.id)) { b.classList.add('camlost'); const m = document.createElement('span'); m.className = 'cm'; m.textContent = window.ytpCamGrid.LOST_TEXT; b.appendChild(m); }   // U10.5c-2
       b.title = c.name + (c.file ? '\n' + c.file : '') + (c.type === 'tpl' ? '\nMẫu Template cưới (chữ điền theo Thông tin lễ lúc bấm GO)' : '') + (c.type === 'fx' ? '\nNền động LED FX (vẽ bằng code, không cần file)' : '') + (c.missing ? (c.type === 'tpl' ? '\nMẫu đã bị xoá: bấm ⋯ → Đổi mẫu' : c.type === 'fx' ? '\nHiệu ứng này không còn trong app: bấm ⋯ → Đổi hiệu ứng' : '\nFile bị mất hoặc đã đổi chỗ') : '');
-      face.setAttribute('aria-label', 'Ô ' + (i + 1) + ': ' + c.name + (c.missing ? (c.type === 'tpl' ? ', mẫu đã bị xoá' : c.type === 'fx' ? ', hiệu ứng không còn' : ', file bị mất') : '') + ' — soi trước');
-      face.title = 'Soi trước: đưa clip này vào khung Preview (chưa lên LED)'; face.onclick = () => clipGo(c, 'preview');
+      if (c.type === 'cam') { b.title = c.name + (c.label && c.label !== c.name ? '\n' + c.label : '') + '\nCamera (hình trực tiếp, không tiếng)' + (camLost.has(c.id) ? '\n' + window.ytpCamGrid.LOST_HINT : ''); }   // U10.5c-2
+      face.setAttribute('aria-label', 'Ô ' + (i + 1) + ': ' + c.name + (c.type === 'cam' && camLost.has(c.id) ? ', mất camera' : '') + (c.missing ? (c.type === 'tpl' ? ', mẫu đã bị xoá' : c.type === 'fx' ? ', hiệu ứng không còn' : ', file bị mất') : '') + ' — soi trước');
+      face.title = 'Soi trước: đưa clip này vào khung Preview (chưa lên LED)'; face.onclick = () => clipGo(c, window.ytpClipSrcCore.clickHow(c));   // U8.2: «Bấm chuột vào ô thì» (mặc định = soi trước, như cũ)
+      if (c.onClick === 'live') face.title = 'Bấm: đưa clip này lên LED ngay (Quick Play) — đổi ở ⚙ Cài đặt nguồn'; else if (c.onClick === 'cut') face.title = 'Bấm: Cut clip này lên LED ngay — đổi ở ⚙ Cài đặt nguồn';
       const go = document.createElement('button'); go.className = 'cgo nav'; go.dataset.role = 'go'; go.textContent = 'GO'; go.setAttribute('aria-label', 'Đưa ' + c.name + ' lên LED');
       go.title = 'GO: đưa clip này lên LED bằng hiệu ứng đang chọn ở nút FADE'; go.onclick = () => clipGo(c, 'take');
       const more = document.createElement('button'); more.className = 'cmore nav'; more.dataset.role = 'more'; more.textContent = '⋯'; more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', String(clipMenuId === c.id));
       more.setAttribute('aria-label', 'Tuỳ chọn clip ' + c.name); more.title = c.type === 'tpl' ? 'Cut, đổi mẫu, đổi tên, xoá' : c.type === 'fx' ? 'Cut, đổi hiệu ứng, đổi tên, xoá' : 'Cut, lặp, tiếng, đổi tên, xoá'; more.onclick = () => openClipMenu(t, i, more);
       const kk = CLIP_KEYS[i]; go.setAttribute('aria-keyshortcuts', 'Alt+' + kk); go.title += ' · phím Alt+' + kk;
       const kb = document.createElement('span'); kb.className = 'ck'; kb.textContent = kk; kb.setAttribute('aria-hidden', 'true'); b.appendChild(kb);
-      b.append(face, go, more);
+      const src = document.createElement('button'); src.className = 'csrc nav'; src.dataset.role = 'src'; src.textContent = '⚙'; src.setAttribute('aria-label', 'Cài đặt nguồn của clip ' + c.name);   // U8.2
+      src.title = 'Cài đặt nguồn: tên, nhóm màu, bấm ô thì làm gì, khung hình, âm lượng riêng…'; src.onclick = () => clipSrcOpen(c.id);
+      const tgc = window.ytpClipSrcCore.tagColor(c.tag); if (tgc) { const tg = document.createElement('span'); tg.className = 'ctg'; tg.style.background = tgc; tg.setAttribute('aria-hidden', 'true'); b.appendChild(tg); }
+      b.append(face, go, src, more);
       b.addEventListener('dragstart', e => { clipDragFrom = i; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/x-clip-slot', String(i)); } catch (x) { /* bỏ qua */ } });
       b.addEventListener('dragend', () => { clipDragFrom = -1; b.classList.remove('dragging'); });
     }
-    b.addEventListener('dragover', e => { if (clipDragFrom >= 0 || hasFiles(e)) { e.preventDefault(); b.classList.add('drop'); } });
+    b.addEventListener('dragover', e => { if (clipDragFrom >= 0 || hasFiles(e) || hasLibItems(e)) { e.preventDefault(); if (hasLibItems(e)) e.dataTransfer.dropEffect = 'copy'; b.classList.add('drop'); } });
     b.addEventListener('dragleave', () => b.classList.remove('drop'));
-    b.addEventListener('drop', e => { b.classList.remove('drop'); if (clipDragFrom >= 0 && !hasFiles(e)) { e.preventDefault(); e.stopPropagation(); const from = clipDragFrom; clipDragFrom = -1; if (from !== i) clipCall('clipMove', [t.id, from, t.id, i]); } });
+    b.addEventListener('drop', e => { b.classList.remove('drop'); if (hasLibItems(e)) { e.preventDefault(); e.stopPropagation(); clipDropLib(t.id, i, e.dataTransfer.getData('text/x-medialib')); return; } if (clipDragFrom >= 0 && !hasFiles(e)) { e.preventDefault(); e.stopPropagation(); const from = clipDragFrom; clipDragFrom = -1; if (from !== i) clipCall('clipMove', [t.id, from, t.id, i]); } });
     g.appendChild(b);
   });
   if (keep !== null) { const [ks, kr0] = keep.split('|'), kc = g.querySelector('[data-slot="' + ks + '"]'), kr = kr0 || (kc && kc.classList.contains('full') ? 'face' : ''); const k = kc && (kr ? kc.querySelector('[data-role="' + kr + '"]') : kc); if (k) k.focus({ preventScroll: true }); }   // ô trống vừa có clip: focus chuyển sang mặt ô
@@ -1182,7 +1263,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat) return;
   const t = clipTab(), c = t && t.slots[idx];
   if (!c) { toast('Ô ' + CLIP_KEYS[idx] + ' còn trống'); return; }
-  closeClipMenu(); clipGo(c, 'take');
+  closeClipMenu(); clipGo(c, window.ytpClipSrcCore.keyHow(c));   // U8.2: mặc định vẫn GO; chỉ đổi khi ô chọn «Lên LED» / «Cut»
 }, true);
 // GO / soi trước / menu ⋯ (14.5): giao diện chỉ gửi clipId, main tự tra clip rồi kiểm file (không tin đường dẫn). Không đụng nhạc (R11).
 async function clipGo(c, how) {
@@ -1194,7 +1275,7 @@ async function clipGo(c, how) {
 }
 // tô ô đang chiếu trên LED (đỏ) và ô đang soi trước (xanh) mà không vẽ lại lưới
 /** Clip đang chiếu / soi trước (theo id của mixer) có phải clip này của lưới không? Clip tpl: id mixer = 'tpl:<id mẫu>:<hash chữ>' nên so theo id mẫu (clip fx: 'fx:<id clip>:<hash>') (chữ điền lúc bấm GO nên hash đổi theo Thông tin lễ). */
-function clipIsClip(c, mc) { return !!c && !!mc && typeof mc.id === 'string' && (c.type === 'tpl' ? mc.id.startsWith('tpl:' + c.tplId + ':') : c.type === 'fx' ? mc.id.startsWith('fx:' + c.id + ':') : mc.id === c.id); }   // fx: id mixer = 'fx:<id clip lưới>:<hash màu/tốc độ>' nên đổi tuỳ chọn vẫn nhận ra đúng ô
+function clipIsClip(c, mc) { return !!c && !!mc && typeof mc.id === 'string' && (c.type === 'tpl' ? mc.id.startsWith('tpl:' + c.tplId + ':') : c.type === 'fx' ? mc.id.startsWith('fx:' + c.id + ':') : c.type === 'color' ? mc.id.startsWith('col:' + c.id + ':') : mc.id === c.id); }   // fx: id mixer = 'fx:<id clip lưới>:<hash màu/tốc độ>' nên đổi tuỳ chọn vẫn nhận ra đúng ô
 function markClipCells() {
   const t = clipTab(); if (!t) return;
   const O = window.ytpOut, none = { live: false, prev: false, next: false };
@@ -1229,6 +1310,35 @@ function outStateDraw() {
     if (nx.clipId !== outNextId) { outNextId = nx.clipId; markClipCells(); }
   } catch (e) { /* chưa khởi tạo xong (let ở dưới): lần gọi sau sẽ vẽ */ }
 }
+// U8.2: hộp «⚙ Cài đặt nguồn». Logic ở renderer/clipsrc-core.js (thuần) + clipsrc.js (hộp); đây chỉ NỐI: tìm clip trong lưới, lưu qua clipUpdate (tự lưu từng thay đổi), đếm hộp đang mở.
+const clipFindById = id => { for (const tb of clipsData.tabs) { const i = tb.slots.findIndex(c => c && c.id === id); if (i >= 0) return { tab: tb, i, c: tb.slots[i] }; } return null; };
+const clipSrc = window.ytpClipSrc.create({
+  doc: document, root: $('modal'),
+  find: clipFindById,
+  update: (id, patch) => { const x = clipFindById(id); return x ? clipCall('clipUpdate', [x.tab.id, x.i, patch]) : Promise.resolve(null); },
+  toast: m => toast(m),
+  list: () => clipsData.tabs.flatMap(tb => tb.slots.map((c, i) => (c ? { id: c.id, name: c.name || '', type: c.type, missing: !!c.missing, tab: tb.name || '', slot: i, companions: c.companions } : null)).filter(Boolean)),   // U10.4c: mọi clip trong lưới để chọn clip kèm
+  duration: id => clipDurationOf(id),   // U10.3c: đo độ dài video cho tab «Cắt đầu–cuối» (thẻ video ẩn, chỉ đọc metadata; 0 = không đọc được)
+  onOpen: () => { dialogs++; },
+  onClose: () => { dialogs = Math.max(0, dialogs - 1); lastControlAt = Date.now(); },
+  onChange: (id, keys) => {   // đổi thứ ảnh hưởng hình/tiếng mà clip ĐANG ở Preview thì đưa lại lên Preview để thấy ngay (Program đang lên sóng KHÔNG bị đổi giữa chừng; U8.6 lo phần này)
+    if (!keys.some(k => k === 'fit' || k === 'vol' || k === 'loop' || k === 'audio' || k === 'color' || k === 'xf' || k === 'key' || k === 'trim')) return;
+    const x = clipFindById(id); if (x && x.c && !x.c.missing && ledPrevClip && clipIsClip(x.c, ledPrevClip)) clipCall('clipTake', [id, 'preview']);
+  }
+});
+function clipDurationOf(id) {
+  return new Promise(resolve => {
+    let el = null, tm = 0;
+    const done = v => { clearTimeout(tm); if (el) { try { el.onloadedmetadata = el.onerror = null; el.removeAttribute('src'); el.load(); } catch (x) { /* bỏ qua */ } el = null; } resolve(Number.isFinite(v) && v > 0 ? v : 0); };
+    clipCall('clipMedia', [id]).then(m => {
+      if (!m || !m.url || m.kind === 'image') { done(0); return; }
+      el = document.createElement('video'); el.muted = true; el.preload = 'metadata'; el.onerror = () => done(0); el.onloadedmetadata = () => done(el.duration);
+      tm = setTimeout(() => done(0), 8000); el.src = m.url;
+    }).catch(() => done(0));
+  });
+}
+function clipSrcOpen(id) { closeClipMenu(); clipSrc.open(id); }
+window.__clipSrc = clipSrc;   // cho test giao diện
 function closeClipMenu() {
   const m = $('clipMenu'); if (!m || m.hidden) { clipMenuId = ''; return; }
   if (typeof fxSpeedFlush === 'function') fxSpeedFlush();   // 19.5: tốc độ đang chờ gửi thì gửi nốt trước khi đóng
@@ -1236,8 +1346,9 @@ function closeClipMenu() {
   $('clipGrid').querySelectorAll('.cmore[aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false'));
 }
 function drawClipMenu(c) {
-  const tp = c.type === 'tpl', fxc = c.type === 'fx';
-  $('clipMLoop').hidden = tp || fxc; $('clipMAudio').hidden = tp || fxc; $('clipMTpl').hidden = !tp; $('clipMFx').hidden = !fxc;   // mẫu Template / nền động không có lặp/tiếng; thay bằng "Đổi mẫu…" / "Đổi hiệu ứng…"
+  const tp = c.type === 'tpl', fxc = c.type === 'fx', cm = c.type === 'cam', col = c.type === 'color';
+  $('clipMLoop').hidden = tp || fxc || cm || col; $('clipMAudio').hidden = tp || fxc || cm || col;   // U10.6b: màu đơn sắc cũng không có lặp/tiếng
+ $('clipMTpl').hidden = !tp; $('clipMFx').hidden = !fxc; $('clipMCam').hidden = !cm;   // U10.5c-2: camera không có lặp/tiếng; có «Đổi camera…»   // mẫu Template / nền động không có lặp/tiếng; thay bằng "Đổi mẫu…" / "Đổi hiệu ứng…"
   $('clipMLoop').setAttribute('aria-checked', String(!!c.loop)); $('clipMAudio').setAttribute('aria-checked', String(!!c.audio));
   $('clipMCut').disabled = !!c.missing;   // 19.4: nền động cũng Cut được (trước đó chưa phát được)
   $('clipMFxOpt').hidden = !fxc || !!c.missing; if (!fxc || c.missing) { $('clipMFxRow').hidden = true; $('clipMFxOpt').setAttribute('aria-expanded', 'false'); }   // 19.5: ⚙ Tuỳ chọn nền (màu · tốc độ · theo nhịp) chỉ có ở nền động còn dùng được
@@ -1270,6 +1381,24 @@ $('clipMLoop').onclick = async () => { const x = clipMenuClip(); if (!x || !x.c)
 $('clipMAudio').onclick = async () => { const x = clipMenuClip(); if (!x || !x.c) return; const r = await clipCall('clipUpdate', [x.tab.id, x.i, { audio: !x.c.audio }]); if (r && r.clip) { const y = clipMenuClip(); if (y && y.c) drawClipMenu(y.c); } };
 $('clipMTpl').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c) tplPickInto(x.tab.id, x.i, true); };
 $('clipMFx').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c) fxPickInto(x.tab.id, x.i, true); };
+$('clipMCam').onclick = () => { const x = clipMenuClip(); closeClipMenu(); if (x && x.c && x.c.type === 'cam') camPickInto(x.tab.id, x.i); };
+// «Đổi camera…» (U10.5c-2): liệt kê camera bằng enumerateDevices (xin quyền một lần để có tên) -> clipUpdate {deviceId,label} TẠI CHỖ (giữ id, tên, cài đặt nguồn). Camera đang dùng được đánh dấu ✓.
+async function camPickInto(tabId, index) {
+  const t = clipsData.tabs.find(x => x.id === tabId), cur = t && t.slots[index]; if (!cur || cur.type !== 'cam') return;
+  const md = navigator.mediaDevices; let devs = [];
+  if (md && md.enumerateDevices) {
+    try { const st = await md.getUserMedia({ video: true }); st.getTracks().forEach(k => k.stop()); } catch (e) { /* chưa cấp quyền/không có camera: vẫn liệt kê */ }
+    try { devs = (await md.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); } catch (e) { devs = []; }
+  }
+  if (!devs.length) { toast('Không thấy camera nào: cắm camera vào rồi bấm ⋯ → Đổi camera… lại'); return; }
+  const list = devs.slice(0, 8).map((d, i) => { const label = window.ytpCamGrid.deviceLabel(d, i), now = d.deviceId === cur.deviceId; return { label: (now ? '✓ ' : '') + '📷 ' + label, run: () => camPlace(tabId, index, { deviceId: d.deviceId, label }, now) }; });
+  modal({ title: 'Đổi sang camera nào?', lines: [{ text: 'Clip giữ nguyên tên và cài đặt nguồn; chỉ đổi thiết bị. Có tác dụng ở lần bấm GO kế tiếp.', style: 'font-size:1rem' }], list, buttons: [{ label: 'Đóng' }] });
+}
+async function camPlace(tabId, index, dev, same) {
+  if (same) { toast('Ô ' + (index + 1) + ' đang dùng camera này rồi'); return; }
+  const r = await clipCall('clipUpdate', [tabId, index, { deviceId: dev.deviceId, label: dev.label }]);
+  if (r && r.clip) { camLost.delete(r.clip.id); drawClips(); setTimeout(camScan, 0); toast('Đã đổi ô ' + (index + 1) + ' sang camera «' + dev.label + '»'); } else toast('Không đổi được camera của ô này');
+}
 // 19.5: ⚙ Tuỳ chọn nền động — màu chủ đạo · tốc độ · theo nhịp. Lưu TẠI CHỖ (clipUpdate + params, giữ id/tên clip); thiếu/hỏng thì main ép về mặc định.
 $('clipMFxOpt').onclick = () => { const row = $('clipMFxRow'); row.hidden = !row.hidden; $('clipMFxOpt').setAttribute('aria-expanded', String(!row.hidden)); if (!row.hidden) $('clipMFxColor').focus({ preventScroll: true }); const m = $('clipMenu'), r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 4) m.style.top = ((parseFloat(m.style.top) || 0) - (r.bottom - (innerHeight - 4))) + 'px'; };   // hàng mở ra làm menu cao thêm: kéo menu lên cho không tràn đáy màn hình
 async function clipFxSet(params) {
@@ -1429,6 +1558,16 @@ async function clipPickInto(tabId, index) {
   const n = r.added.length;
   if (n) toast('Đã thêm ' + n + ' clip' + (r.skipped ? ' · bỏ ' + r.skipped + ' file sai định dạng' : '') + (r.full ? ' · ' + r.full + ' file không còn chỗ trong tab' : ''));
   else toast('Không thêm được: chọn video hoặc hình ảnh');
+}
+// U10.2c-3a: mục kéo từ cửa sổ «Thư viện Video & Nhóm» (chỉ mang id) -> main đổi thành nguồn clip (mlToClip)
+const hasLibItems = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('text/x-medialib');
+async function clipDropLib(tabId, index, raw) {
+  let ids = []; try { const a = JSON.parse(raw); if (Array.isArray(a)) ids = a.filter(x => typeof x === 'string').slice(0, 12); } catch (x) { /* bỏ qua */ }
+  if (!ids.length) { toast('Không đọc được mục vừa kéo'); return; }
+  const r = await clipCall('mlToClip', [tabId, index, ids]);
+  if (!r || r.reason) { toast('Không thêm được clip từ thư viện'); return; }
+  const n = r.added.length, bad = [r.missing ? r.missing + ' mục mất file' : '', r.unsupported ? r.unsupported + ' mục chưa dùng được trong lưới' : '', r.unknown ? r.unknown + ' mục không còn trong thư viện' : '', r.full ? r.full + ' mục không còn chỗ trong tab' : '', r.skipped ? r.skipped + ' mục sai nguồn' : ''].filter(Boolean);
+  toast((n ? 'Đã thêm ' + n + ' clip từ thư viện' : 'Chưa thêm được clip nào') + (bad.length ? ' · bỏ ' + bad.join(', ') : ''));
 }
 async function clipDropInto(tabId, index, paths) {
   const r = await clipCall('clipFill', [tabId, index, paths]);
@@ -1792,9 +1931,14 @@ applyTheme('dark');
 bridge.call('getSettings').then(s => applyTheme(s && s.theme)).catch(() => {});
 
 // ------------------------------------------------------------------ phóng to / thu nhỏ video
+// U19.1: nút kính lúp phóng to khung Program (#vbox) và Preview (#ledPrev). Mở phóng to toàn màn (F / tự phóng) thì thu kính lúp lại trước.
+const zoomPanel = window.ytpZoom.create({ shade: $('zoomShade'), items: [{ el: $('vbox'), btn: $('zoomProg'), name: 'Program' }, { el: $('ledPrev'), btn: $('zoomPrev'), name: 'Preview' }] });
+// U19.2c: hộp Chat với điện thoại remote (renderer/chatui.js). Không gọi IPC lúc khởi động; mở bằng nút «Chat với điện thoại…» ở ngăn CHUẨN BỊ / lệnh `chat`.
+window.ytpChat = window.ytpChatUi.create({ doc: document, call: (m, a) => bridge.call(m, a), on: (c, f) => bridge.on(c, f), toast });
 function enterFullscreen() {
   if (fullscreen || !snap) return;
   if (snap.state !== 'PLAYING' && snap.state !== 'PAUSED') return;
+  zoomPanel.close(false);
   fullscreen = true; fsAt = Date.now(); savedFocus = document.activeElement;
   $('count').hidden = true; $('vbox').classList.add('full'); document.body.style.cursor = 'none';
   bridge.call('setWindowFullscreen', [true]).then(r => { winFsByUs = !!r; }).catch(() => {});
@@ -2563,11 +2707,14 @@ function openRecDialog() {
     '<ul class="rcwarn" data-r="warn" aria-label="Lưu ý khi ghi hình"></ul>' +
     '<div class="artool rcrow"><label class="arlbl">Chất lượng <input type="number" class="rcnum" data-r="mbps" min="1" max="50" step="1" aria-label="Chất lượng video, megabit mỗi giây (1 đến 50)"> Mbps</label><span class="rchint" data-r="hint"></span></div>' +
     '<div class="artool rcrow"><label class="arlbl">Tự cắt file mỗi <input type="number" class="rcnum" data-r="cut" min="0" max="240" step="1" aria-label="Tự cắt file mỗi bao nhiêu phút (0 là không cắt, tối đa 240)"> phút</label><span class="rchint">0 = không cắt. Chỗ nối có thể hụt vài khung hình. Áp dụng từ lần ghi sau.</span></div>' +
-    '<div class="artool rcrow"><span class="arlbl">Thư mục lưu</span><span class="rcdir" data-r="dir"></span><button class="dbtn" data-r="pick">Đổi…</button><button class="dbtn" data-r="reset" title="Về thư mục mặc định (Videos\\Youtube Player)">Mặc định</button><button class="dbtn" data-r="open">Mở thư mục</button></div>' +
+    '<div class="artool rcrow"><span class="arlbl">Thư mục lưu</span><span class="rcdir" data-r="dir"></span><button class="dbtn" data-r="pick">Đổi…</button><button class="dbtn" data-r="reset" title="Về thư mục mặc định (Videos\\SLED Control Center)">Mặc định</button><button class="dbtn" data-r="open">Mở thư mục</button></div>' +
     '<div class="bstat arstat"></div><div class="dbtns"></div>';
   const q = s2 => dlg.querySelector(s2), mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const stateEl = q('[data-r="state"]'), warnEl = q('[data-r="warn"]'), mbpsIn = q('[data-r="mbps"]'), cutIn = q('[data-r="cut"]'), hintEl = q('[data-r="hint"]'), dirEl = q('[data-r="dir"]');
   const pickBtn = q('[data-r="pick"]'), resetBtn = q('[data-r="reset"]'), openBtn = q('[data-r="open"]'), stat = q('.arstat');
+  const mp4Box = mk('label', ''), mp4In = mk('input', ''), mp4Msg = mk('div', ''); mp4In.type = 'checkbox'; mp4In.dataset.r = 'mp4';
+  mp4Box.append(mp4In, document.createTextNode(' Đổi sang MP4 khi ghi xong (giữ cả WebM)')); hintEl.after(mp4Box, mp4Msg);
+  mp4In.onchange = () => { const on = mp4In.checked; cfg.rec = Object.assign({}, cfg.rec, { mp4: on }); saveQ = saveQ.then(() => bridge.call('setRec', [{ mp4: on }])).then(r => { applyCfg(r); draw(); }).catch(() => setMsg('Không lưu được cài đặt Ghi hình', 'bad')); };
   const goBtn = mk('button', 'dbtn primary', 'BẮT ĐẦU GHI'), closeBtn = mk('button', 'dbtn', 'ĐÓNG');
   goBtn.dataset.r = 'go'; closeBtn.dataset.r = 'close'; q('.dbtns').append(goBtn, closeBtn);
 
@@ -2579,7 +2726,7 @@ function openRecDialog() {
     goBtn.textContent = run ? 'DỪNG GHI' : 'BẮT ĐẦU GHI'; goBtn.classList.toggle('primary', !run); goBtn.setAttribute('aria-pressed', String(run)); goBtn.disabled = recBusy;
     goBtn.title = run ? 'Dừng ghi và đóng file' : 'Bắt đầu ghi màn LED (cần đang mở màn LED)';
     warnEl.textContent = ''; for (const w of U.warnings({ noAudio: run && recNoAudio })) warnEl.appendChild(mk('li', '', w));
-    if (!focused(mbpsIn)) mbpsIn.value = String(cfg.rec.mbps); if (!focused(cutIn)) cutIn.value = String(cfg.rec.cutMin);
+    mp4In.checked = !!cfg.rec.mp4; mp4Msg.textContent = cfg.mp4Note || ''; if (!focused(mbpsIn)) mbpsIn.value = String(cfg.rec.mbps); if (!focused(cutIn)) cutIn.value = String(cfg.rec.cutMin);
     hintEl.textContent = U.sizeHint(cfg.rec.mbps, cfg.rec.cutMin);
     dirEl.textContent = cfg.dir || '…'; dirEl.title = cfg.dir || ''; resetBtn.hidden = !cfg.custom;
     const lock = run || recBusy; pickBtn.disabled = lock; resetBtn.disabled = lock; pickBtn.title = lock ? 'Đang ghi: dừng ghi rồi mới đổi thư mục' : '';
@@ -2589,7 +2736,7 @@ function openRecDialog() {
     stat.textContent = line; stat.title = line; stat.className = 'bstat arstat' + (kind === 'bad' ? ' lv-bad' : kind === 'ok' ? ' lv-ok' : '');
   }
   recDlg = { draw };
-  function applyCfg(r) { if (r && typeof r === 'object' && r.rec) cfg = { rec: r.rec, dir: r.dir || '', defaultDir: r.defaultDir || '', custom: !!r.custom }; }
+  function applyCfg(r) { if (r && typeof r === 'object' && r.rec) cfg = { rec: r.rec, dir: r.dir || '', defaultDir: r.defaultDir || '', custom: !!r.custom, mp4Note: r.mp4Note || '' }; }
   function saveNums() {
     const mb = U.normNum(mbpsIn.value, U.MBPS_MIN, U.MBPS_MAX, cfg.rec.mbps), cm = U.normNum(cutIn.value, 0, U.CUT_MAX, cfg.rec.cutMin);
     mbpsIn.value = String(mb); cutIn.value = String(cm); cfg.rec = Object.assign({}, cfg.rec, { mbps: mb, cutMin: cm }); draw();
@@ -2765,11 +2912,11 @@ $('ledSysReplay').onclick = () => { closeLedMenu(); openReplayDialog(); };
 // ------------------------------------------------------------------ Phát trực tiếp (GĐ21P.4)
 // Mục "Phát trực tiếp…" trong menu LED ▾ (chỉ FULL, không thêm nút lên thanh trên) mở hộp thoại riêng. Hình lấy từ cửa sổ LED (renderer/livestream.js: MediaRecorder WebM → main → ffmpeg → YouTube).
 // Cài đặt ở main: getLive / setLive (Mbps, khung hình) · liveSetKey / liveClearKey (khoá luồng BÍ MẬT: ô nhập kiểu mật khẩu, xoá sạch ngay sau khi gửi, không bao giờ hiện lại, không vào toast/log)
-// · livePickFfmpeg / liveResetFfmpeg / liveCheck. Đóng hộp KHÔNG dừng phát. Rời FULL (sang KARAOKE / SMIX, nơi không có menu LED ▾ để dừng) thì tự dừng. Chữ báo và định dạng ở renderer/liveui.js.
+// · U14.1d: liveSetTarget (YouTube / Facebook / RTMP khác) · liveSetCustomUrl / liveClearCustomUrl (địa chỉ máy chủ của «RTMP khác», KHÔNG phải bí mật; khoá luồng lưu riêng từng đích) · livePickFfmpeg / liveResetFfmpeg / liveCheck. Đóng hộp KHÔNG dừng phát. Rời FULL (sang KARAOKE / SMIX, nơi không có menu LED ▾ để dừng) thì tự dừng. Chữ báo và định dạng ở renderer/liveui.js.
 let lvInst = null, lvBusy = false, lvTimer = 0, lvSt = null, lvNoAudio = false, lvModeStop = false, lvDlg = null, lvLastMsg = null, lvCfgCache = null;
 function lvGet() { return lvInst || (lvInst = window.getLiveStreamer(lvOnEnd)); }
 const lvState = () => (lvInst ? lvInst.state() : { running: false });
-function lvMenuSub() { $('ledSysLiveSub').textContent = window.LiveUI.menuSub(lvState(), lvSt); $('ledSysLive').classList.toggle('on', !!lvState().running); lampDraw(); }
+function lvMenuSub() { $('ledSysLiveSub').textContent = window.LiveUI.menuSub(lvState(), lvSt, window.LiveUI.placeName(lvCfgCache)); $('ledSysLive').classList.toggle('on', !!lvState().running); lampDraw(); }
 async function lvPoll() { try { const s = await bridge.call('liveState'); lvSt = s && typeof s === 'object' ? s : null; } catch (e) { lvSt = null; } lvMenuSub(); if (lvDlg) lvDlg.draw(); }
 function lvStartTick() { clearInterval(lvTimer); lvTimer = setInterval(lvPoll, 1000); lvPoll(); }
 function lvOnEnd(info) {
@@ -2785,15 +2932,19 @@ function openLiveDialog() {
   const root = $('modal');
   if (!root.hidden) return;
   const U = window.LiveUI, prevFocus = document.activeElement;
-  let cfg = lvCfgCache || { kbps: 4500, mbps: 4.5, fps: 30, ffmpeg: '', hasKey: false, canEncrypt: true }, msg = '', msgKind = '', msgT = 0, saveQ = Promise.resolve(), chk = null;
+  let cfg = lvCfgCache || { kbps: 4500, mbps: 4.5, fps: 30, ffmpeg: '', hasKey: false, canEncrypt: true, target: 'youtube', customUrl: '', server: '' }, msg = '', msgKind = '', msgT = 0, saveQ = Promise.resolve(), chk = null;
   const dlg = document.createElement('div');
   dlg.className = 'dlg ardlg rcdlg pldlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Phát trực tiếp');
   dlg.innerHTML =
     '<div class="arhead"><h2>Phát trực tiếp</h2><span class="arstate" data-r="state" aria-live="polite"></span></div>' +
-    '<div class="lhint arhint">Phát <b>màn LED</b> kèm tiếng đang ra loa lên <b>YouTube Live</b> (cần đang mở màn LED, có file <b>ffmpeg.exe</b> và <b>khoá luồng</b> lấy trong YouTube Studio). Đóng hộp này <b>không</b> dừng phát. Rời chế độ FULL thì tự dừng.</div>' +
+    '<div class="lhint arhint">Phát <b>màn LED</b> kèm tiếng đang ra loa lên <b>YouTube</b>, <b>Facebook</b> hoặc một <b>máy chủ RTMP khác</b> (cần đang mở màn LED, có file <b>ffmpeg.exe</b> và <b>khoá luồng</b> của nơi phát). Đóng hộp này <b>không</b> dừng phát. Rời chế độ FULL thì tự dừng.</div>' +
     '<ul class="rcwarn" data-r="warn" aria-label="Lưu ý khi phát trực tiếp"></ul>' +
-    '<div class="artool rcrow"><span class="arlbl">Khoá luồng</span><input type="password" class="plkey" data-r="key" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Dán khoá luồng YouTube vào đây" aria-label="Khoá luồng YouTube (bí mật)"><button class="dbtn" data-r="savekey">LƯU KHOÁ</button><button class="dbtn" data-r="clearkey" title="Xoá khoá luồng đã lưu">Xoá khoá</button></div>' +
+    '<div class="artool rcrow"><label class="arlbl">Phát lên <select class="arsel pltarget" data-r="target" aria-label="Nơi phát trực tiếp"></select></label></div>' +
+    '<div class="artool rcrow" data-r="urlrow" hidden><span class="arlbl">Máy chủ</span><input type="text" class="plkey plurl" data-r="url" autocomplete="off" spellcheck="false" maxlength="200" placeholder="rtmps://máy-chủ:443/đường-dẫn (không gồm khoá)" aria-label="Địa chỉ máy chủ RTMP (không gồm khoá luồng)"><button class="dbtn" data-r="saveurl">LƯU ĐỊA CHỈ</button><button class="dbtn" data-r="clearurl" title="Xoá địa chỉ máy chủ đã lưu">Xoá địa chỉ</button></div>' +
+    '<div class="artool rcrow" data-r="urlstaterow" hidden><span class="rchint plkeystate" data-r="urlstate"></span></div>' +
+    '<div class="artool rcrow"><span class="arlbl" data-r="keylbl">Khoá luồng</span><input type="password" class="plkey" data-r="key" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Dán khoá luồng YouTube vào đây" aria-label="Khoá luồng YouTube (bí mật)"><button class="dbtn" data-r="savekey">LƯU KHOÁ</button><button class="dbtn" data-r="clearkey" title="Xoá khoá luồng đã lưu">Xoá khoá</button></div>' +
     '<div class="artool rcrow"><span class="rchint plkeystate" data-r="keystate"></span></div>' +
+    '<div class="artool rcrow"><span class="rchint" data-r="keyhelp"></span></div>' +
     '<div class="artool rcrow"><label class="arlbl">Chất lượng <input type="number" class="rcnum" data-r="mbps" min="0.5" max="20" step="0.5" aria-label="Chất lượng video, megabit mỗi giây (0,5 đến 20)"> Mbps</label><label class="arlbl">Khung hình <select class="arsel plfps" data-r="fps" aria-label="Số khung hình mỗi giây"></select> /giây</label></div>' +
     '<div class="artool rcrow"><span class="rchint" data-r="hint"></span></div>' +
     '<div class="artool rcrow"><span class="arlbl">ffmpeg</span><span class="rcdir" data-r="ff"></span><button class="dbtn" data-r="ffpick">Chọn…</button><button class="dbtn" data-r="ffreset" title="Về cách tự tìm (thư mục bin, rồi PATH)">Tự tìm</button><button class="dbtn" data-r="ffcheck" title="Dò ffmpeg: có H.264 và AAC không">Kiểm tra</button></div>' +
@@ -2802,23 +2953,29 @@ function openLiveDialog() {
     '<div class="rchint plload" data-r="load" aria-live="polite"></div>' +
     '<div class="bstat arstat"></div><div class="dbtns"></div>';
   const q = s2 => dlg.querySelector(s2), mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const stateEl = q('[data-r="state"]'), warnEl = q('[data-r="warn"]'), keyIn = q('[data-r="key"]'), saveKeyBtn = q('[data-r="savekey"]'), clearKeyBtn = q('[data-r="clearkey"]'), keyStateEl = q('[data-r="keystate"]');
+  const stateEl = q('[data-r="state"]'), warnEl = q('[data-r="warn"]'), keyIn = q('[data-r="key"]'), targetSel = q('[data-r="target"]'), urlRow = q('[data-r="urlrow"]'), urlIn = q('[data-r="url"]'), saveUrlBtn = q('[data-r="saveurl"]'), clearUrlBtn = q('[data-r="clearurl"]'), urlStateRow = q('[data-r="urlstaterow"]'), urlStateEl = q('[data-r="urlstate"]'), keyLblEl = q('[data-r="keylbl"]'), keyHelpEl = q('[data-r="keyhelp"]'), saveKeyBtn = q('[data-r="savekey"]'), clearKeyBtn = q('[data-r="clearkey"]'), keyStateEl = q('[data-r="keystate"]');
   const mbpsIn = q('[data-r="mbps"]'), fpsSel = q('[data-r="fps"]'), hintEl = q('[data-r="hint"]'), ffEl = q('[data-r="ff"]'), ffPick = q('[data-r="ffpick"]'), ffReset = q('[data-r="ffreset"]'), ffCheck = q('[data-r="ffcheck"]');
   const ffStateEl = q('[data-r="ffstate"]'), statsEl = q('[data-r="stats"]'), loadEl = q('[data-r="load"]'), stat = q('.arstat');
   const goBtn = mk('button', 'dbtn primary', 'BẮT ĐẦU PHÁT'), closeBtn = mk('button', 'dbtn', 'ĐÓNG');
   goBtn.dataset.r = 'go'; closeBtn.dataset.r = 'close'; q('.dbtns').append(goBtn, closeBtn);
+  for (const t of U.TARGETS) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; targetSel.appendChild(o); }
   for (const f of U.FPS_LIST) { const o = document.createElement('option'); o.value = String(f); o.textContent = String(f); fpsSel.appendChild(o); }
 
   const setMsg = (t, kind) => { clearTimeout(msgT); msg = t || ''; msgKind = kind || ''; draw(); if (msg) msgT = setTimeout(() => { msg = ''; msgKind = ''; draw(); }, 7000); };
   const focused = el => document.activeElement === el;
   function draw() {
-    const ls = lvState(), run = !!ls.running, sx = U.stateText(ls, lvSt, lvBusy);
+    const ls = lvState(), run = !!ls.running, sx = U.stateText(ls, lvSt, lvBusy, U.placeName(cfg));
     stateEl.textContent = sx.text; stateEl.dataset.kind = sx.kind;
     goBtn.textContent = run ? 'DỪNG PHÁT' : 'BẮT ĐẦU PHÁT'; goBtn.classList.toggle('primary', !run); goBtn.setAttribute('aria-pressed', String(run)); goBtn.disabled = lvBusy;
     goBtn.title = run ? 'Dừng phát trực tiếp (YouTube nhận đóng luồng sạch)' : 'Bắt đầu phát màn LED lên YouTube (cần đang mở màn LED)';
-    warnEl.textContent = ''; for (const w of U.warnings({ noAudio: run && lvNoAudio })) warnEl.appendChild(mk('li', '', w));
+    warnEl.textContent = ''; for (const w of U.warnings({ noAudio: run && lvNoAudio, target: U.targetOf(cfg) })) warnEl.appendChild(mk('li', '', w));
     const ks = U.keyState(cfg); keyStateEl.textContent = ks.text; keyStateEl.dataset.kind = ks.kind;
-    const lock = run || lvBusy;
+    const lock = run || lvBusy, cu = U.needsUrl(cfg);
+    targetSel.value = U.targetOf(cfg); targetSel.disabled = lock; targetSel.title = lock ? 'Đang phát: dừng phát rồi mới đổi nơi phát' : '';
+    urlRow.hidden = !cu; urlStateRow.hidden = !cu; urlIn.disabled = lock; saveUrlBtn.disabled = lock; clearUrlBtn.disabled = lock || !cfg.customUrl; clearUrlBtn.hidden = !cfg.customUrl;
+    if (!focused(urlIn)) urlIn.value = cfg.customUrl || '';
+    const us = U.urlState(cfg); urlStateEl.textContent = us.text; urlStateEl.dataset.kind = us.kind;
+    keyLblEl.textContent = U.keyLabel(cfg); keyIn.placeholder = U.keyPlaceholder(cfg); keyIn.setAttribute('aria-label', U.keyAria(cfg)); keyHelpEl.textContent = U.keyHelp(cfg);
     keyIn.disabled = lock; saveKeyBtn.disabled = lock; clearKeyBtn.disabled = lock || !cfg.hasKey; clearKeyBtn.hidden = !cfg.hasKey;
     saveKeyBtn.title = lock ? 'Đang phát: dừng phát rồi mới đổi khoá luồng' : 'Mã hoá và lưu khoá luồng (không hiện lại)';
     if (!focused(mbpsIn)) mbpsIn.value = U.fmtMbps(cfg.mbps != null ? cfg.mbps : cfg.kbps / 1000).replace(',', '.');
@@ -2834,7 +2991,7 @@ function openLiveDialog() {
     stat.textContent = line; stat.title = line; stat.className = 'bstat arstat' + (kind === 'bad' ? ' lv-bad' : kind === 'ok' ? ' lv-ok' : '');
   }
   lvDlg = { draw };
-  function applyCfg(r) { if (r && typeof r === 'object' && r.limits) { cfg = { kbps: r.kbps, mbps: r.mbps, fps: r.fps, ffmpeg: r.ffmpeg || '', hasKey: !!r.hasKey, canEncrypt: r.canEncrypt !== false }; lvCfgCache = cfg; } }
+  function applyCfg(r) { if (r && typeof r === 'object' && r.limits) { cfg = { kbps: r.kbps, mbps: r.mbps, fps: r.fps, ffmpeg: r.ffmpeg || '', hasKey: !!r.hasKey, canEncrypt: r.canEncrypt !== false, target: U.targetOf(r), customUrl: typeof r.customUrl === 'string' ? r.customUrl : '', server: typeof r.server === 'string' ? r.server : '' }; lvCfgCache = cfg; lvMenuSub(); } }
   function saveNums() {
     const mb = U.normMbps(mbpsIn.value, cfg.mbps), fp = U.normFps(fpsSel.value, cfg.fps);
     mbpsIn.value = String(mb); cfg = Object.assign({}, cfg, { mbps: mb, kbps: Math.round(mb * 1000), fps: fp }); lvCfgCache = cfg; draw();
@@ -2844,6 +3001,23 @@ function openLiveDialog() {
   mbpsIn.onchange = () => { saveNums(); if (lvState().running) setMsg('Chất lượng mới áp dụng từ lần phát sau', 'ok'); };
   fpsSel.onchange = () => { saveNums(); if (lvState().running) setMsg('Số khung hình mới áp dụng từ lần phát sau', 'ok'); };
   mbpsIn.oninput = () => { hintEl.textContent = U.uploadHint(mbpsIn.value); };
+
+  targetSel.onchange = async () => {
+    const want = targetSel.value;
+    try { const r = await bridge.call('liveSetTarget', [want]); if (r && r.ok) { applyCfg(r); setMsg('Sẽ phát lên ' + U.targetName(cfg), 'ok'); } else { setMsg(U.targetFailText(r && r.why), 'bad'); draw(); } }
+    catch (e) { setMsg(U.targetFailText('x'), 'bad'); draw(); }
+  };
+  async function saveUrl() {
+    const text = U.normUrlInput(urlIn.value);
+    if (!text) { setMsg(U.urlFailText(urlIn.value.trim() ? 'bad' : 'empty'), 'bad'); return; }
+    try { const r = await bridge.call('liveSetCustomUrl', [text]); if (r && r.ok) { urlIn.value = ''; applyCfg(r); setMsg('Đã lưu địa chỉ máy chủ RTMP', 'ok'); } else setMsg(U.urlFailText(r && r.why), 'bad'); }
+    catch (e) { setMsg(U.urlFailText('x'), 'bad'); }
+  }
+  saveUrlBtn.onclick = saveUrl;
+  urlIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveUrl(); } };
+  clearUrlBtn.onclick = async () => {
+    try { const r = await bridge.call('liveClearCustomUrl'); if (r && r.ok) { urlIn.value = ''; applyCfg(r); setMsg('Đã xoá địa chỉ máy chủ', 'ok'); } else setMsg(U.urlFailText(r && r.why), 'bad'); } catch (e) { setMsg(U.urlFailText('x'), 'bad'); }
+  };
 
   async function saveKey() {
     const text = keyIn.value; keyIn.value = '';                                   // xoá khỏi ô NGAY: khoá chỉ còn trong biến cục bộ tới khi gửi xong
@@ -2870,18 +3044,18 @@ function openLiveDialog() {
     try {
       if (lvState().running) { await lvGet().stop(); return; }
       await saveNums();                                                           // Mbps / khung hình vừa chọn phải tới main trước khi bắt đầu (liveStart đọc lại từ main)
-      const g = U.startGuard(cfg); if (g) { setMsg(U.startFailText({ why: g }), 'bad'); return; }
+      const g = U.startGuard(cfg); if (g) { setMsg(U.startFailText({ why: g }, cfg), 'bad'); return; }
       lvBusy = true; draw();
       const r = await lvGet().start();
       lvBusy = false;
-      if (!r || r.ok === false) { setMsg(U.startFailText(r), 'bad'); return; }
+      if (!r || r.ok === false) { setMsg(U.startFailText(r, cfg), 'bad'); return; }
       lvNoAudio = r.audio === false; lvStartTick(); draw();
     } catch (e) { lvBusy = false; setMsg('Không bắt đầu được phát trực tiếp', 'bad'); }
   };
 
   const onKey = e => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); const a = document.activeElement; if (a && dlg.contains(a) && a.blur) a.blur(); close(); };
   function close() {
-    clearTimeout(msgT); keyIn.value = ''; lvDlg = null; document.removeEventListener('keydown', onKey, true);
+    clearTimeout(msgT); keyIn.value = ''; urlIn.value = ''; lvDlg = null; document.removeEventListener('keydown', onKey, true);
     root.hidden = true; root.innerHTML = ''; dialogs = Math.max(0, dialogs - 1); lastControlAt = Date.now();
     if (prevFocus && prevFocus.isConnected) prevFocus.focus();
   }
@@ -3325,8 +3499,8 @@ function openDeckDialog() {
         const g = await bridge.call('clipsList');
         for (const t of g.tabs) for (const c of t.slots) {
           if (!c) continue;
-          const ok = (c.type === 'local' || c.type === 'image' || c.type === 'tpl' || c.type === 'fx') && !c.missing;   // 19.4: nền động (và mẫu) bấm được như clip khác
-          items.push({ key: 'k:' + c.id, name: c.name, sub: t.name + ' · ' + (c.type === 'image' ? 'Hình' : c.type === 'local' ? 'Video' : c.type === 'fx' ? 'Nền động' : c.type === 'tpl' ? 'Template' : 'Chưa phát được') + (c.missing ? ' · Bị mất' : ''), icon: '🎞', missing: !ok, src: { type: 'clip', clipId: c.id, label: c.name } });
+          const ok = (c.type === 'local' || c.type === 'image' || c.type === 'tpl' || c.type === 'fx' || c.type === 'color') && !c.missing;   // 19.4: nền động (và mẫu) bấm được như clip khác
+          items.push({ key: 'k:' + c.id, name: c.name, sub: t.name + ' · ' + (c.type === 'image' ? 'Hình' : c.type === 'local' ? 'Video' : c.type === 'fx' ? 'Nền động' : c.type === 'tpl' ? 'Template' : c.type === 'color' ? 'Màu' : c.type === 'cam' ? 'Camera' : 'Chưa phát được') + (c.missing ? ' · Bị mất' : ''), icon: '🎞', missing: !ok, src: { type: 'clip', clipId: c.id, label: c.name } });
         }
       }
       else if (tab === 'tpl') {   // GĐ16.10e: lá bài Template — chỉ lưu id mẫu; chữ điền theo Thông tin lễ lúc chạy
@@ -3814,11 +3988,12 @@ document.addEventListener('dragenter', e => {
 document.addEventListener('dragleave', e => { e.preventDefault(); if (hasFiles(e)) { dragN = Math.max(0, dragN - 1); if (!dragN) $('dropHint').hidden = true; } });
 document.addEventListener('dragover', e => {
   e.preventDefault();
-  if (hasFiles(e) && !deckDlg && !dlDlg && !sfxDlg) $('dropHint').textContent = e.target && e.target.closest && e.target.closest('.ledcell') ? 'Thả video / hình vào ô clip này' : 'Thả file nhạc / video hoặc thư mục vào đây';
+  if (hasFiles(e) && !deckDlg && !dlDlg && !sfxDlg) $('dropHint').textContent = e.ledfxMine ? 'Thả ảnh / GIF / video vào «Của tôi»' : e.target && e.target.closest && e.target.closest('.ledcell') ? 'Thả video / hình vào ô clip này' : 'Thả file nhạc / video hoặc thư mục vào đây';   // U11.11b: lưới «Của tôi» của bảng LED FX đánh dấu e.ledfxMine
 });
 document.addEventListener('drop', async e => {
   e.preventDefault(); dragN = 0; $('dropHint').hidden = true;
   if (!hasFiles(e)) return;
+  if (e.ledfxMine) return;   // U11.11b: thả vào lưới «Của tôi» của bảng LED FX -> bảng tự nhận file (không vào hàng đợi nhạc)
   for (const c of document.querySelectorAll('.ledcell.drop')) c.classList.remove('drop');
   const paths = [...e.dataTransfer.files].map(f => bridge.pathFor(f)).filter(Boolean);
   if (!paths.length) { toast('Không đọc được đường dẫn file vừa thả'); return; }
@@ -3899,6 +4074,19 @@ function drawScreen(m) {
 }
 bridge.on('screen', drawScreen);
 bridge.call('getScreen').then(drawScreen).catch(() => {});
+// U11.1: khung Program của bảng điều khiển thấy cùng lớp phủ LED FX với màn LED (≤ 15 khung/giây cho nhẹ — R5; cửa sổ bị ẩn/thu nhỏ thì không vẽ). Chỉ vẽ, không gửi lệnh.
+const fxovMon = window.createFxOverlay($('fxovl'), { fx: window.ytpFx, fpsCap: 15 });
+bridge.on('fxov', st => fxovMon.apply(st));
+bridge.on('screen', m => fxovMon.setScreenHidden(!!m && m !== 'LIVE'));
+bridge.call('fxovGet').then(st => fxovMon.apply(st)).catch(() => {});
+const fxbdMon = window.createFxOverlay($('fxbdl'), { fx: window.ytpFx, fpsCap: 15 });   // U11.9: lớp phủ viền ở khung Program
+bridge.on('fxbd', st => fxbdMon.apply(st));
+const fxscMon = window.createFxOverlay($('fxscl'), { fx: window.ytpFx, fpsCap: 15 });   // U11.10
+bridge.on('fxsc', st => fxscMon.apply(st));
+bridge.on('screen', m => fxscMon.setScreenHidden(!!m && m !== 'LIVE'));
+bridge.call('fxscGet').then(st => fxscMon.apply(st)).catch(() => {});
+bridge.on('screen', m => fxbdMon.setScreenHidden(!!m && m !== 'LIVE'));
+bridge.call('fxbdGet').then(st => fxbdMon.apply(st)).catch(() => {});
 $('scrOn').onclick = async () => {
   const s = await bridge.call('getSettings');
   if (s.tvOutput === 'OFF') await bridge.call('setSetting', ['tvOutput', 'AUTO']);
@@ -3987,6 +4175,11 @@ $('scrOff').onclick = async () => { drawScreen(await bridge.call('setScreen', ['
   for (const b of pop.querySelectorAll('[data-cmd]')) b.onclick = () => { close(); const r = window.ytpCmds.run(b.dataset.cmd, {}); if (!r.ok) toast('Không chạy được lệnh này (' + r.reason + ')'); };
   $('prepClips').onclick = () => { close(); setLedOpen(true, true); };
   $('prepCheck').onclick = () => { close(); openPreflightDialog(); };   // UX.7
+  $('prepSupport').onclick = () => { close(); window.ytp.call('supportOpen', []); };   // U19.3
+  const showSupport = c => { $('prepSupport').hidden = !(c && c.url); };
+  window.ytp.on('support-conf', showSupport);
+  Promise.resolve(window.ytp.call('supportGet', [])).then(showSupport, () => {});
+  $('prepChat').onclick = () => { close(); if (window.ytpChat) window.ytpChat.toggle(); };   // U19.2c (hộp Chat với điện thoại)
   $('prepSizeLock').onclick = () => { close(); if (window.ytpLayoutCtl) window.ytpLayoutCtl.toggleLock(); };    // UX.10b (khoá kích thước bố cục)
   $('prepSizeReset').onclick = () => { close(); if (window.ytpLayoutCtl) window.ytpLayoutCtl.resetSize(); };    // UX.10b (về kích thước mặc định)
   for (const b of pop.querySelectorAll('[data-preset]')) b.onclick = () => { close(); if (window.ytpLayoutCtl) window.ytpLayoutCtl.applyPreset(b.dataset.preset); };    // UX.10c (bố cục mẫu)
@@ -4183,6 +4376,7 @@ function pfAutoRun(quiet) {
   new MutationObserver(drawHints).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // đổi chế độ: lọc lại nút gợi ý theo chế độ mới
   bridge.on('sections-conf', c => { secCfg = SEC.normalize(c); drawHints(); });
   // UX.4c: Cài đặt → «Ghi hình & Phát trực tiếp» nhờ cửa sổ này mở đúng hộp có sẵn (main đã kiểm tên + chế độ; ở đây kiểm lại). Chỉ mở hộp, không bắt đầu ghi/phát.
+  bridge.on('open-clipsrc', id => { if (inKaraoke() || typeof id !== 'string' || !clipFindById(id)) return; clipSrcOpen(id); });   // U10.2c-3b: thư viện → chuột phải mục → «Cài đặt nguồn…» (main chỉ gửi id clip; KARAOKE không làm gì)
   bridge.on('open-dialog', n => { if (inKaraoke()) return; closeLedMenu(); if (n === 'rec') openRecDialog(); else if (n === 'replay') openReplayDialog(); else if (n === 'live') openLiveDialog(); });
 // UX.5c: Cài đặt → Dự án nhờ chạy Hoàn tác / mở lại dự án gần đây: dùng đúng projectRun (hộp xác nhận, tiến độ, thông báo, trạng thái dự án như bấm ở nơi khác). Chỉ FULL/SMIX.
 bridge.on('onboard-replay', () => { if (inKaraoke()) return; closeLedMenu(); if (window.ytpOnboardUI) window.ytpOnboardUI.start('replay'); });   // UX.12b-3: Cài đặt → Thông tin → «Xem lại hướng dẫn»
@@ -4624,7 +4818,7 @@ document.addEventListener('keydown', e => {
         else { recNoAudio = r.audio === false; recStartTick(); recTick(); eng.set(key, null); toast('Đã ghi lại vào file mới'); }
       } else if (id === 'live-retry') {
         const r = await lvGet().start();
-        if (!r || r.ok === false) toast(window.LiveUI.startFailText(r), 6000);
+        if (!r || r.ok === false) toast(window.LiveUI.startFailText(r, lvCfgCache), 6000);
         else { lvNoAudio = r.audio === false; lvStartTick(); eng.set(key, null); toast('Đã phát lại'); }
       }
     } catch (e) { toast('Không sửa được: ' + ((e && e.message) || 'lỗi không rõ')); }
@@ -4701,4 +4895,35 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pal.toggle();
   }, true);
   window.__palette = pal;   // cho test giao diện
+})();
+
+// U17.2 — Phím tắt tuỳ chỉnh: danh sách CÓ HIỆU LỰC do main tính sẵn (hotkeysGet / kênh 'hotkeys-conf'; mặc định rỗng = không đổi gì, kể cả KARAOKE — R15).
+// Bắt phím ở giai đoạn capture, bỏ qua khi đang gõ chữ / đang có hộp thoại; mỗi hành động gọi lại đúng lệnh có sẵn (sổ lệnh · clipGo như Alt+1… · kênh kmix*/autoRun* của main). Logic ở renderer/hotkeys-run.js.
+(() => {
+  const HR = window.ytpHotkeysRun; if (!HR) return;
+  let active = [];
+  const apply = v => { active = v && Array.isArray(v.active) ? v.active : []; };
+  bridge.on('hotkeys-conf', apply);
+  Promise.resolve().then(() => bridge.call('hotkeysGet')).then(apply).catch(() => {});
+  const mode = () => window.ytpCommands.curMode(document);
+  const clipPlay = n => {   // như Alt+số ở lưới clip: chỉ FULL + Bàn LED đang mở; ô trống báo rõ
+    if (mode() !== 'FULL') return { ok: false, reason: 'mode' };
+    if (!ledOpen) { toast('Mở Bàn LED để phát clip lưới bằng phím'); return { ok: false, reason: 'drawer' }; }
+    const t = clipTab(), c = t && t.slots[n - 1];
+    if (!c) { toast('Ô ' + n + ' còn trống'); return { ok: false, reason: 'empty' }; }
+    closeClipMenu(); clipGo(c, window.ytpClipSrcCore.keyHow(c)); return { ok: true };
+  };
+  const runner = HR.createRunner({
+    mode, call: (m, a) => bridge.call(m, a), toast: (m, ms) => toast(m, ms),
+    cmdRun: (id, ctx) => window.ytpCmds.run(id, ctx),
+    blocked: id => { const c = window.ytpCmds.get(id), el = c && c.el ? $(c.el) : null; return !!(el && el.dataset.live); },   // đang diễn: nút nguy hiểm đã gắn nhãn «giữ nút» (UX.6b)
+    longView: () => toggleLongView(), clipPlay, autoFail: r => window.AutoRunUI.startFailText(r)
+  });
+  document.addEventListener('keydown', HR.createHandler({ active: () => active, mode, blocked: () => dialogs > 0, run: en => runner.run(en) }), true);
+  // U17.3b — phím TOÀN CỤC: main chỉ gửi tổ hợp phím vừa bấm khi app không được chọn; ở đây tra đúng như phím thường (theo chế độ hiện tại) và chạy qua cùng bộ chạy lệnh.
+  bridge.on('hotkeys-fire', d => {
+    const accel = d && typeof d.accel === 'string' ? d.accel : ''; if (!accel || dialogs > 0) return;
+    const en = HR.find(active, accel, mode()); if (en) Promise.resolve().then(() => runner.run(en)).catch(() => {});
+  });
+  window.__hotkeys = { get active() { return active; }, apply };   // cho test giao diện
 })();

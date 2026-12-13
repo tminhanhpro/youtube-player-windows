@@ -26,8 +26,8 @@ function idFromName(name) {
   return m[1];
 }
 
-/** Thư mục mặc định: <Nhạc>\Youtube Player. musicDir lấy từ app.getPath('music'). */
-function defaultDir(musicDir) { return path.join(String(musicDir || ''), 'Youtube Player'); }
+/** Thư mục mặc định: <Nhạc>\SLED Control Center (máy cũ giữ thư mục cũ). musicDir lấy từ app.getPath('music'). */
+function defaultDir(musicDir) { return require('./names').mediaDir(musicDir); }
 
 /** Lọc danh sách mã: chỉ giữ mã hợp lệ, bỏ trùng, giữ thứ tự. */
 function uniqueIds(ids) {

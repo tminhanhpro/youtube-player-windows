@@ -4,7 +4,7 @@
  *   Settings.rec = { mbps, cutMin, dir }
  *     mbps    chất lượng video, megabit/giây, số nguyên 1..50 (mặc định 8 = Full HD)
  *     cutMin  tự cắt file mỗi N phút: 0 = không cắt, 1..240 (mặc định 30 để một file không phình quá lớn)
- *     dir     thư mục lưu; '' = mặc định `Videos\Youtube Player` (chỉ chọn qua hộp thoại của main, renderer KHÔNG gửi đường dẫn)
+ *     dir     thư mục lưu; '' = mặc định `Videos\SLED Control Center` (chỉ chọn qua hộp thoại của main, renderer KHÔNG gửi đường dẫn)
  *   normRec(v)                -> rec đã chuẩn hoá (dữ liệu lạ về mặc định, từng trường riêng)
  *   const rc = createRecConfig(env)
  *   env = { get() -> rec thô · set(rec) · defaultDir() · pick(defaultPath) -> Promise<string> ('' = bỏ qua) · writable(dir) -> Promise<bool> · isRecording() -> bool }
@@ -41,7 +41,7 @@ function normDir(v) {
 }
 function normRec(v) {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  return { mbps: clampInt(o.mbps, MBPS_MIN, MBPS_MAX, MBPS_DEF), cutMin: clampInt(o.cutMin, CUT_MIN, CUT_MAX, CUT_DEF), dir: normDir(o.dir) };
+  return { mbps: clampInt(o.mbps, MBPS_MIN, MBPS_MAX, MBPS_DEF), cutMin: clampInt(o.cutMin, CUT_MIN, CUT_MAX, CUT_DEF), dir: normDir(o.dir), ...(o.mp4 === true ? { mp4: true } : {}) };
 }
 
 function createRecConfig(env) {
@@ -60,6 +60,7 @@ function createRecConfig(env) {
     const next = { ...c };
     next.mbps = clampInt(p.mbps, MBPS_MIN, MBPS_MAX, c.mbps);       // không phải số thì giữ nguyên giá trị đang có
     next.cutMin = clampInt(p.cutMin, CUT_MIN, CUT_MAX, c.cutMin);
+    if (p.mp4 === true) next.mp4 = true; else if (p.mp4 === false) delete next.mp4;
     if (typeof env.set === 'function') env.set(next);
     return get();
   }

@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const n = require('../main/names');
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sled-'));
+assert.equal(n.mediaDir(d), path.join(d, n.NEW));
+fs.mkdirSync(path.join(d, n.OLD)); assert.equal(n.mediaDir(d), path.join(d, n.OLD));
+fs.writeFileSync(path.join(d, 'youtube-player.log'), 'cu');
+assert.equal(fs.readFileSync(n.logPath(d), 'utf8'), 'cu');
+assert.ok(!fs.existsSync(path.join(d, 'youtube-player.log')));
+fs.rmSync(d, { recursive: true, force: true });
+console.log('rename-paths-test: OK');

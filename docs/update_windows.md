@@ -1,4 +1,4 @@
-# UPDATE.md — Nâng Youtube Player lên 3 chế độ (KARAOKE · FULL · KMIX)
+# UPDATE.md — Nâng SLED Control Center lên 3 chế độ (KARAOKE · FULL · SMIX)
 
 Tham khảo ý tưởng chức năng từ KLED LED Studio (các ảnh chụp, mới nhất gồm giao diện Đầy đủ, hộp Phát lại, Long View, Tự chạy). **Không sao chép giao diện hay hình/mẫu của họ**, chỉ lấy ý tưởng và tự làm theo phong cách app của bạn.
 

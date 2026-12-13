@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>TV 2</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video,canvas{width:100%;height:100%;object-fit:contain}canvas{display:none}video.src2{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}</style>
+<video autoplay muted playsinline></video><canvas></canvas>
+<script src="zoneshape.js"></script><script src="mirrorlayout.js"></script>
+<script>
+// U15.3a: TV 2 nhân bản cửa sổ LED chính (không giải mã lại, không tiếng, ≤ 30 khung/giây). #id = nguồn cửa sổ.
+// U15.3b-b: #{"id":..,"view":{kind:'map',...}} = vẽ Program lên canvas của một Map (vùng + hình vùng), cũng ≤ 30 khung/giây.
+const v = document.querySelector('video'), cv = document.querySelector('canvas'), ctx = cv.getContext('2d');
+let stream = null, seq = 0, view = null, raf = 0, last = 0;
+function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } v.srcObject = null; }
+function parse() {   // -> { id, view|null }
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h[0] !== '{') return { id: h, view: null };
+  try { const o = JSON.parse(h); return { id: typeof o.id === 'string' ? o.id : '', view: o.view && o.view.kind === 'map' ? o.view : null }; } catch (e) { return { id: '', view: null }; }
+}
+function draw(t) {
+  raf = view ? requestAnimationFrame(draw) : 0;
+  if (t - last < 33) return; last = t;
+  const L = v.videoWidth ? sledMirrorLayout.layout(view, { w: v.videoWidth, h: v.videoHeight }) : null;
+  if (cv.width !== view.canvas.w) cv.width = view.canvas.w; if (cv.height !== view.canvas.h) cv.height = view.canvas.h;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!L) return;
+  for (const it of L.items) {
+    ctx.save(); sledZoneShape.tracePath(ctx, it.shape, it.clip.x, it.clip.y, it.clip.w, it.clip.h); ctx.clip();
+    ctx.drawImage(v, it.dx, it.dy, it.dw, it.dh); ctx.restore();
+  }
+}
+function setView(x) {
+  view = x; cancelAnimationFrame(raf); raf = 0;
+  v.classList.toggle('src2', !!view); cv.style.display = view ? 'block' : 'none';   // video vẫn hiển thị (2 px, trong suốt) để Chromium tiếp tục giải mã khung hình
+  if (view) { cv.width = view.canvas.w; cv.height = view.canvas.h; raf = requestAnimationFrame(draw); }
+}
+async function show() {
+  const mine = ++seq, p = parse();
+  setView(p.view);
+  if (!p.id) { stopStream(); return; }
+  stopStream();
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: p.id, maxFrameRate: 30, maxWidth: 3840, maxHeight: 2160 } } });
+    if (mine !== seq) return s.getTracks().forEach(t => t.stop());
+    stream = s; v.srcObject = s;
+  } catch (e) { if (mine === seq) setTimeout(show, 3000); }
+}
+window.__mirror = { setStream(s) { stopStream(); stream = s; v.srcObject = s; }, view: () => view };   // chỉ để test
+addEventListener('hashchange', show); show();
+</script>

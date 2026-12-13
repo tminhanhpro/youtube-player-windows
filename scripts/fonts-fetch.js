@@ -4,6 +4,8 @@
  *   node scripts/fonts-fetch.js                 # tải các font còn thiếu
  *   node scripts/fonts-fetch.js --only GreatVibes,Pacifico
  *   node scripts/fonts-fetch.js --force         # tải lại cả font đã có
+ * U12.3: 50 họ font thêm (Charm … Baloo 2) đã được cắt sẵn (latin + latin-ext + tiếng Việt) và NHÚNG trong renderer/fonts/ (nguồn: kho google/fonts, giấy phép OFL),
+ *   nên KHÔNG cần chạy `npm run fonts` cho chúng; lệnh này chỉ còn để tải lại 7 họ gốc của GĐ16.4. `scripts/fonts-test.js` kiểm cmap từng file có đủ dấu tiếng Việt.
  * Chạy MỘT LẦN trên máy có mạng, rồi chạy `npm run check:ui` (test dấu tiếng Việt từng font). Không phụ thuộc gói ngoài.
  * Chỉ lấy 3 bộ ký tự latin / latin-ext / vietnamese (bỏ cyrillic, greek...) để file nhẹ. Tên family khớp FONT_STACK của renderer/tpl.js.
  */

@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const L = require('../main/licensekey');
+const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lic-')), 'license.json');
+const at = d => new Date(2026, 11, d, 12).getTime();
+assert.deepStrictEqual(L.trial(f, at(13)), { started: false, left: 7 });
+assert.strictEqual(L.startTrial(f, at(13)).left, 7);
+assert.strictEqual(L.startTrial(f, at(16)).left, 4, 'bấm lại không đặt lại ngày');
+assert.strictEqual(L.trial(f, at(20)).left, 0);
+assert.strictEqual(L.trial(f, at(12)).left, 0);
+console.log('license-trial-test OK');

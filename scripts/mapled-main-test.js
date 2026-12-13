@@ -16,9 +16,9 @@ assert.ok(/nodeIntegration:\s*false/.test(fn) && /contextIsolation:\s*true/.test
 assert.ok(/will-prevent-unload/.test(fn) && /showMessageBoxSync/.test(fn) && /mapForce/.test(fn), 'hỏi khi đóng lúc chưa lưu, trừ khi app đang thoát');
 assert.ok(!/controller|ctl\.|player|mixer|screenApply|setScreen/.test(fn), 'openMapLed không đụng nhạc/hàng đợi/Bàn LED/màn hình (R11)');
 assert.ok(/win\.on\('closed'[^\n]*mapForce = true;[^\n]*mapWin\.close\(\)/.test(main), 'đóng dashboard thì đóng cả cửa sổ Map LED (không chặn app thoát)');
-// chỉ 4 lệnh Map LED có sẵn từ 17.2 mà cửa sổ dùng
+// 4 lệnh Map LED có sẵn từ 17.2 + 3 lệnh hiệu chuẩn của U7.6 (getLedCalib / setLedCalib / ledCalibShow) + 3 lệnh xuất/nhập (U7.7) + 2 lệnh U7.9 (setLedFit, ledPreflight) + 4 lệnh U7.8 (setScreen/getScreen cho Blackout; showModeSet/showModeGet cho Khóa show) — đều là lệnh có sẵn, không đụng nhạc/hàng đợi
 const calls = [...js.matchAll(/bridge\.call\('(\w+)'/g)].map(m => m[1]);
-assert.deepEqual([...new Set(calls)].sort(), ['getLedOutput', 'ledMapRemove', 'ledMapSave', 'setLedMapActive'], 'mapled.js chỉ gọi 4 lệnh Map LED');
+assert.deepEqual([...new Set(calls)].sort(), ['getLedCalib', 'getLedOutput', 'getScreen', 'ledCalibShow', 'ledMapExportJson', 'ledMapExportPng', 'ledMapImportJson', 'ledMapRemove', 'ledMapSave', 'ledPreflight', 'setLedCalib', 'setLedFit', 'setLedMapActive', 'setScreen', 'showModeGet', 'showModeSet', 'tv2Get', 'tv2Set'], 'mapled.js chỉ gọi 4 lệnh Map LED + 3 lệnh hiệu chuẩn (U7.6) + 3 lệnh xuất/nhập sơ đồ (U7.7) + 4 lệnh Blackout/Khóa show (U7.8: setScreen, getScreen, showModeSet, showModeGet — dùng lại lệnh có sẵn của cửa sổ chính, không thêm kênh mới)');
 for (const m of new Set(calls)) assert.ok(new RegExp('\\b' + m + ':').test(main), 'main có lệnh ' + m);
 // HTML: có mọi id mà mapled.js tra bằng $('...'), nạp đúng 2 script, đúng thứ tự
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));

@@ -33,7 +33,7 @@
     longview: 'long view xem xa hang cho bai sap toi', qr: 'ma qr dien thoai remote ket noi', theme: 'sang toi dark light giao dien',
     go: 'tiep theo next chay la bai', 'go-back': 'lui la', 'go-skip': 'bo qua la', 'go-stop': 'dung hieu ung nhac'
   };
-  const EXCLUDE = new Set(['clip-loop', 'clip-audio', 'clip-tpl', 'clip-fx', 'clip-fxopt', 'clip-rename', 'clip-del',   // menu chuột phải của một clip: cần chuột đã trỏ vào clip
+  const EXCLUDE = new Set(['clip-loop', 'clip-audio', 'clip-tpl', 'clip-fx', 'clip-cam', 'clip-fxopt', 'clip-rename', 'clip-del',   // menu chuột phải của một clip: cần chuột đã trỏ vào clip
     'search-clear', 'search-go', 'search-more', 'chip-clear', 'tbar-slot', 'fade-opts']);                              // nút phụ của ô tìm bài / T-Bar: tìm bằng lệnh không có nghĩa
   const hidden = id => EXCLUDE.has(id);
 

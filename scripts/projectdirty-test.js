@@ -107,7 +107,7 @@ const mem = init => { const m = Object.assign({}, init); return { m, get: (k, d)
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const src = read('main/projectdirty.js');
   assert.ok(!/require\('electron'\)|require\('fs'\)|require\('http|setTimeout|setInterval/.test(src), 'module thuần: không Electron/đĩa/mạng/hẹn giờ');
-  assert.deepEqual(P.KEYS, ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps'], '6 khoá dự án');
+  assert.deepEqual(P.KEYS, ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'outputs'], '7 khoá dự án');
   for (const f of ['main/server.js', 'web/app.js', 'web/boot.js', 'main/controller.js']) assert.ok(!/projectdirty/.test(read(f)), f + ' không dùng projectdirty (R3)');
   assert.ok(read('package.json').includes('projectdirty-test.js'), 'đã đưa vào package.json');
 }

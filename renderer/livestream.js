@@ -40,7 +40,7 @@
       case 'busy': return 'Đang bắt đầu phát, đợi một chút.';
       case 'mime': return 'Máy này không tạo được luồng WebM để phát trực tiếp.';
       case 'recorder': return 'Bộ lấy hình gặp lỗi nên buổi phát dừng.';
-      case 'nokey': return 'Chưa có khoá luồng YouTube.';
+      case 'nokey': return 'Chưa có khoá luồng cho nơi phát đã chọn.';
       case 'none': return 'Không tìm thấy ffmpeg.exe. Hãy chọn file ffmpeg.exe hoặc để vào thư mục bin.';
       case 'usermissing': return 'File ffmpeg.exe đã chọn không còn nữa. Hãy chọn lại.';
       case 'run': return 'Không chạy được ffmpeg.';

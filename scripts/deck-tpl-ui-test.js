@@ -74,7 +74,7 @@ const { runAndMark, makeEnv } = require('../main/deckrun');
   assert.ok(by('Mẫu của Hoa') && by('Mẫu của Hoa').sub === 'Mẫu của tôi', 'mẫu của tôi ghi rõ');
   const vq = L.builtin.find(t => t.id === 'vuquy-do-hy');
   assert.ok(by(vq.name) && by(vq.name).sub === vq.group && !by(vq.name).miss, 'mẫu có sẵn ghi nhóm: ' + JSON.stringify(by(vq.name)));
-  await page.fill('[data-k="pfilter"]', 'hoa'); await wait(150);
+  await page.fill('[data-k="pfilter"]', 'của hoa'); await wait(150);   // U12.5: 'hoa' trùng tên hoạ tiết «Hoa Rơi» của mẫu sinh
   assert.deepEqual((await rows()).map(x => x.name.replace(/^\S+\s/, '')), ['Mẫu của Hoa'], 'gõ để lọc');
   await page.fill('[data-k="pfilter"]', ''); await wait(150);
   assert.equal(await overflow(), false, 'bảng chọn không tràn');

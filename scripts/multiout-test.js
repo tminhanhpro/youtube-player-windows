@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('assert');
+const { normOutputs } = require('../main/multiout');
+for (const v of [undefined, null, {}, 'x', [null, { id: 'C' }]]) assert.deepStrictEqual(normOutputs(v), []);
+const r = normOutputs([{ id: 'B', displayId: 5, source: 'map:m1' }, { id: 'A', displayId: 5, source: 'bad' }, { id: 'A' }]);
+assert.deepStrictEqual(r.map(o => [o.id, o.name, o.displayId, o.source]), [['A', 'LED', null, 'program'], ['B', 'TV 2', 5, 'map:m1']]);
+assert.deepStrictEqual(r[0].canvas, { mode: 'auto' });
+const P = require('../main/project');
+assert(!('outputs' in P.sanitizeAll({})));
+assert.strictEqual(P.sanitizeAll({ outputs: [{ id: 'B', displayId: 2 }] }).outputs[0].name, 'TV 2');
+assert(require('../main/settingsreset').KEPT.includes('outputs'));
+console.log('multiout-test: OK');

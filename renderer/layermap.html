@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mapping layer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#08080c;--panel:#111119;--panel2:#1a1a26;--border:#262634;--muted:#9a9ab0;--cyan:#29b6f6;--fg:#fff;--txt2:#d6d6e2;--dim:#6a6a80;--bad:#ff8a80;--warn:#ffcc80;--gold:#e6c675}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
+#app{display:flex;flex-direction:column;height:100%}
+.row{display:flex;align-items:center;gap:10px;flex:none;padding:8px 14px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+.row strong{font-size:15px;letter-spacing:.3px;white-space:nowrap}
+.row label{color:var(--muted);white-space:nowrap}
+.grow{flex:1}
+select,.num{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--border)}
+select{min-width:180px;max-width:300px}
+.num{width:92px;text-align:right;font-variant-numeric:tabular-nums}
+.num.bad{border-color:var(--bad)}
+.tbtn{flex:none;white-space:nowrap;padding:6px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:13px}
+.tbtn:hover:not(:disabled){border-color:var(--cyan)}.tbtn:disabled{opacity:.4;cursor:default}
+.tbtn[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#0f2330}
+.tbtn.danger:hover:not(:disabled),.tbtn.armed{border-color:var(--bad);color:var(--bad)}
+.tbtn.sm{padding:4px 9px;font-size:12.5px}
+#tabs{display:flex;gap:4px;padding:8px 14px 0;border-bottom:1px solid var(--border);flex:none}
+.tab{padding:7px 14px;border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:0;color:var(--muted)}
+.tab[aria-selected=true]{background:var(--panel);border-color:var(--border);color:var(--fg)}
+.tab:disabled{opacity:.45;cursor:default}
+#body{flex:1;overflow:auto;padding:14px;min-height:0}
+#empty{padding:30px 10px;text-align:center;color:var(--muted)}
+#empty p{max-width:520px;margin:0 auto 14px;line-height:1.5}
+#form[hidden],#formCrop[hidden],#formBorder[hidden],#formInput[hidden],#empty[hidden],#ask[hidden]{display:none}
+.sec{margin-bottom:16px}
+.sec h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld .lb{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12.5px}
+.fld .in{display:flex;align-items:center;gap:6px}
+.rst{color:var(--dim);font-size:15px;line-height:1;padding:2px 5px;border-radius:6px}
+.rst:hover{color:var(--cyan);background:var(--panel2)}
+.al{display:flex;flex-wrap:wrap;gap:6px}
+.sl{display:grid;grid-template-columns:96px 1fr 70px 26px;align-items:center;gap:10px;margin-bottom:8px}
+.sl label{color:var(--txt2)}
+.sl input[type=range]{width:100%;accent-color:var(--cyan)}
+.sl .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--txt2)}
+.opt{display:flex;align-items:center;gap:8px;color:var(--txt2);margin:6px 0}
+.hint{color:var(--dim);font-size:12.5px;line-height:1.45;margin-top:6px}
+.pv{position:relative;width:100%;max-width:420px;background:#000;border:1px solid var(--border);border-radius:6px;overflow:hidden;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:10% 10%}
+.pv .ghost{position:absolute;border:1px dashed var(--dim);pointer-events:none}
+.pv .fill{position:absolute;background:linear-gradient(135deg,#29b6f6,#7e57c2 55%,#ec407a)}
+.pv .edge{position:absolute;pointer-events:none;border:0 solid var(--warn)}
+.cut{display:flex;flex-wrap:wrap;gap:6px}
+.pv .bd{position:absolute;box-sizing:border-box;pointer-events:none}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw .c{width:26px;height:26px;border-radius:6px;border:2px solid var(--border);padding:0}
+.sw .c:hover,.sw .c[aria-pressed=true]{border-color:var(--cyan)}
+.sw input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--panel2);cursor:pointer}
+.st{position:relative;width:100%;max-width:520px;background:#000;border:1px solid var(--border);border-radius:6px;overflow:hidden;user-select:none;touch-action:none;background-image:linear-gradient(45deg,#15151f 25%,transparent 25%,transparent 75%,#15151f 75%),linear-gradient(45deg,#15151f 25%,transparent 25%,transparent 75%,#15151f 75%);background-size:20px 20px;background-position:0 0,10px 10px}
+.st canvas,.st img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none}
+.st .sel{position:absolute;border:2px solid var(--cyan);box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move}
+.st .hd{position:absolute;width:14px;height:14px;background:var(--cyan);border:2px solid #000;border-radius:3px}
+.st .hd[data-h=nw]{left:-8px;top:-8px;cursor:nwse-resize}.st .hd[data-h=ne]{right:-8px;top:-8px;cursor:nesw-resize}.st .hd[data-h=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}.st .hd[data-h=se]{right:-8px;bottom:-8px;cursor:nwse-resize}
+.st .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12.5px;text-align:center;padding:10px;pointer-events:none;background:linear-gradient(135deg,#1c2a38,#2a1c38 55%,#381c2a)}
+.pvd{position:relative;width:100%;max-width:560px;background:#050508;border:1px solid var(--border);border-radius:6px;overflow:hidden;touch-action:none;user-select:none}
+.pvd:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
+.pvd svg{display:block;width:100%;height:auto}
+.pvd .cv{fill:#000;stroke:#3a3a50;stroke-width:1;vector-effect:non-scaling-stroke}
+.pvd .gl{stroke:#262634;stroke-width:1;vector-effect:non-scaling-stroke}
+.pvd .poly{fill:rgba(41,182,246,.22);stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke;cursor:move}
+.pvd .poly.bad{stroke:var(--bad)}
+.pvd .hnd{fill:#29b6f6;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;cursor:crosshair}
+.pvd .hnd:hover{fill:#7fd4ff}
+.pvd .lbl{fill:#9a9ab0;font-size:11px;pointer-events:none}
+.pvd.lock .poly,.pvd.lock .hnd{cursor:not-allowed;opacity:.5}
+#msg{min-height:20px;padding:0 14px 6px;font-size:12.5px;color:var(--muted)}
+#msg.bad{color:var(--bad)}
+#foot{display:flex;align-items:center;gap:10px;flex:none;padding:10px 14px;border-top:1px solid var(--border);background:var(--panel)}
+#ask{display:flex;align-items:center;gap:10px;flex:none;padding:8px 14px;background:#2a2410;border-bottom:1px solid #5a4a18;color:var(--gold)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row" id="bar">
+    <strong>Mapping layer</strong>
+    <label for="laySel">Layer</label>
+    <select id="laySel" title="Chọn lớp cần chỉnh Mapping"></select>
+    <span class="grow"></span>
+    <span id="canvasInfo" style="color:var(--dim);font-size:12.5px"></span>
+  </div>
+  <div id="ask" hidden><span id="askText" style="flex:1"></span></div>
+  <div id="tabs" role="tablist" aria-label="Nhóm cài đặt Mapping">
+    <button class="tab" role="tab" id="tabPos" aria-selected="true">Vị trí · Kích thước</button>
+    <button class="tab" role="tab" id="tabCrop" aria-selected="false">Cắt mép · Bo góc</button>
+    <button class="tab" role="tab" id="tabBorder" aria-selected="false">Viền màu</button>
+    <button class="tab" role="tab" id="tabInput" aria-selected="false">Input Mapping</button>
+  </div>
+  <div id="body">
+    <div id="empty" hidden>
+      <p id="emptyText">Lớp này chưa có Mapping riêng: nó đang chiếu theo vùng LED (hoặc cả khung).</p>
+      <button id="bEnable" class="tbtn" title="Tạo Mapping riêng cho lớp, bắt đầu bằng hộp phủ kín khung rồi bạn chỉnh tiếp">Bật Mapping riêng cho lớp này</button>
+    </div>
+    <div id="form" hidden>
+      <div class="sec">
+        <h3>Xem trước &amp; kéo trực tiếp</h3>
+        <div class="pvd" id="pvd" tabindex="0" aria-label="Xem trước khung LED: kéo trong hộp để dời, kéo 4 chấm xanh để kéo góc; phím mũi tên dời 1 px (giữ Shift: 10 px)"><svg id="pvdSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
+        <div class="hint">Kéo <b>trong hộp</b> để dời · kéo <b>4 chấm xanh</b> để kéo góc (hình méo theo phối cảnh) · phím mũi tên dời 1 px (giữ Shift: 10 px). Kéo ra làm hình lõm hoặc chéo thì góc giữ vị trí cũ. Gõ số ở dưới rồi Enter vẫn đặt lại hộp thẳng.</div>
+        <div style="margin-top:8px"><button class="tbtn sm" id="bStraight" title="Bỏ 4 góc đã kéo: hộp thẳng lại (giữ vị trí, cỡ, xoay)">Thẳng lại 4 góc</button></div>
+      </div>
+      <div class="sec">
+        <h3>Vị trí và cỡ (điểm ảnh của khung LED)</h3>
+        <div class="grid4">
+          <div class="fld"><span class="lb"><label for="nX">X</label><button class="rst" data-rst="x" title="Về mặc định (X = 0)" aria-label="Đặt lại X">↺</button></span><span class="in"><input id="nX" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">px</span></span></div>
+          <div class="fld"><span class="lb"><label for="nY">Y</label><button class="rst" data-rst="y" title="Về mặc định (Y = 0)" aria-label="Đặt lại Y">↺</button></span><span class="in"><input id="nY" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">px</span></span></div>
+          <div class="fld"><span class="lb"><label for="nW">Rộng</label><button class="rst" data-rst="w" title="Về mặc định (rộng bằng khung)" aria-label="Đặt lại Rộng">↺</button></span><span class="in"><input id="nW" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">px</span></span></div>
+          <div class="fld"><span class="lb"><label for="nH">Cao</label><button class="rst" data-rst="h" title="Về mặc định (cao bằng khung)" aria-label="Đặt lại Cao">↺</button></span><span class="in"><input id="nH" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">px</span></span></div>
+        </div>
+        <div class="hint">Gõ số rồi bấm Enter để áp. Áp số bằng ô gõ là đặt lại hộp thẳng: bỏ xoay và các góc đã kéo.</div>
+      </div>
+      <div class="sec">
+        <h3>Căn trong khung</h3>
+        <div class="al" role="group" aria-label="Căn hộp trong khung LED">
+          <button class="tbtn sm" data-al="left">Trái</button><button class="tbtn sm" data-al="centerH">Giữa ngang</button><button class="tbtn sm" data-al="right">Phải</button>
+          <button class="tbtn sm" data-al="top">Trên</button><button class="tbtn sm" data-al="centerV">Giữa dọc</button><button class="tbtn sm" data-al="bottom">Dưới</button>
+          <button class="tbtn sm" data-al="middle">Giữa</button>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Thanh trượt (theo % khung)</h3>
+        <div class="sl"><label for="sX">Ngang %</label><input id="sX" type="range" min="-100" max="100" step="0.1"><span class="v" id="vX"></span><button class="rst" data-rst="x" title="Về mặc định" aria-label="Đặt lại Ngang">↺</button></div>
+        <div class="sl"><label for="sY">Dọc %</label><input id="sY" type="range" min="-100" max="100" step="0.1"><span class="v" id="vY"></span><button class="rst" data-rst="y" title="Về mặc định" aria-label="Đặt lại Dọc">↺</button></div>
+        <div class="sl"><label for="sW">Rộng %</label><input id="sW" type="range" min="1" max="200" step="0.1"><span class="v" id="vW"></span><button class="rst" data-rst="w" title="Về mặc định" aria-label="Đặt lại Rộng %">↺</button></div>
+        <div class="sl"><label for="sH">Cao %</label><input id="sH" type="range" min="1" max="200" step="0.1"><span class="v" id="vH"></span><button class="rst" data-rst="h" title="Về mặc định" aria-label="Đặt lại Cao %">↺</button></div>
+        <div class="sl"><label for="sR">Xoay</label><input id="sR" type="range" min="-180" max="180" step="0.5"><span class="v" id="vR"></span><button class="rst" data-rst="rot" title="Về 0°" aria-label="Đặt lại Xoay">↺</button></div>
+        <label class="opt"><input id="keep" type="checkbox" checked> Giữ tỷ lệ (kéo Rộng % thì Cao % đi theo, và ngược lại)</label>
+      </div>
+      <div class="sec">
+        <h3>Trên màn Output</h3>
+        <label class="opt"><input id="grid" type="checkbox"> Lưới căn chỉnh trên Output</label>
+        <div class="hint">Vẽ lưới 10 % và đường giữa lên màn Output để căn bằng mắt. Chỉ để căn: nhớ tắt trước khi diễn (tự tắt khi đóng hộp này).</div>
+      </div>
+    </div>
+    <div id="formCrop" hidden>
+      <div class="sec">
+        <h3>Xem trước (khung LED)</h3>
+        <div class="pv" id="pv" aria-label="Xem trước hộp trong khung LED"><div class="ghost" id="pvGhost"></div><div class="fill" id="pvFill"></div></div>
+        <div class="hint">Nét đứt = hộp đầy đủ; phần màu = phần còn hiện sau khi cắt mép và bo góc. Hộp đang có 4 góc kéo thì xem trước vẽ hộp thẳng.</div>
+      </div>
+      <div class="sec">
+        <h3>Cắt mép (% cạnh của hộp)</h3>
+        <div class="sl"><label for="cL">Trái %</label><input id="cL" type="range" min="0" max="90" step="0.1"><span class="v" id="vcL"></span><button class="rst" data-crst="l" title="Về 0" aria-label="Đặt lại cắt Trái">↺</button></div>
+        <div class="sl"><label for="cT">Trên %</label><input id="cT" type="range" min="0" max="90" step="0.1"><span class="v" id="vcT"></span><button class="rst" data-crst="t" title="Về 0" aria-label="Đặt lại cắt Trên">↺</button></div>
+        <div class="sl"><label for="cR">Phải %</label><input id="cR" type="range" min="0" max="90" step="0.1"><span class="v" id="vcR"></span><button class="rst" data-crst="r" title="Về 0" aria-label="Đặt lại cắt Phải">↺</button></div>
+        <div class="sl"><label for="cB">Dưới %</label><input id="cB" type="range" min="0" max="90" step="0.1"><span class="v" id="vcB"></span><button class="rst" data-crst="b" title="Về 0" aria-label="Đặt lại cắt Dưới">↺</button></div>
+        <div class="hint">Mỗi cặp Trái+Phải, Trên+Dưới tối đa 90 %.</div>
+      </div>
+      <div class="sec">
+        <h3>Bo góc</h3>
+        <div class="sl"><label for="rad">Bo góc (px)</label><input id="rad" type="range" min="0" max="100" step="1"><span class="v" id="vrad"></span><button class="rst" data-crst="radius" title="Về 0" aria-label="Đặt lại Bo góc">↺</button></div>
+      </div>
+      <div class="sec">
+        <h3>Căn mép Output</h3>
+        <div class="cut" role="group" aria-label="Cắt phần tràn ra ngoài khung LED">
+          <button class="tbtn sm" data-cut="l">Dính mép trái</button><button class="tbtn sm" data-cut="t">Dính mép trên</button><button class="tbtn sm" data-cut="r">Dính mép phải</button><button class="tbtn sm" data-cut="b">Dính mép dưới</button><button class="tbtn sm" data-cut="all">Cả 4 mép</button>
+        </div>
+        <div class="hint" id="cutHint">Hộp nằm tràn ra ngoài khung LED thì bấm để cắt đúng phần tràn: mép hình dính sát mép khung. Không dùng được khi hộp đang xoay hoặc có 4 góc kéo.</div>
+      </div>
+      <div class="sec"><button class="tbtn sm" id="bCropClear" title="Bỏ cắt mép và bo góc của lớp này (Vị trí/Kích thước giữ nguyên)">Bỏ cắt mép và bo góc</button></div>
+    </div>
+    <div id="formBorder" hidden>
+      <div class="sec">
+        <h3>Xem trước (khung LED)</h3>
+        <div class="pv" id="pvB" aria-label="Xem trước viền của hộp"><div class="ghost" id="pvBGhost"></div><div class="fill" id="pvBFill"></div><div class="bd" id="pvBBd"></div></div>
+        <div class="hint">Viền nằm sát mép hình (sau khi cắt mép), bo góc theo tab Cắt mép · Bo góc. Viền vẽ ở cửa sổ Output, đè lên hình của lớp.</div>
+      </div>
+      <div class="sec">
+        <h3>Độ dày</h3>
+        <div class="sl"><label for="bdW">Độ dày (px)</label><input id="bdW" type="range" min="0" max="50" step="1"><span class="v" id="vbdW"></span><button class="rst" data-brst="w" title="Bỏ viền (0 px)" aria-label="Bỏ viền">↺</button></div>
+        <div class="hint">0 px = không có viền (tối đa 50 px).</div>
+      </div>
+      <div class="sec">
+        <h3>Màu viền</h3>
+        <div class="sw" id="bdSw" role="group" aria-label="Chọn màu viền">
+          <button class="c" data-bc="#ffffff" style="background:#ffffff" title="Trắng" aria-label="Trắng"></button><button class="c" data-bc="#000000" style="background:#000000" title="Đen" aria-label="Đen"></button>
+          <button class="c" data-bc="#ff1744" style="background:#ff1744" title="Đỏ" aria-label="Đỏ"></button><button class="c" data-bc="#ffea00" style="background:#ffea00" title="Vàng" aria-label="Vàng"></button>
+          <button class="c" data-bc="#00e676" style="background:#00e676" title="Xanh lá" aria-label="Xanh lá"></button><button class="c" data-bc="#29b6f6" style="background:#29b6f6" title="Xanh dương" aria-label="Xanh dương"></button>
+          <button class="c" data-bc="#e040fb" style="background:#e040fb" title="Tím hồng" aria-label="Tím hồng"></button>
+          <input id="bdColor" type="color" value="#ffffff" aria-label="Chọn màu khác"><span class="v" id="vbdC" style="color:var(--txt2);font-variant-numeric:tabular-nums"></span>
+          <button class="rst" data-brst="color" title="Màu về trắng" aria-label="Đặt lại màu viền">↺</button>
+        </div>
+        <div class="hint">Chọn màu khi chưa có viền thì viền 4 px được bật để thấy ngay màu.</div>
+      </div>
+      <div class="sec"><button class="tbtn sm" id="bBdClear" title="Bỏ viền của lớp này (các mục khác giữ nguyên)">Bỏ viền</button></div>
+    </div>
+    <div id="formInput" hidden>
+      <div class="sec">
+        <h3>Vùng của video nguồn được hiển thị</h3>
+        <div class="st" id="st" aria-label="Khung hình tĩnh của video nguồn: kéo khung để chọn vùng hiển thị"><canvas id="stCv"></canvas><img id="stImg" alt="" hidden><div class="ph" id="stPh">Đang lấy khung hình…</div><div class="sel" id="stSel"><span class="hd" data-h="nw"></span><span class="hd" data-h="ne"></span><span class="hd" data-h="sw"></span><span class="hd" data-h="se"></span></div></div>
+        <div class="hint" id="stHint">Kéo trong khung để dời, kéo 4 chấm ở góc để đổi cỡ, hoặc kéo ở ngoài khung để vẽ khung mới. Phần ngoài khung sẽ không hiện trên Output.</div>
+        <div style="margin-top:8px"><button class="tbtn sm" id="bStill" title="Lấy lại khung hình của clip đang chạy trên lớp">↻ Lấy lại khung hình</button></div>
+      </div>
+      <div class="sec">
+        <h3>Số (% khung hình nguồn)</h3>
+        <div class="grid4">
+          <div class="fld"><span class="lb"><label for="iX">X</label></span><span class="in"><input id="iX" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">%</span></span></div>
+          <div class="fld"><span class="lb"><label for="iY">Y</label></span><span class="in"><input id="iY" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">%</span></span></div>
+          <div class="fld"><span class="lb"><label for="iW">Rộng</label></span><span class="in"><input id="iW" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">%</span></span></div>
+          <div class="fld"><span class="lb"><label for="iH">Cao</label></span><span class="in"><input id="iH" class="num" inputmode="decimal" autocomplete="off"><span style="color:var(--dim)">%</span></span></div>
+        </div>
+        <div class="hint">Gõ số rồi bấm Enter để áp. Vùng nhỏ nhất 1 %.</div>
+      </div>
+      <div class="sec">
+        <h3>Mẫu nhanh</h3>
+        <div class="al" role="group" aria-label="Chọn nhanh vùng nguồn">
+          <button class="tbtn sm" data-ip="left">Nửa trái</button><button class="tbtn sm" data-ip="right">Nửa phải</button><button class="tbtn sm" data-ip="top">Nửa trên</button><button class="tbtn sm" data-ip="bottom">Nửa dưới</button><button class="tbtn sm" data-ip="center">Giữa 50 %</button><button class="tbtn sm" data-ip="all" id="bInAll" title="Hiện cả khung hình nguồn">Cả khung hình</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div id="foot">
+    <button id="bUndo" class="tbtn" title="Hoàn tác (Ctrl+Z): lùi lại thao tác Mapping vừa làm trong phiên này (tối đa 50 bước)" disabled>↶ Hoàn tác</button>
+    <button id="bRedo" class="tbtn" title="Làm lại (Ctrl+Y hoặc Ctrl+Shift+Z)" disabled>↷ Làm lại</button>
+    <button id="bResetAll" class="tbtn danger" title="Bỏ Mapping riêng của lớp: lớp chiếu lại theo vùng LED như trước (bấm hai lần để xác nhận)">Reset tất cả</button>
+    <span class="grow"></span>
+    <button id="bDone" class="tbtn" title="Đóng hộp (Escape)">Xong</button>
+  </div>
+</div>
+<script src="layermap-core.js"></script>
+<script src="layermap.js"></script>
+</body>
+</html>

@@ -13,7 +13,9 @@
  *        pack=true (20.3): chép file nhạc/clip được dùng vào <thư mục file dự án>/media/ rồi ghi đường dẫn tương đối; packed = { copied, reused, missing, bytes }.
  *        Huỷ giữa chừng (cancel()) -> { ok:false, reason:'CANCEL', stage:'pack' }: không ghi file dự án, đã xoá những gì chép dở.
  *   cancel()     -> true nếu đang gói media và đã báo dừng, ngược lại false
- *   open(path?)  -> { ok:true, path, name, counts, dropped, droppedTotal, reid, missing, undo } | { ok:false, reason }
+ *        U11.11c: lưu kèm file (pack) thì thêm `fxMine` (hiệu ứng «Của tôi» còn file) vào gói; res.fxmine = số hiệu ứng đã kèm. deps.fxmineList() -> [{file,name,blend}].
+ *        U12.2d: tương tự với `fonts` (font nạp từ máy mà mẫu trong dự án đang dùng); res.fonts = số font đã kèm. deps.fontList() -> [{id,file,name}].
+ *   open(path?)  -> { ok:true, path, name, counts, dropped, droppedTotal, reid, missing, undo[, fxmine:{added,duplicates,skipped}] }   (U11.11c: deps.fxmineImport(items) chỉ THÊM vào kho) | { ok:false, reason }
  *        20.4: sau khi người dùng xác nhận và TRƯỚC khi thay dữ liệu, ghi 6 khoá hiện có ra backupFile (main/projectundo.js); không ghi được thì KHÔNG mở ('BACKUP'). undo = có thể hoàn tác.
  *        20.5: open(path) mở thẳng một mục trong "Dự án gần đây" (không hộp chọn file; path lạ -> 'NOT_RECENT', file không còn -> 'MISSING' và bỏ khỏi danh sách). Lưu/Mở thành công thì đưa đường dẫn lên đầu danh sách (store khoá projectRecent, tối đa 5).
  *   newProject() -> { ok:true, name:'Dự án mới', counts, isNew:true, undo } | { ok:false, reason:'BUSY'|'BACKUP' }   (U2.2) nạp dự án TRỐNG: 6 khoá về mặc định (project.sanitizeAll({})); sao lưu như Mở dự án để Hoàn tác được; không hỏi gì (việc hỏi "chưa lưu" nằm ở projectflow.js)
@@ -95,6 +97,9 @@ function describeOpen(info) {
   const lines = ['Dự án có: ' + countsText(info.counts) + '.' + (whenText(info.savedAt) ? ' Lưu lúc ' + whenText(info.savedAt) + '.' : '')];
   lines.push('Mở dự án sẽ THAY bộ bài, lưới clip, mẫu của tôi, thông tin lễ cưới, SMIX và Map LED đang có. Âm lượng, chuyển cảnh và các cài đặt khác giữ nguyên.');
   if (info.media === 'relative') lines.push('Dự án này có gói file: nhạc/clip lấy từ thư mục «media» nằm cạnh file dự án (giữ nguyên thư mục này khi chép sang máy khác).');
+  if (info.fxmine > 0) lines.push('Gói có ' + info.fxmine + ' hiệu ứng «Của tôi» (LED FX): sẽ được THÊM vào kho của bạn, không xoá hiệu ứng đang có.');
+  if (info.images > 0) lines.push('Gói có ' + info.images + ' hình ảnh của mẫu: sẽ được THÊM vào kho ảnh của bạn, không xoá ảnh đang có.');
+  if (info.fonts > 0) lines.push('Gói có ' + info.fonts + ' font nạp từ máy: sẽ được THÊM vào kho font của bạn, không xoá font đang có.');
   if (info.droppedTotal > 0) lines.push('Có ' + info.droppedTotal + ' mục sai trong file sẽ bị bỏ qua.');
   return { message: 'Mở dự án «' + info.name + '»?', detail: lines.join('\n\n') };
 }
@@ -128,7 +133,16 @@ function createProjectIO(deps) {
     if (!picked) return { ok: false, reason: 'CANCEL' };
     const file = withExt(picked), pname = nameFromPath(file);
     const data = P.collect(d.store);
-    let mediaMap = null, packed = null;
+    let mediaMap = null, packed = null, fxN = 0, fontN = 0, imgN = 0;
+    if (doPack) {   // U11.11c: kèm các hiệu ứng «Của tôi» (còn file) vào gói
+      try { const fx = d.fxmineList ? P.normFxMine(d.fxmineList()) : []; if (fx.length) { data.fxMine = fx; fxN = fx.length; } } catch (e) { /* kho lỗi thì lưu dự án như cũ, không kèm */ }
+    }
+    if (doPack) {   // U12.2d: kèm font nạp từ máy mà mẫu trong dự án đang dùng
+      try { const fl = d.fontList ? P.fontsForPack(d.fontList(), data) : []; if (fl.length) { data.fonts = fl; fontN = fl.length; } } catch (e) { /* kho font lỗi thì lưu như cũ */ }
+    }
+    if (doPack) {   // U12.2b.d: kèm ảnh của lớp «Hình ảnh» mà mẫu trong dự án đang dùng
+      try { const il = d.imageList ? P.imagesForPack(d.imageList(), data) : []; if (il.length) { data.images = il; imgN = il.length; } } catch (e) { /* kho ảnh lỗi thì lưu như cũ */ }
+    }
     if (doPack) {   // 20.3: chép file vào <thư mục dự án>/media TRƯỚC khi ghi file dự án (huỷ/lỗi thì file dự án cũ còn nguyên)
       const dir = d.packDir ? d.packDir(file) : nodepath.join(nodepath.dirname(file), PACK.MEDIA_DIR);
       packing = true; cancelFlag = false;
@@ -142,6 +156,9 @@ function createProjectIO(deps) {
     setRecent(R.pushRecent(getRecent(), file));
     const res = { ok: true, path: file, name: pname, bytes: Buffer.byteLength(text, 'utf8'), counts: counts(data) };
     if (packed) res.packed = packed;
+    if (packed && fxN) res.fxmine = fxN;
+    if (packed && fontN) res.fonts = fontN;
+    if (packed && imgN) res.images = imgN;
     return res;
   });
   const cancel = () => { if (!packing) return false; cancelFlag = true; return true; };
@@ -163,14 +180,26 @@ function createProjectIO(deps) {
     const r = P.parse(buf, { baseDir: nodepath.dirname(picked) });
     if (!r.ok) return { ok: false, reason: r.reason };
     const info = { media: r.media, name: r.project.name, savedAt: r.project.savedAt, counts: counts(r.project), dropped: r.dropped, droppedTotal: r.droppedTotal, reid: r.reid };
+    if (r.project.fxMine) info.fxmine = r.project.fxMine.length;   // U11.11c
+    if (r.project.fonts) info.fonts = r.project.fonts.length;   // U12.2d
+    if (r.project.images) info.images = r.project.images.length;   // U12.2b.d
     if (!(await d.confirmOpen(info))) return { ok: false, reason: 'CANCEL' };
     if (d.backupFile) {   // 20.4: ghi bản sao lưu TRƯỚC khi thay dữ liệu; không ghi được thì không mở (không có đường lùi thì không thay)
       try { await d.writeFile(d.backupFile, U.serialize(d.store, { name: info.name })); } catch (e) { return { ok: false, reason: 'BACKUP' }; }
     }
     P.apply(d.store, r.project);
+    let fxmine = null;   // U11.11c: «Của tôi» trong gói CHỈ ĐƯỢC THÊM vào kho (không xoá mục đang có); lỗi thì dự án vẫn mở bình thường
+    if (r.project.fxMine && d.fxmineImport) { try { const x = d.fxmineImport(r.project.fxMine); fxmine = { added: x.added.length, duplicates: x.duplicates, skipped: x.skipped.length }; } catch (e) { fxmine = { added: 0, duplicates: 0, skipped: r.project.fxMine.length, error: true }; } }
+    let fonts = null;   // U12.2d: font trong gói CHỈ ĐƯỢC THÊM vào kho; lỗi thì dự án vẫn mở
+    if (r.project.fonts && d.fontImport) { try { const x = d.fontImport(r.project.fonts); fonts = { added: x.added.length, duplicates: x.duplicates, skipped: x.skipped.length }; } catch (e) { fonts = { added: 0, duplicates: 0, skipped: r.project.fonts.length, error: true }; } }
+    let images = null;   // U12.2b.d: ảnh trong gói CHỈ ĐƯỢC THÊM vào kho ảnh; lỗi thì dự án vẫn mở
+    if (r.project.images && d.imageImport) { try { const x = d.imageImport(r.project.images); images = { added: x.added.length, duplicates: x.duplicates, skipped: x.skipped.length }; } catch (e) { images = { added: 0, duplicates: 0, skipped: r.project.images.length, error: true }; } }
     setRecent(R.pushRecent(getRecent(), picked));
     let missing = normMissing(null); try { if (d.countMissing) missing = normMissing(d.countMissing()); } catch (e) { /* không đếm được thì coi như 0, không ảnh hưởng việc mở */ }   // 20.7: đếm SAU khi nạp; ô thiếu file được giữ lại
     const res = { ok: true, path: picked, name: info.name, counts: info.counts, dropped: info.dropped, droppedTotal: info.droppedTotal, reid: info.reid, missing, undo: !!d.backupFile };
+    if (fxmine) res.fxmine = fxmine;
+    if (fonts) res.fonts = fonts;
+    if (images) res.images = images;
     try { if (d.onApplied) d.onApplied(res); } catch (e) { /* giao diện tự cập nhật ở lần đẩy kế */ }
     return res;
   });

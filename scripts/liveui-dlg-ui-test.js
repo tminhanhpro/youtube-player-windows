@@ -39,6 +39,7 @@ async function run(browser, mode) {
       case 'getLedDrawer': return true; case 'getLedAutoK': return true; case 'clipsList': return { max: { tabs: 8, slots: 12 }, tabs: [] }; case 'clipThumbs': return {};
       case 'captureOpen': return gate; case 'captureState': return { armed: false, lastWhy: '' };
       case 'getLive': return lc.get(); case 'setLive': return lc.set(a[0]); case 'liveSetKey': return lc.setKey(a[0]); case 'liveClearKey': return lc.clearKey();
+      case 'liveSetTarget': return lc.setTarget(a[0]); case 'liveSetCustomUrl': return lc.setCustomUrl(a[0]); case 'liveClearCustomUrl': return lc.clearCustomUrl();
       case 'livePickFfmpeg': return lc.pickFfmpeg(); case 'liveResetFfmpeg': return lc.resetFfmpeg(); case 'liveCheck': return chk;
       case 'liveStart': return sink.start(a[0]);
       case 'liveChunk': {
@@ -94,15 +95,40 @@ async function run(browser, mode) {
   assert.equal(await $('.pldlg [data-r=mbps]').inputValue(), '4.5'); assert.equal(await $('.pldlg [data-r=fps]').inputValue(), '30'); assert.equal(await $('.pldlg [data-r=keystate]').textContent(), 'Chưa có khoá luồng');
   assert.equal(await $('.pldlg [data-r=key]').getAttribute('type'), 'password'); assert.equal(await $('.pldlg [data-r=clearkey]').isHidden(), true); assert.equal(await $('.pldlg [data-r=ffreset]').isHidden(), true); assert.ok(/thư mục bin/.test(await $('.pldlg [data-r=ff]').textContent()));
   assert.ok(/GB dữ liệu tải lên mỗi giờ/.test(await $('.pldlg [data-r=hint]').textContent())); assert.equal(await $('.pldlg [data-r=go]').textContent(), 'BẮT ĐẦU PHÁT');
+  // 2b) U14.1d — nơi phát: YouTube (mặc định) · Facebook · RTMP khác; khoá lưu riêng từng đích; địa chỉ chỉ hiện với «RTMP khác»
+  const tsel = $('.pldlg [data-r=target]'), keyLbl = () => $('.pldlg [data-r=keylbl]').textContent(), keyHelp = () => $('.pldlg [data-r=keyhelp]').textContent();
+  const warnTxt = () => page.$$eval('.pldlg .rcwarn li', l => l.map(e => e.textContent));
+  assert.deepEqual(await page.$$eval('.pldlg [data-r=target] option', o => o.map(e => e.value + ':' + e.textContent)), ['youtube:YouTube', 'facebook:Facebook', 'custom:RTMP khác']);
+  assert.equal(await tsel.inputValue(), 'youtube'); assert.equal(await $('.pldlg [data-r=urlrow]').isHidden(), true, 'YouTube: không có ô địa chỉ'); assert.equal(await keyLbl(), 'Khoá luồng YouTube'); assert.ok(/a\.rtmp\.youtube\.com\/live2/.test(await keyHelp()));
+  await tsel.selectOption('facebook'); await until(async () => settings.live.target === 'facebook', 2000, 'lưu đích Facebook'); await wait(120);
+  assert.ok(calls.includes('liveSetTarget')); assert.equal(await keyLbl(), 'Khoá luồng Facebook'); assert.ok(/Facebook/.test(await $('.pldlg [data-r=key]').getAttribute('placeholder'))); assert.ok(/live-api-s\.facebook\.com/.test(await keyHelp()));
+  const fw = await warnTxt(); assert.equal(fw.length, 3); assert.ok(/Facebook/.test(fw[0]) && !/YouTube Studio/.test(fw[0]), 'cảnh báo nói đúng nơi phát'); assert.equal(await $('.pldlg [data-r=urlrow]').isHidden(), true, 'Facebook: máy chủ ghim sẵn, không có ô địa chỉ');
+  assert.equal(await $('#ledSysLiveSub').textContent(), 'Phát màn LED lên Facebook (cần ffmpeg và khoá luồng).');
+  await $('.pldlg [data-r=go]').click(); await until(async () => /khoá luồng Facebook/.test(await stat()), 2000, 'báo chưa có khoá Facebook'); assert.ok(!calls.includes('liveStart') && !calls.includes('captureOpen'));
+  await tsel.selectOption('custom'); await until(async () => settings.live.target === 'custom', 2000, 'lưu đích RTMP khác'); await wait(120);
+  assert.equal(await $('.pldlg [data-r=urlrow]').isVisible(), true); assert.equal(await keyLbl(), 'Khoá luồng RTMP khác'); assert.equal(await $('.pldlg [data-r=urlstate]').textContent(), 'Chưa có địa chỉ máy chủ RTMP'); assert.equal(await $('.pldlg [data-r=clearurl]').isHidden(), true);
+  assert.equal(await $('.pldlg [data-r=url]').getAttribute('type'), 'text', 'địa chỉ không phải bí mật'); assert.equal(await $('.pldlg [data-r=key]').getAttribute('type'), 'password', 'khoá vẫn là ô mật khẩu ở mọi đích');
+  for (const bad of ['http://x.com/app', 'rtmp://user@host/app', 'rtmp://host/app?x=1', 'rtmp://host/a b']) {
+    await $('.pldlg [data-r=url]').fill(bad); await $('.pldlg [data-r=saveurl]').click(); await wait(150);
+    assert.ok(/không hợp lệ/.test(await stat()), 'địa chỉ sai bị từ chối: ' + bad); assert.equal(settings.live.customUrl, '', 'không lưu địa chỉ sai: ' + bad);
+  }
+  await $('.pldlg [data-r=url]').fill(''); await $('.pldlg [data-r=saveurl]').click(); await wait(150); assert.ok(/Chưa nhập địa chỉ/.test(await stat()));
+  await $('.pldlg [data-r=url]').fill('rtmps://Live.Example.com:443/app/'); await $('.pldlg [data-r=saveurl]').click(); await until(async () => settings.live.customUrl === 'rtmps://live.example.com:443/app', 2000, 'lưu địa chỉ sạch'); await wait(120);
+  assert.ok(/rtmps:\/\/live\.example\.com:443\/app/.test(await $('.pldlg [data-r=urlstate]').textContent())); assert.equal(await $('.pldlg [data-r=url]').inputValue(), 'rtmps://live.example.com:443/app'); assert.equal(await $('.pldlg [data-r=clearurl]').isVisible(), true);
+  await $('.pldlg [data-r=go]').click(); await until(async () => /khoá luồng cho máy chủ RTMP/.test(await stat()), 2000, 'báo chưa có khoá cho RTMP khác'); assert.ok(!calls.includes('liveStart'));
+  await $('.pldlg [data-r=clearurl]').click(); await until(async () => settings.live.customUrl === '', 2000, 'xoá địa chỉ'); await wait(120); assert.equal(await $('.pldlg [data-r=clearurl]').isHidden(), true);
+  assert.equal(settings.live.keys.youtube + settings.live.keys.facebook + settings.live.keys.custom, '', 'chưa đích nào có khoá');
+  await tsel.selectOption('youtube'); await until(async () => settings.live.target === 'youtube', 2000, 'về YouTube'); await wait(120);
+  assert.equal(await keyLbl(), 'Khoá luồng YouTube'); assert.equal(await $('.pldlg [data-r=urlrow]').isHidden(), true); assert.ok(/YouTube Studio/.test((await warnTxt())[0])); assert.equal(await $('#ledSysLiveSub').textContent(), 'Phát màn LED lên YouTube Live (cần ffmpeg và khoá luồng).');
   // 3) chưa có khoá: không bắt đầu, không xin luồng
   await $('.pldlg [data-r=go]').click(); await until(async () => /LƯU KHOÁ/.test(await stat()), 2000, 'báo chưa có khoá'); assert.ok(!calls.includes('liveStart') && !calls.includes('captureOpen'), 'chưa có khoá thì không xin luồng / không chạy ffmpeg'); assert.equal(await state(), 'Đang dừng');
   // 4) khoá: sai → báo, ô xoá; đúng → lưu, ô xoá, khoá không lộ ở đâu
-  await $('.pldlg [data-r=key]').fill('a b!'); await $('.pldlg [data-r=savekey]').click(); await wait(150); assert.ok(/không hợp lệ/.test(await stat())); assert.equal(await $('.pldlg [data-r=key]').inputValue(), '', 'ô khoá xoá ngay'); assert.equal(settings.live.keyEnc, '');
+  await $('.pldlg [data-r=key]').fill('a b!'); await $('.pldlg [data-r=savekey]').click(); await wait(150); assert.ok(/không hợp lệ/.test(await stat())); assert.equal(await $('.pldlg [data-r=key]').inputValue(), '', 'ô khoá xoá ngay'); assert.equal(settings.live.keys.youtube, '');
   await $('.pldlg [data-r=savekey]').click(); await wait(120); assert.ok(/Chưa dán khoá/.test(await stat()));
-  canEnc = false; await $('.pldlg [data-r=key]').fill(KEY); await $('.pldlg [data-r=savekey]').click(); await wait(150); assert.ok(/KHÔNG lưu khoá luồng/.test(await stat())); assert.equal(settings.live.keyEnc, ''); assert.equal(await $('.pldlg [data-r=key]').inputValue(), ''); canEnc = true;
+  canEnc = false; await $('.pldlg [data-r=key]').fill(KEY); await $('.pldlg [data-r=savekey]').click(); await wait(150); assert.ok(/KHÔNG lưu khoá luồng/.test(await stat())); assert.equal(settings.live.keys.youtube, ''); assert.equal(await $('.pldlg [data-r=key]').inputValue(), ''); canEnc = true;
   await $('.pldlg [data-r=key]').fill('rtmp://a.rtmp.youtube.com/live2/' + KEY); await $('.pldlg [data-r=key]').press('Enter'); await wait(200);
   assert.ok(/Đã lưu khoá luồng \(mã hoá\)/.test(await stat()), await stat()); assert.equal(await $('.pldlg [data-r=key]').inputValue(), ''); assert.equal(await $('.pldlg [data-r=keystate]').textContent(), 'Đã lưu khoá luồng (đã mã hoá, không hiển thị lại)');
-  assert.equal(await $('.pldlg [data-r=clearkey]').isVisible(), true); assert.ok(settings.live.keyEnc && !settings.live.keyEnc.includes(KEY), 'file cài đặt chỉ có bản mã hoá');
+  assert.equal(await $('.pldlg [data-r=clearkey]').isVisible(), true); assert.ok(settings.live.keys.youtube && !settings.live.keys.youtube.includes(KEY), 'file cài đặt chỉ có bản mã hoá');
   assert.ok(!(await page.content()).includes(KEY), 'khoá không có trong DOM'); assert.ok(!(await $('#toast').textContent()).includes(KEY));
   assert.ok(!fs.readFileSync(path.join(tmp, 'cfg', fs.readdirSync(path.join(tmp, 'cfg')).find(f => /settings/.test(f)) || 'x'), 'utf8').includes(KEY), 'không có chữ rõ trong file trên đĩa');
   // 5) Mbps / khung hình: ép khoảng + lưu về main
@@ -153,7 +179,7 @@ async function run(browser, mode) {
   assert.ok(/Đã dừng phát trực tiếp vì rời chế độ FULL/.test(await $('#toast').textContent()), await $('#toast').textContent()); await emit('mode', 'FULL'); await wait(100);
 
   // 13) xoá khoá; Escape đóng hộp; không đụng nhạc / hàng đợi; khoá chỉ đi qua liveSetKey
-  await openFromMenu(); await $('.pldlg [data-r=clearkey]').click(); await wait(150); assert.equal(settings.live.keyEnc, ''); assert.equal(await $('.pldlg [data-r=keystate]').textContent(), 'Chưa có khoá luồng'); assert.equal(await $('.pldlg [data-r=clearkey]').isHidden(), true);
+  await openFromMenu(); await $('.pldlg [data-r=clearkey]').click(); await wait(150); assert.equal(settings.live.keys.youtube, ''); assert.equal(await $('.pldlg [data-r=keystate]').textContent(), 'Chưa có khoá luồng'); assert.equal(await $('.pldlg [data-r=clearkey]').isHidden(), true);
   await page.keyboard.press('Escape'); await wait(120); assert.equal(await $('.pldlg').count(), 0);
   assert.ok(!calls.some(c => ['mixerCut', 'mixerTake', 'pause', 'resume', 'skip', 'changeVolume', 'enqueue'].includes(c)), 'không đụng nhạc / hàng đợi (R11)');
   for (const [m, a] of argsSeen) if (m !== 'liveSetKey') assert.ok(!a.includes(KEY), 'khoá lọt vào lệnh ' + m);

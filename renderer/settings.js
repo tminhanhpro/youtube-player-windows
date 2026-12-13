@@ -5,11 +5,11 @@
   // Danh sách mục khớp main/settingswin.js (SECTIONS). Test settingswin-test.js kiểm hai danh sách giống nhau.
   const SECTIONS = [
     { id: 'size', label: 'Kích thước đầu ra', ready: true, stage: 'U1.2' },
-    { id: 'wings', label: 'Chế độ cánh gà', ready: false, stage: 'U5.3' },
-    { id: 'mapping', label: 'Mapping', ready: false, stage: 'U6.7' },
-    { id: 'gpu', label: 'Card đồ hoạ', ready: false, stage: 'U18.1' },
-    { id: 'remote', label: 'Điều khiển điện thoại', ready: false, stage: 'U16.3' },
-    { id: 'hotkeys', label: 'Phím tắt', ready: false, stage: 'U17.3' },
+    { id: 'wings', label: 'Chế độ cánh gà', ready: true, stage: 'U5.3' },
+    { id: 'mapping', label: 'Mapping', ready: true, stage: 'U6.7' },
+    { id: 'gpu', label: 'Card đồ hoạ', ready: true, stage: 'U18.1' },
+    { id: 'remote', label: 'Điều khiển điện thoại', ready: true, stage: 'U16.3b' },
+    { id: 'hotkeys', label: 'Phím tắt', ready: true, stage: 'U17.3c' },
     { id: 'project', label: 'Dự án', ready: true, stage: 'UX.5b' },
     { id: 'rec', label: 'Ghi hình & Phát trực tiếp', ready: true, stage: 'UX.4c' },
     { id: 'ui', label: 'Giao diện', ready: true, stage: 'U3.2' },
@@ -348,6 +348,229 @@
   };
 
 
+  // ------------------------------------------------------------------ U16.3b — Điều khiển điện thoại (Tầng 3)
+  // IPC (logic ở main/remotecfg.js + main/main.js): remoteGet · remoteSet({enabled?,host?,port?}) · remoteRescan · remoteNewPin('operator'|'admin') · remoteDisconnectAll.
+  // Mọi lệnh trả trạng thái đầy đủ { cfg, on, host, port, clients, error, adapters[], picked, url, qr, pins }. PIN mặc định che (••••••), bấm «Hiện PIN» mới thấy.
+  // Việc có thể làm gián đoạn buổi diễn (tắt Remote khi đang có điện thoại nối, Ngắt tất cả) cần bấm lần nữa trong 3 giây.
+  CONTENT.remote = function (pane) {
+    const bridge = window.ytp;
+    const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
+    const root = mk('div', { id: 'remPane' });
+    root.appendChild(mk('h1', null, 'Điều khiển điện thoại'));
+    const onBtn = mk('button', { type: 'button', className: 'opt', id: 'remOn' }); onBtn.setAttribute('role', 'switch'); onBtn.setAttribute('aria-checked', 'false');
+    const status = mk('div', { id: 'remStatus', className: 'note' }); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+    const clients = mk('div', { id: 'remClients', className: 'hint' }, 'Đang kết nối: 0 thiết bị');
+    const hostSel = mk('select', { id: 'remHost' }); hostSel.setAttribute('aria-label', 'Địa chỉ mạng LAN');
+    const portIn = mk('input', { id: 'remPort', type: 'text', inputMode: 'numeric', maxLength: 5, placeholder: 'Tự chọn', autocomplete: 'off' }); portIn.setAttribute('aria-label', 'Cổng (1024–65535, để trống = tự chọn)');
+    const portApply = mk('button', { type: 'button', id: 'remPortApply', className: 'tbtn primary' }, 'Áp dụng cổng');
+    const rescan = mk('button', { type: 'button', id: 'remRescan', className: 'tbtn' }, 'Quét lại mạng');
+    const pinOp = mk('b', { id: 'remPinOp' }), pinAd = mk('b', { id: 'remPinAd' });
+    const showPins = mk('button', { type: 'button', id: 'remShowPins', className: 'tbtn' }, 'Hiện PIN');
+    const newOp = mk('button', { type: 'button', id: 'remNewOp', className: 'tbtn' }, 'Đổi PIN Operator'), newAd = mk('button', { type: 'button', id: 'remNewAd', className: 'tbtn' }, 'Đổi PIN Admin');
+    const kick = mk('button', { type: 'button', id: 'remKick', className: 'tbtn warn' }, 'Ngắt tất cả');
+    const qr = mk('img', { id: 'remQr', alt: 'Mã QR để điện thoại vào', hidden: true }), url = mk('div', { id: 'remUrl', className: 'hint' });
+    const btBox = mk('div', { id: 'remBt' });
+    const msg = mk('div', { id: 'remMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    const row = (...k) => { const r = mk('div', { className: 'crow' }); r.append(...k); return r; };
+    root.append(onBtn, status, clients,
+      mk('h2', null, 'Địa chỉ và cổng'), row(mk('label', { htmlFor: 'remHost' }, 'Mạng:'), hostSel, rescan), row(mk('label', { htmlFor: 'remPort' }, 'Cổng:'), portIn, portApply),
+      mk('div', { className: 'hint' }, 'Để «Tự chọn» là đủ cho đa số máy. Chọn tay khi máy có nhiều mạng (Wi-Fi + dây, hoặc mạng ảo). Cổng tự chọn nằm trong 8080–8099.'),
+      mk('h2', null, 'PIN vào bằng điện thoại'), row(mk('span', null, 'Operator (điều khiển phát):'), pinOp), row(mk('span', null, 'Admin (Mapping, cấu hình):'), pinAd), row(showPins, newOp, newAd),
+      mk('div', { className: 'hint' }, 'Mở địa chỉ bên dưới trên điện thoại không kèm mã, rồi nhập PIN. Quét QR thì vào ngay với quyền Operator.'),
+      mk('h2', null, 'Mã QR'), qr, url, row(kick),
+      mk('div', { className: 'hint' }, '«Ngắt tất cả» cắt mọi điện thoại đang nối và đổi mã QR; điện thoại phải quét lại hoặc nhập PIN.'),
+      mk('h2', null, 'Bluetooth (khi Wi-Fi kém)'), btBox, msg);
+    pane.appendChild(root);
+
+    let alive = true, busy = false, st = null, reveal = false, optKey = '', btKey = '', armed = '', armTimer = null, timer = null;
+    const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const call = async (m, a) => { if (!bridge || typeof bridge.call !== 'function') throw new Error('no bridge'); return bridge.call(m, a || []); };
+    const ERR = {
+      NO_NETWORK: 'Không thấy mạng Wi-Fi/LAN để mở cổng. Hãy kết nối mạng rồi bấm «Quét lại mạng».',
+      PORT_BUSY: 'Cổng này đang bị chương trình khác dùng nên Remote chưa bật được. Chọn cổng khác hoặc để trống (tự chọn).',
+      ERROR: 'Không mở được cổng cho điện thoại. Thử «Quét lại mạng» hoặc đổi cổng.'
+    };
+    const arm = (key, text, btn, label) => { armed = key; btn.textContent = text; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = ''; btn.textContent = label; }, 3000); };
+    function render(r) {
+      if (!r || typeof r !== 'object') { status.textContent = 'Không đọc được trạng thái Remote.'; return; }
+      st = r;
+      const on = r.cfg ? r.cfg.enabled !== false : !!r.on;
+      onBtn.setAttribute('aria-checked', String(on)); onBtn.className = 'opt' + (on ? ' on' : ''); onBtn.textContent = (on ? '✓ ' : '') + 'Remote: ' + (on ? 'Bật' : 'Tắt');
+      let t;
+      if (!on) t = 'Remote đang tắt: máy tính không nghe điện thoại nào. Cửa sổ của ứng dụng vẫn chạy bình thường.';
+      else if (r.error) t = ERR[r.error] || ERR.ERROR;
+      else if (r.on) t = 'Đang nghe ở ' + r.url + (r.picked && r.picked.lost ? ' (địa chỉ đã chọn không còn, đang dùng địa chỉ tự chọn)' : '');
+      else t = 'Chưa nghe.';
+      status.textContent = t; status.className = 'note' + (on && (r.error || !r.on) ? ' warn' : '');
+      clients.textContent = 'Đang kết nối: ' + (r.on ? Number(r.clients) || 0 : 0) + ' thiết bị';
+      const ads = Array.isArray(r.adapters) ? r.adapters : [], chosen = r.cfg && r.cfg.host ? r.cfg.host : '';
+      const key = JSON.stringify([ads.map(a => a.id), chosen]);
+      if (key !== optKey && document.activeElement !== hostSel) {
+        optKey = key; hostSel.textContent = '';
+        hostSel.appendChild(mk('option', { value: '' }, 'Tự chọn (khuyên dùng)' + (r.picked && r.picked.ip ? ' — ' + r.picked.ip : '')));
+        for (const a of ads) hostSel.appendChild(mk('option', { value: a.ip }, a.label));
+        if (chosen && !ads.some(a => a.ip === chosen)) hostSel.appendChild(mk('option', { value: chosen }, chosen + ' (không còn trên máy)'));
+        hostSel.value = chosen;
+      }
+      if (document.activeElement !== portIn) portIn.value = r.cfg && r.cfg.port ? String(r.cfg.port) : '';
+      const pins = r.pins || {};
+      pinOp.textContent = reveal ? String(pins.operator || '') : '••••••'; pinAd.textContent = reveal ? String(pins.admin || '') : '••••••'; showPins.textContent = reveal ? 'Ẩn PIN' : 'Hiện PIN';
+      if (r.on && r.qr) { if (qr.getAttribute('src') !== r.qr) qr.src = r.qr; qr.hidden = false; url.textContent = r.url; } else { qr.hidden = true; qr.removeAttribute('src'); url.textContent = r.on ? '' : 'Bật Remote để có mã QR.'; }
+      kick.disabled = !r.on; rescan.disabled = false;
+      renderBt(r.bt);
+    }
+    // U16.4: Bluetooth — địa chỉ riêng + QR cho từng bộ điều hợp Bluetooth, kèm hướng dẫn 4 bước (ghép đôi / chia sẻ / tham gia mạng cá nhân / quét lại). Không viết driver.
+    function renderBt(bt) {
+      const items = bt && Array.isArray(bt.items) ? bt.items : [], guide = bt && Array.isArray(bt.guide) ? bt.guide : [];
+      const key = JSON.stringify([items.map(x => [x.ip, x.listening, !!x.qr, x.url]), guide.length]);
+      if (key === btKey) return; btKey = key; btBox.textContent = '';
+      if (!items.length) btBox.appendChild(mk('div', { id: 'remBtNone', className: 'note' }, 'Chưa thấy bộ điều hợp mạng Bluetooth. Làm theo 4 bước dưới đây, rồi bấm «Quét lại mạng».'));
+      for (const x of items) {
+        const box = mk('div', { className: 'btitem' }); box.dataset.ip = x.ip;
+        box.appendChild(mk('div', { className: 'note' }, x.name + ' — ' + x.url + (x.listening ? '' : ' (chưa nghe ở địa chỉ này: bật Remote hoặc bấm «Quét lại mạng»)')));
+        if (x.qr) box.appendChild(mk('img', { className: 'btqr', src: x.qr, alt: 'Mã QR Bluetooth ' + x.ip }));
+        btBox.appendChild(box);
+      }
+      if (guide.length) { const ol = mk('ol', { id: 'remBtGuide', className: 'hint' }); for (const t of guide) ol.appendChild(mk('li', null, String(t))); btBox.appendChild(ol); }
+    }
+    async function act(fn, okText) {
+      if (busy) return null; busy = true; let r = null;
+      try { r = await fn(); } catch (e) { r = null; }
+      busy = false;
+      if (!alive) return r;
+      if (!r) { say('Không thực hiện được. Thử lại sau.', true); return null; }
+      render(r);
+      if (r.ok === false) say(r.error ? ERR[r.error] || ERR.ERROR : 'Không thực hiện được.', true); else say(okText || '');
+      return r;
+    }
+    onBtn.onclick = () => {
+      const turningOff = onBtn.getAttribute('aria-checked') === 'true';
+      if (turningOff && st && st.on && Number(st.clients) > 0 && armed !== 'off') { arm('off', 'Đang có ' + st.clients + ' điện thoại nối — bấm lần nữa để tắt', onBtn, onBtn.textContent); return; }
+      armed = ''; act(() => call('remoteSet', [{ enabled: !turningOff }]), turningOff ? 'Đã tắt Remote.' : 'Đã bật Remote.');
+    };
+    hostSel.onchange = () => act(() => call('remoteSet', [{ host: hostSel.value }]), hostSel.value ? 'Đã chọn địa chỉ ' + hostSel.value + '.' : 'Đã đặt tự chọn địa chỉ.');
+    portApply.onclick = () => {
+      const raw = portIn.value.trim();
+      if (raw !== '' && !(/^\d{1,5}$/.test(raw) && Number(raw) >= 1024 && Number(raw) <= 65535)) { say('Cổng phải từ 1024 đến 65535, hoặc để trống để tự chọn.', true); return; }
+      act(() => call('remoteSet', [{ port: raw === '' ? 0 : Number(raw) }]), raw === '' ? 'Đã đặt tự chọn cổng.' : 'Đã đổi cổng sang ' + raw + '.');
+    };
+    portIn.onkeydown = e => { if (e.key === 'Enter') portApply.onclick(); };
+    rescan.onclick = () => act(() => call('remoteRescan', []), 'Đã quét lại mạng.');
+    showPins.onclick = () => { reveal = !reveal; render(st); };
+    newOp.onclick = () => act(() => call('remoteNewPin', ['operator']), 'Đã đổi PIN Operator.');
+    newAd.onclick = () => act(() => call('remoteNewPin', ['admin']), 'Đã đổi PIN Admin. Phiên Admin trên điện thoại bị thu hồi.');
+    kick.onclick = () => {
+      if (armed !== 'kick') { arm('kick', 'Bấm lần nữa để ngắt tất cả', kick, 'Ngắt tất cả'); return; }
+      armed = ''; clearTimeout(armTimer); kick.textContent = 'Ngắt tất cả'; act(() => call('remoteDisconnectAll', []), 'Đã ngắt mọi điện thoại và đổi mã QR.');
+    };
+    if (!bridge) { say('Không kết nối được với ứng dụng.', true); for (const e of root.querySelectorAll('button,input,select')) e.disabled = true; status.textContent = ''; }
+    else {
+      call('remoteGet').then(r => { if (alive) render(r); }, () => { if (alive) say('Không đọc được trạng thái Remote.', true); });
+      timer = setInterval(() => { if (busy || !alive || (typeof document !== 'undefined' && document.hidden)) return; call('remoteGet').then(r => { if (alive && !busy) render(r); }, () => {}); }, 2500);
+    }
+    return () => { alive = false; clearInterval(timer); clearTimeout(armTimer); };
+  };
+
+
+  // ------------------------------------------------------------------ U18.1 — Card đồ hoạ (GPU)
+  // U18.1 (chỉ ĐỌC): liệt kê card + dung lượng + % tải (IPC gpuList, logic ở main/gpulist.js).
+  // U18.2: ưu tiên GPU của Windows (IPC gpuPrefGet / gpuPrefSet / gpuPrefRestart, logic ở main/gpupref.js). Lưu rồi ghi registry; cần KHỞI ĐỘNG LẠI app mới có tác dụng.
+  // gpuList -> { ok, gpus:[{ n, name, mb, capped, memText, pct }], text, reason? } — pct lấy từ bộ đo của thanh trạng thái (null = «—»).
+  CONTENT.gpu = function (pane) {
+    const bridge = window.ytp;
+    const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
+    const root = mk('div', { id: 'gpuPane' });
+    root.appendChild(mk('h1', null, 'Card đồ hoạ'));
+    root.appendChild(mk('p', null, 'Các card đồ hoạ Windows nhìn thấy trên máy này, kèm dung lượng bộ nhớ và mức tải hiện tại. Phía dưới có thể đặt ưu tiên card của Windows cho app này.'));
+    const list = mk('div', { id: 'gpuList', className: 'gpulist' }); list.setAttribute('aria-live', 'polite');
+    const btns = mk('div', { className: 'crow', id: 'gpuBtns' });
+    const refresh = mk('button', { type: 'button', id: 'gpuRefresh', className: 'tbtn' }, 'Làm mới');
+    btns.appendChild(refresh);
+    const msg = mk('div', { id: 'gpuMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    root.append(list, btns, mk('div', { className: 'hint' }, 'Mức tải (%) lấy từ bộ đếm của Windows và cũng là số hiện ở thanh trạng thái dưới đáy cửa sổ chính; máy không đọc được thì hiện «—». Windows chỉ báo tối đa khoảng 4 GB cho mỗi card nên card từ 4 GB trở lên hiện «≥ 4.095 MB». Việc ghép số % với từng card theo thứ tự là gần đúng; máy có hai card nên đối chiếu thêm với Trình quản lý tác vụ.'), msg);
+    // ---- U18.2: ưu tiên card của Windows
+    root.appendChild(mk('h2', null, 'Ưu tiên card của Windows'));
+    const opt = (v, t) => mk('option', { value: v }, t);
+    const rRow = mk('div', { className: 'crow' }), dRow = mk('div', { className: 'crow' });
+    const rSel = mk('select', { id: 'gpuRender' }); rSel.setAttribute('aria-label', 'Dựng hình (cả app, gồm cửa sổ Output)');
+    rSel.append(opt('auto', 'Tự động (để Windows quyết định)'), opt('high', 'Hiệu năng cao'), opt('saving', 'Tiết kiệm điện'));
+    const dSel = mk('select', { id: 'gpuDecode' }); dSel.setAttribute('aria-label', 'Giải mã video');
+    dSel.append(opt('auto', 'Tự động'), opt('off', 'Tắt giải mã bằng phần cứng'));
+    rRow.append(mk('label', { htmlFor: 'gpuRender' }, 'Dựng hình: '), rSel); dRow.append(mk('label', { htmlFor: 'gpuDecode' }, 'Giải mã video: '), dSel);
+    const pBtns = mk('div', { className: 'crow', id: 'gpuPrefBtns' });
+    const apply = mk('button', { type: 'button', id: 'gpuApply', className: 'tbtn' }, 'Áp dụng');
+    const restart = mk('button', { type: 'button', id: 'gpuRestart', className: 'tbtn' }, 'Khởi động lại app'); restart.hidden = true;
+    pBtns.append(apply, restart);
+    const pMsg = mk('div', { id: 'gpuPrefMsg', className: 'smsg' }); pMsg.setAttribute('role', 'status'); pMsg.setAttribute('aria-live', 'polite');
+    const pState = mk('div', { id: 'gpuPrefState', className: 'hint' });
+    root.append(rRow, dRow, pBtns, pMsg, pState, mk('div', { className: 'hint' }, 'Windows chỉ đổi card cho một ứng dụng lúc ứng dụng mở, và app này dùng MỘT tiến trình đồ hoạ chung — nên «Dựng hình» áp cho cả app (gồm cửa sổ Output), không riêng Output, và phải khởi động lại app mới có tác dụng. «Tự động» = bỏ ưu tiên riêng, Windows tự chọn. Việc này giống Cài đặt Windows → Hệ thống → Màn hình → Đồ hoạ; chỉ có tác dụng với bản .exe đã đóng gói. «Tắt giải mã bằng phần cứng» dùng khi video đen hoặc giật trên một số card; cũng cần khởi động lại.'));
+    pane.appendChild(root);
+    let alive = true, busy = false, timer = null;
+    const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const call = async (m, a) => { if (!bridge || typeof bridge.call !== 'function') throw new Error('no bridge'); return bridge.call(m, a || []); };
+    const REASON = { PLATFORM: 'Chỉ đọc được danh sách card đồ hoạ trên Windows.', UNREADABLE: 'Không đọc được danh sách card đồ hoạ (Windows không trả lời). Bấm «Làm mới» để thử lại.', NONE: 'Windows không báo card đồ hoạ nào.' };
+    function render(v) {
+      list.textContent = '';
+      const gpus = v && v.ok && Array.isArray(v.gpus) ? v.gpus : [];
+      if (!gpus.length) { say(REASON[v && v.reason] || REASON.UNREADABLE, true); return; }
+      say('');
+      for (const g of gpus) {
+        if (!g || typeof g.name !== 'string') continue;
+        const row = mk('div', { className: 'gpurow' }); row.dataset.n = String(g.n);
+        const title = mk('div', { className: 'gpuname' }, 'GPU ' + g.n + ': ' + g.name);
+        const mem = mk('div', { className: 'gpumem' }, g.memText ? 'Bộ nhớ: ' + g.memText : 'Bộ nhớ: không rõ'); mem.dataset.role = 'mem';
+        const use = mk('div', { className: 'gpuuse' }, 'Mức tải: ' + (typeof g.pct === 'number' ? g.pct + '%' : '—')); use.dataset.role = 'use';
+        row.append(title, mem, use); list.appendChild(row);
+      }
+    }
+    async function load(manual) {
+      if (busy) return; busy = true; refresh.disabled = true;
+      let v = null; try { v = await call('gpuList'); } catch (e) { v = null; }
+      busy = false; if (!alive) return; refresh.disabled = false;
+      render(v); if (manual && v && v.ok) say('Đã làm mới.');
+    }
+    // ---- U18.2: logic ô ưu tiên
+    let prefSaved = null, prefBusy = false;
+    const pSay = (t, bad) => { pMsg.textContent = t || ''; pMsg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const RL = { auto: 'Tự động', high: 'Hiệu năng cao', saving: 'Tiết kiệm điện' }, DL = { auto: 'Tự động', off: 'Tắt giải mã bằng phần cứng' };
+    const REG_WHY = { PLATFORM: 'Chỉ ghi được ưu tiên card trên Windows.', DEV: 'Đang chạy từ mã nguồn (npm start): chưa ghi ưu tiên của Windows để không ảnh hưởng mọi ứng dụng Electron khác. Ô «Giải mã video» vẫn có tác dụng.', NOEXE: 'Không xác định được đường dẫn file .exe của app.', REG: 'Windows không cho ghi ưu tiên card (thử chạy app bằng quyền người dùng bình thường rồi áp dụng lại).' };
+    function showPref(v) {
+      if (!v || !v.pref) { pState.textContent = 'Không đọc được ưu tiên card hiện tại.'; apply.disabled = true; return; }
+      prefSaved = v.pref; rSel.value = v.pref.render; dSel.value = v.pref.decode;
+      rSel.disabled = !v.canRegistry; apply.disabled = false;
+      const reg = v.registry === 'high' ? 'Hiệu năng cao' : v.registry === 'saving' ? 'Tiết kiệm điện' : v.registry === 'other' ? 'giá trị khác' : v.registry === 'none' ? 'chưa đặt (Tự động)' : null;
+      pState.textContent = 'Đã lưu: Dựng hình «' + RL[v.pref.render] + '» · Giải mã video «' + DL[v.pref.decode] + '».' + (reg ? ' Windows đang ghi cho app này: ' + reg + '.' : '') + (!v.canRegistry && v.reason ? ' ' + (REG_WHY[v.reason] || '') : '');
+      restart.hidden = !v.needsRestart;
+      if (v.needsRestart) pSay('Cần khởi động lại app để áp dụng.');
+    }
+    async function loadPref() {
+      let v = null; try { v = await call('gpuPrefGet'); } catch (e) { v = null; }
+      if (alive) showPref(v);
+    }
+    apply.onclick = async () => {
+      if (prefBusy) return; prefBusy = true; apply.disabled = true; pSay('');
+      let r = null; try { r = await call('gpuPrefSet', [{ render: rSel.value, decode: dSel.value }]); } catch (e) { r = null; }
+      prefBusy = false; if (!alive) return; apply.disabled = false;
+      if (!r || !r.ok) { pSay('Không lưu được cài đặt card đồ hoạ.', true); return; }
+      await loadPref();
+      if (r.regOk === false) pSay('Đã lưu, nhưng chưa ghi được ưu tiên của Windows. ' + (REG_WHY[r.regReason] || ''), true);
+      else pSay(r.needsRestart ? (r.note || 'Đã lưu. Cần khởi động lại app để áp dụng.') : 'Đã lưu. Không có gì cần đổi.');
+    };
+    restart.onclick = async () => {
+      if (prefBusy) return; prefBusy = true; restart.disabled = true;
+      let r = null; try { r = await call('gpuPrefRestart'); } catch (e) { r = null; }
+      prefBusy = false; if (!alive) return; restart.disabled = false;
+      if (r && r.ok) { pSay('Đang khởi động lại…'); return; }
+      const WHY = { DIRTY: 'Dự án đang chưa lưu: hãy lưu dự án (Ctrl+S) rồi bấm lại.', REC: 'Đang ghi hình: dừng ghi rồi bấm lại.', LIVE: 'Đang phát trực tiếp: dừng phát rồi bấm lại.' };
+      pSay((r && WHY[r.reason]) || 'Không khởi động lại được. Hãy đóng và mở lại app bằng tay.', true);
+    };
+    refresh.onclick = () => load(true);
+    if (!bridge) { say('Không kết nối được với ứng dụng.', true); refresh.disabled = true; apply.disabled = true; rSel.disabled = true; dSel.disabled = true; }
+    else { list.appendChild(mk('div', { className: 'hint' }, 'Đang đọc…')); load(false); loadPref(); timer = setInterval(() => { if (!document.hidden) load(false); }, 4000); }   // mức tải đổi theo thời gian; danh sách card main nhớ lại nên không chạy PowerShell lại
+    return () => { alive = false; if (timer) clearInterval(timer); };
+  };
+
+
   // ------------------------------------------------------------------ U3.3 — Thông tin
   // IPC: aboutInfo -> { rows:[{id,label,value}], text } · aboutCopy (main tự chép text do main dựng vào clipboard) · aboutOpenLogDir. Logic ở main/aboutinfo.js.
   CONTENT.about = function (pane) {
@@ -360,9 +583,28 @@
     const openLog = mk('button', { type: 'button', id: 'aboutOpenLog', className: 'tbtn' }, 'Mở thư mục nhật ký');
     const copy = mk('button', { type: 'button', id: 'aboutCopy', className: 'tbtn primary' }, 'Sao chép thông tin chẩn đoán');
     const tour = mk('button', { type: 'button', id: 'aboutTour', className: 'tbtn' }, 'Xem lại hướng dẫn');
-    btns.append(tour, openLog, copy);
+    const lic = mk('button', { type: 'button', id: 'aboutLicense', className: 'tbtn' }, 'Bản quyền…');
+    lic.onclick = () => { window.ytp.call('licenseOpen', []); };   // U21.1
+    btns.append(tour, openLog, copy, lic);
     const msg = mk('div', { id: 'aboutMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
-    root.append(table, btns, mk('div', { className: 'hint' }, 'Thông tin chẩn đoán chỉ gồm phiên bản, hệ thống, màn hình, card đồ hoạ và tên dự án; không chứa khoá luồng, mã ghép nối điện thoại hay mã bản quyền. Gửi cho người hỗ trợ khi cần.'), msg);
+    // U19.3: địa chỉ trang hỗ trợ (để trống = ẩn nút «Hỗ trợ»).
+    const sup = mk('input', { type: 'text', id: 'supportUrl', maxLength: 500, placeholder: 'https://zalo.me/…' });
+    const supSave = mk('button', { type: 'button', id: 'supportSave', className: 'tbtn' }, 'Lưu');
+    const supRow = mk('div', { className: 'crow' }); supRow.append(mk('label', { htmlFor: 'supportUrl' }, 'Địa chỉ trang hỗ trợ'), sup, supSave);
+    supSave.onclick = async () => { let r = null; try { r = await call('supportSet', [sup.value]); } catch (e) { r = null; } if (!alive) return; if (r && r.ok) sup.value = r.url; say(r && r.ok ? (r.url ? 'Đã lưu địa chỉ hỗ trợ.' : 'Đã xoá địa chỉ, nút «Hỗ trợ» được ẩn.') : 'Chỉ nhận địa chỉ https (ví dụ zalo.me/…, m.me/…).', !(r && r.ok)); };
+    // U20.3: cập nhật.
+    const upUrl = mk('input', { type: 'text', id: 'updateUrl', maxLength: 500, placeholder: 'https://github.com/<tài khoản>/<kho>/releases/latest/download/latest.json' });
+    const upBtn = mk('button', { type: 'button', id: 'updateCheck', className: 'tbtn' }, 'Kiểm tra cập nhật');
+    const upState = mk('div', { id: 'updateState', className: 'hint' }, 'Chưa kiểm tra');
+    const upRow = mk('div', { className: 'crow' }); upRow.append(mk('label', { htmlFor: 'updateUrl' }, 'Địa chỉ latest.json'), upUrl, upBtn);
+    // nút cài chỉ hiện khi có bản mới
+    const UP = { NO_URL: 'Nhập địa chỉ https của latest.json.', NO_KEY: 'Bản này chưa cài khoá công khai nên chưa kiểm tra được.', NET: 'Không tải được. Kiểm tra mạng và địa chỉ.', BIG: 'File quá lớn, đã bỏ qua.', BAD_SIG: 'Chữ ký không đúng, đã bỏ qua.', BAD_DATA: 'Nội dung không hợp lệ.', LATEST: 'Đã mới nhất' };
+    const upGo = mk('button', { type: 'button', id: 'updateApply', className: 'tbtn primary', hidden: true }, 'Tải và cài bản mới');
+    const UPA = { NOT_PORTABLE: 'Chỉ tự cài được với bản .exe portable.', BUSY: 'Đang ghi hình hoặc phát trực tiếp, hãy dừng trước.', CANCEL: 'Đã huỷ.', NET: 'Tải lỗi, hãy thử lại.', BAD_HASH: 'File tải về không khớp SHA-256, đã xoá.', DISK: 'Không ghi được vào thư mục chứa app.' };
+    upGo.onclick = async () => { upGo.disabled = true; let r = null; try { r = await call('updateApply'); } catch (e) { r = null; } if (!alive) return; upGo.disabled = false; upState.textContent = r && r.ok ? 'Đã tải xong, app sẽ đóng và mở lại…' : (r && UPA[r.why]) || 'Không cài được.'; };
+    if (bridge && typeof bridge.on === 'function') bridge.on('update-progress', p => { if (alive) upState.textContent = 'Đang tải ' + p + '%'; });
+    upBtn.onclick = async () => { upBtn.disabled = true; upState.textContent = 'Đang kiểm tra…'; let r = null; try { r = await call('updateCheck', [upUrl.value]); } catch (e) { r = null; } if (!alive) return; upBtn.disabled = false; upGo.hidden = !(r && r.state === 'NEW'); upState.textContent = r && r.state === 'NEW' ? 'Có bản ' + r.version : (r && UP[r.state]) || UP.NET; };
+    root.append(supRow, upRow, upState, upGo, table, btns, mk('div', { className: 'hint' }, 'Thông tin chẩn đoán chỉ gồm phiên bản, hệ thống, màn hình, card đồ hoạ và tên dự án; không chứa khoá luồng, mã ghép nối điện thoại hay mã bản quyền. Gửi cho người hỗ trợ khi cần.'), msg);
     pane.appendChild(root);
     let alive = true, busy = false;
     const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
@@ -373,6 +615,8 @@
       if (!rows.length) { table.appendChild(mk('dd', null, 'Không đọc được thông tin.')); return; }
       for (const x of rows) { if (!x || typeof x.label !== 'string') continue; const dt = mk('dt', null, x.label), dd = mk('dd', null, String(x.value == null ? '' : x.value)); dd.dataset.row = x.id; table.append(dt, dd); }
     }
+    if (bridge) call('supportGet').then(r => { if (alive && r) sup.value = r.url || ''; }, () => {});
+    if (bridge) call('updateGet').then(r => { if (alive && r) { upUrl.value = r.url || ''; upState.textContent = 'Phiên bản đang dùng: ' + r.version + ' · Chưa kiểm tra'; } }, () => {});
     openLog.onclick = async () => { if (busy) return; busy = true; let ok = false; try { ok = (await call('aboutOpenLogDir')) === true; } catch (e) { ok = false; } busy = false; if (alive) say(ok ? 'Đã mở thư mục nhật ký.' : 'Chưa có thư mục nhật ký để mở.', !ok); };
     copy.onclick = async () => { if (busy) return; busy = true; let r = null; try { r = await call('aboutCopy'); } catch (e) { r = null; } busy = false; if (alive) say(r && r.ok ? 'Đã sao chép thông tin chẩn đoán (' + r.chars + ' ký tự). Dán vào tin nhắn gửi người hỗ trợ.' : 'Không sao chép được.', !(r && r.ok)); };
     // UX.12b-3: IPC uiOnboardReplay -> true khi cửa sổ chính nhận (Cài đặt tự đóng để lớp hướng dẫn bấm được) · false khi không chạy được (KARAOKE / đang diễn / không có phần tử để chỉ).
@@ -524,6 +768,309 @@
   };
 
   const $ = id => document.getElementById(id);
+  // ------------------------------------------------------------------ U5.3 — Chế độ cánh gà
+  // Chọn cách các lớp «cánh gà» (đánh dấu ở menu chuột phải tên lớp trong cửa sổ SMIX) dùng hình: Độc lập (như trước) · Nhân đôi · Chia video (trải dài).
+  // Chỉ là vỏ giao diện: đọc kmixGet, ghi kmixWingModeSet (logic ở main/kmix.js: setWingMode / wingPlan). Đổi chế độ KHÔNG mất Mapping và KHÔNG tự phát.
+  const WING_OPTS = [
+    { id: 'independent', label: 'Độc lập', desc: 'Mỗi cánh một clip riêng (như trước đây: mỗi lớp một vùng LED). Mặc định.' },
+    { id: 'duplicate', label: 'Nhân đôi', desc: 'Một clip chạy trên mọi cánh, cả clip hiện đủ ở từng cánh. Các cánh dùng chung một video (chỉ tính một bộ giải mã).' },
+    { id: 'split', label: 'Chia video (trải dài)', desc: 'Một clip chia đều theo chiều ngang cho các cánh: cánh 1 nhận phần đầu, cánh cuối nhận phần cuối. Các cánh dùng chung một video.' }
+  ];
+  CONTENT.wings = function (pane) {
+    const bridge = window.ytp;
+    const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
+    const root = mk('div', { id: 'wingPane' });
+    root.appendChild(mk('h1', null, 'Chế độ cánh gà'));
+    root.appendChild(mk('p', null, 'Lớp «cánh gà» hiện hình lên một vùng LED riêng (cánh trái, cánh phải…). Chọn cách các cánh dùng hình. Đổi chế độ không làm mất Mapping và không tự phát gì.'));
+    const group = mk('div', { id: 'wingOpts', className: 'opts' }); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-label', 'Chế độ cánh gà');
+    const btns = {};
+    for (const o of WING_OPTS) {
+      const b = mk('button', { type: 'button', className: 'opt', id: 'wingOpt-' + o.id });
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); b.dataset.mode = o.id;
+      b.appendChild(mk('div', { className: 'otitle' }, o.label)); b.appendChild(mk('div', { className: 'hint' }, o.desc));
+      group.appendChild(b); btns[o.id] = b;
+    }
+    const info = mk('div', { id: 'wingInfo', className: 'sizenow' });
+    const msg = mk('div', { id: 'wingMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    root.append(group, info, mk('div', { className: 'hint' }, 'Cách đánh dấu cánh gà: trong cửa sổ SMIX, chuột phải vào tên lớp → «Là cánh gà». Cần từ 2 cánh trở lên thì Nhân đôi / Chia video mới dùng chung được một video.'), msg);
+    pane.appendChild(root);
+
+    let alive = true, busy = false;
+    const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const call = async (m, a) => { if (!bridge || typeof bridge.call !== 'function') throw new Error('no bridge'); return bridge.call(m, a || []); };
+    function draw(v) {
+      const mode = v && (v.wingMode === 'duplicate' || v.wingMode === 'split') ? v.wingMode : 'independent';
+      for (const o of WING_OPTS) { const on = o.id === mode; btns[o.id].classList.toggle('on', on); btns[o.id].setAttribute('aria-checked', String(on)); btns[o.id].disabled = busy; }
+      const n = v && Array.isArray(v.layers) ? v.layers.filter(l => l && l.role === 'wing').length : 0;
+      info.textContent = n ? 'Đang có ' + n + ' lớp cánh gà.' : 'Chưa có lớp nào là cánh gà.';
+    }
+    async function load() {
+      try { const v = await call('kmixGet'); if (alive) draw(v); } catch (e) { if (alive) say('Không đọc được cấu hình SMIX.', true); }
+    }
+    for (const o of WING_OPTS) btns[o.id].onclick = async () => {
+      if (busy) return; busy = true;
+      try {
+        const r = await call('kmixWingModeSet', [o.id]);
+        if (r && r.reason) say('Không đổi được chế độ cánh gà.', true); else say('Đã chọn: ' + o.label + '.');
+      } catch (e) { say('Không đổi được chế độ cánh gà.', true); }
+      busy = false; await load();
+    };
+    load();
+    return () => { alive = false; };
+  };
+
+  // ------------------------------------------------------------------ U6.7 — Mapping từng layer
+  // Cửa vào thứ ba của hộp Mapping (hai cửa kia: menu chuột phải tên lớp + nút «▭ Mapping» trên thanh SMIX). Chọn lớp rồi «Mở hộp thoại Mapping».
+  // Chỉ là vỏ giao diện: đọc kmixGet, mở bằng layerMapOpen (chỉ cửa sổ chủ gọi được), «Bỏ Mapping» ghi kmixLayerSet({ map: null }) — bấm hai lần mới xoá. Mapping nằm trong dự án cùng SMIX và KHÔNG bị «Về mặc định» đụng.
+  const mapSummary = m => {
+    if (!m) return 'Chưa có Mapping — lớp vẽ theo vùng LED như bình thường.';
+    const bits = [];
+    if (typeof m.w === 'number' && typeof m.h === 'number') bits.push('hộp ' + Math.round(m.w) + '×' + Math.round(m.h) + ' tại ' + Math.round(m.x || 0) + ',' + Math.round(m.y || 0));
+    if (m.rot) bits.push('xoay ' + Math.round(m.rot * 10) / 10 + '°');
+    if (Array.isArray(m.corners)) bits.push('4 góc tự do');
+    if (m.crop) bits.push('cắt mép');
+    if (m.radius) bits.push('bo góc ' + Math.round(m.radius) + ' px');
+    if (m.border && m.border.w) bits.push('viền ' + Math.round(m.border.w) + ' px');
+    if (m.input) bits.push('vùng nguồn riêng');
+    return 'Đang có Mapping' + (bits.length ? ': ' + bits.join(' · ') : '') + '.';
+  };
+  CONTENT.mapping = function (pane) {
+    const bridge = window.ytp;
+    const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
+    const root = mk('div', { id: 'mapPane' });
+    root.appendChild(mk('h1', null, 'Mapping từng layer'));
+    root.appendChild(mk('p', null, 'Đặt riêng từng lớp trong khung LED: vị trí, kích thước, xoay, kéo 4 góc, cắt mép, bo góc, viền màu và vùng nguồn của video. Mapping nằm lên trên vùng của Map LED (không thay Map LED) và được lưu cùng SMIX trong dự án.'));
+    const row = mk('div', { className: 'crow' });
+    const lab = mk('label', { htmlFor: 'mapLayer', className: 'ctitle' }, 'Layer');
+    const sel = mk('select', { id: 'mapLayer', className: 'nav' }); sel.setAttribute('aria-label', 'Chọn layer');
+    const open = mk('button', { id: 'mapOpen', type: 'button', className: 'tbtn primary' }, 'Mở hộp thoại Mapping');
+    const clr = mk('button', { id: 'mapClear', type: 'button', className: 'tbtn' }, 'Bỏ Mapping');
+    row.append(lab, sel, open, clr);
+    const info = mk('div', { id: 'mapInfo', className: 'sizenow' });
+    const all = mk('div', { id: 'mapList', className: 'hint' });
+    const msg = mk('div', { id: 'mapMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    root.append(row, info, all, mk('div', { className: 'hint' }, 'Hộp Mapping chỉ mở ở chế độ SMIX. Các cách mở khác: chuột phải tên lớp → «Mapping layer này…», hoặc nút «▭ Mapping» trên thanh SMIX. «Bỏ Mapping» đưa lớp về vùng LED như trước (bấm hai lần để xác nhận); các clip và cài đặt khác của lớp giữ nguyên.'), msg);
+    pane.appendChild(root);
+
+    let alive = true, busy = false, arm = false, layers = [];
+    const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const call = async (m, a) => { if (!bridge || typeof bridge.call !== 'function') throw new Error('no bridge'); return bridge.call(m, a || []); };
+    const cur = () => layers.find(l => l.id === sel.value) || null;
+    function draw() {
+      const keep = sel.value; sel.textContent = '';
+      for (const l of [...layers].reverse()) { const o = mk('option', { value: l.id }, (l.name || 'Lớp') + (l.map ? ' · có Mapping' : '')); sel.appendChild(o); }
+      if (layers.some(l => l.id === keep)) sel.value = keep;
+      else { const first = [...layers].reverse().find(l => l.map) || layers[layers.length - 1]; if (first) sel.value = first.id; }
+      const l = cur();
+      info.textContent = l ? l.name + ' — ' + mapSummary(l.map) : 'Chưa có layer nào.';
+      const n = layers.filter(x => x.map).length;
+      all.textContent = n ? 'Đang có ' + n + ' / ' + layers.length + ' lớp có Mapping.' : 'Chưa lớp nào có Mapping.';
+      open.disabled = busy || !l; clr.disabled = busy || !l || !l.map || l.locked === true;
+      clr.textContent = arm ? 'Bấm lần nữa để bỏ Mapping' : 'Bỏ Mapping'; clr.classList.toggle('arm', arm);
+      clr.title = l && l.locked ? 'Lớp đang khoá: mở khoá trước' : 'Đưa lớp về vùng LED như trước (bấm hai lần)';
+    }
+    async function load() {
+      try { const v = await call('kmixGet'); layers = v && Array.isArray(v.layers) ? v.layers : []; if (alive) draw(); } catch (e) { if (alive) say('Không đọc được cấu hình SMIX.', true); }
+    }
+    sel.onchange = () => { arm = false; draw(); say(''); };
+    open.onclick = async () => {
+      const l = cur(); if (!l || busy) return; arm = false;
+      try { const r = await call('layerMapOpen', [l.id]); if (!alive) return; say(r === false ? 'Hộp Mapping chỉ mở được ở chế độ SMIX — hãy chuyển sang SMIX rồi thử lại.' : 'Đã mở hộp Mapping cho ' + l.name + '.', r === false); } catch (e) { if (alive) say('Chưa mở được hộp Mapping.', true); }
+    };
+    clr.onclick = async () => {
+      const l = cur(); if (!l || !l.map || busy) return;
+      if (!arm) { arm = true; draw(); return; }
+      arm = false; busy = true; draw();
+      try { const r = await call('kmixLayerSet', [l.id, { map: null }]); say(r && r.reason ? 'Không bỏ được Mapping (lớp có thể đang khoá).' : 'Đã bỏ Mapping của ' + l.name + '.', !!(r && r.reason)); } catch (e) { say('Không bỏ được Mapping.', true); }
+      busy = false; await load();
+    };
+    const offSel = bridge && typeof bridge.on === 'function' ? bridge.on('kmix', () => { if (!busy) load(); }) : null;
+    if (!bridge) { say('Không kết nối được với ứng dụng.', true); open.disabled = true; clr.disabled = true; }
+    load();
+    return () => { alive = false; if (typeof offSel === 'function') { try { offSel(); } catch (e) { /* bỏ qua */ } } };
+  };
+
+  // ------------------------------------------------------------------ U17.3c — Phím tắt (Tầng 3)
+  // IPC (logic ở main/hotkeys.js + main/hotkeysglobal.js): hotkeysGet() · hotkeysAdd({action,arg?,accel}) · hotkeysRemove(id) · hotkeysClear() · hotkeysGlobalSet(bool);
+  // mọi lệnh trả view { list, conflicts, active, max, actions, global } (hotkeysAdd lỗi: { ok:false, why, text?, view }). Kênh 'hotkeys-conf' báo khi danh sách/công tắc đổi.
+  // «Thêm phím»: bấm nút rồi bấm tổ hợp phím muốn dùng (Esc = huỷ); phím chuẩn hoá bằng ytpHotkeysRun.eventToAccel (cùng bộ đọc phím với cửa sổ chính).
+  // Phím cố định của app luôn được ưu tiên: phím trùng bị main từ chối (FIXED/DUP) — ở đây chỉ hiện lý do. «Xoá hết» bấm lần nữa trong 3 giây.
+  CONTENT.hotkeys = function (pane) {
+    const bridge = window.ytp, HR = window.ytpHotkeysRun;
+    const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
+    // khoảng số hợp lệ (khớp main/hotkeys.js MAX_CLIP/MAX_LAYER/MAX_COL và 1–25 cho bước Master; main vẫn là nơi kiểm cuối)
+    const RANGE = { n: [1, 12, 'Số clip'], layer: [1, 8, 'Lớp'], col: [1, 16, 'Cột'], step: [1, 25, 'Bước (%)'] };
+    const ARG_FIELDS = { clip: ['n'], cell: ['layer', 'col'], col: ['col'], layer: ['layer'], step: ['step'] };
+    const MODE_TEXT = { KARAOKE: 'KARAOKE', FULL: 'FULL', SMIX: 'SMIX' };
+    const root = mk('div', { id: 'hkPane' });
+    root.appendChild(mk('h1', null, 'Phím tắt'));
+    root.appendChild(mk('p', { id: 'hkIntro' }, 'Không có phím gán sẵn: bạn tự chọn chức năng, số video hoặc lớp (nếu có), rồi bấm «Thêm phím» và bấm phím muốn dùng. Phím cố định của ứng dụng (M, O, W, F, V, L, Space, +/−, Alt+1…) luôn được ưu tiên và không đổi được.'));
+    const act = mk('select', { id: 'hkAction' }); act.setAttribute('aria-label', 'Chức năng');
+    const argBox = mk('span', { id: 'hkArgs', className: 'hkargs' });
+    const inputs = {};
+    for (const k of Object.keys(RANGE)) {
+      const lab = mk('label', { className: 'hkarg', hidden: true }, RANGE[k][2] + ' (' + RANGE[k][0] + '–' + RANGE[k][1] + '): ');
+      const inp = mk('input', { id: 'hkArg-' + k, type: 'text', inputMode: 'numeric', maxLength: 3, autocomplete: 'off' }); inp.setAttribute('aria-label', RANGE[k][2]);
+      lab.appendChild(inp); argBox.appendChild(lab); inputs[k] = { lab, inp };
+    }
+    const cap = mk('button', { id: 'hkCapture', type: 'button', className: 'tbtn primary' }, 'Thêm phím');
+    const capHint = mk('div', { id: 'hkCapHint', className: 'note', hidden: true }); capHint.setAttribute('role', 'status');
+    const count = mk('div', { id: 'hkCount', className: 'hint' });
+    const list = mk('div', { id: 'hkList' }); list.setAttribute('role', 'list');
+    const clr = mk('button', { id: 'hkClear', type: 'button', className: 'tbtn warn' }, 'Xoá hết');
+    const gOn = mk('button', { id: 'hkGlobalOn', type: 'button', className: 'opt' }); gOn.setAttribute('role', 'switch'); gOn.setAttribute('aria-checked', 'false');
+    const gStat = mk('div', { id: 'hkGlobalStatus', className: 'note' }); gStat.setAttribute('role', 'status');
+    const msg = mk('div', { id: 'hkMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    const row = (...k) => { const r = mk('div', { className: 'crow' }); r.append(...k); return r; };
+    root.append(
+      mk('h2', null, 'Thêm phím mới'), row(mk('label', { htmlFor: 'hkAction' }, 'Chức năng:'), act), row(argBox), row(cap), capHint,
+      mk('h2', null, 'Phím đã gán'), count, list, row(clr),
+      mk('h2', null, 'Phím toàn cục'), gOn, gStat,
+      mk('div', { className: 'hint' }, 'Mặc định TẮT để khỏi cướp phím của chương trình khác. Khi bật, chỉ phím có Ctrl hoặc Alt, hoặc F1–F24 đứng một mình, mới chạy được khi bạn đang ở ứng dụng khác. Khi cửa sổ chính hoặc Cài đặt đang được chọn, phím đi đường thường nên không bị nuốt và không chạy hai lần. Không áp dụng cho điện thoại.'),
+      msg);
+    pane.appendChild(root);
+
+    let alive = true, busy = false, view = null, capturing = false, armed = false, armTimer = null, actKey = '';
+    const say = (t, bad) => { msg.textContent = t || ''; msg.className = 'smsg' + (bad ? ' bad' : ''); };
+    const call = async (m, a) => { if (!bridge || typeof bridge.call !== 'function') throw new Error('no bridge'); return bridge.call(m, a || []); };
+    const modesText = ms => (Array.isArray(ms) && ms.length >= 3 ? 'mọi chế độ' : (ms || []).map(m => MODE_TEXT[m] || m).join(' / '));
+    const actionOf = id => (view && Array.isArray(view.actions) ? view.actions.find(a => a.id === id) : null) || null;
+    /** Tên dễ đọc — khớp main/hotkeys.js describe (test so sánh từng hành động). */
+    function describeEntry(e) {
+      const a = actionOf(e.action); if (!a) return String(e.action || '');
+      const g = e.arg || {};
+      switch (e.action) {
+        case 'clip-play': return 'Phát clip lưới số ' + g.n;
+        case 'smix-cell': return 'Phát ô SMIX: lớp ' + g.layer + ', cột ' + g.col;
+        case 'smix-col': return 'Chạy cột SMIX ' + g.col;
+        case 'layer-hide': return 'Ẩn/hiện lớp ' + g.layer;
+        case 'layer-play': return 'Phát/Dừng lớp ' + g.layer;
+        case 'master-up': return 'Tăng Master ' + g.step + '%';
+        case 'master-down': return 'Giảm Master ' + g.step + '%';
+        default: return a.label;
+      }
+    }
+    function syncArgs() {
+      const a = actionOf(act.value), fields = a && a.arg ? ARG_FIELDS[a.arg] || [] : [];
+      for (const k of Object.keys(inputs)) { const on = fields.includes(k); inputs[k].lab.hidden = !on; if (on && inputs[k].inp.value === '' && k === 'step') inputs[k].inp.value = '5'; }
+    }
+    /** Đọc số kèm theo từ ô nhập -> { arg } | { error }. arg = null nếu hành động không cần số. */
+    function readArg() {
+      const a = actionOf(act.value); if (!a) return { error: 'Chọn một chức năng trước.' };
+      if (!a.arg) return { arg: null };
+      const o = {};
+      for (const k of ARG_FIELDS[a.arg] || []) {
+        const raw = inputs[k].inp.value.trim(), [lo, hi, name] = RANGE[k];
+        if (!/^\d{1,3}$/.test(raw) || Number(raw) < lo || Number(raw) > hi) return { error: name + ' phải là số từ ' + lo + ' đến ' + hi + '.' };
+        o[k] = Number(raw);
+      }
+      return { arg: o };
+    }
+    const ERR = {
+      BAD_ACTION: 'Chọn một chức năng trước.', BAD_ARG: 'Số kèm theo không hợp lệ.', BAD_ACCEL: 'Phím này không dùng được làm phím tắt. Hãy thử phím khác.',
+      FULL: 'Đã đủ số phím cho phép. Xoá bớt rồi thêm.', NOTFOUND: 'Phím này không còn trong danh sách.'
+    };
+    function globalNote(en, g) {
+      if (!g || !g.enabled) return '';
+      if ((g.registered || []).includes(en.accel)) return 'toàn cục: đang giữ';
+      const f = (g.failed || []).find(x => x.accel === en.accel);
+      if (f) return f.why === 'TAKEN' ? 'toàn cục: chương trình khác đang giữ phím này' : 'toàn cục: phím không hợp lệ';
+      if ((g.skipped || []).some(x => x.id === en.id)) return 'toàn cục: không dùng được (cần Ctrl/Alt hoặc F1–F24)';
+      return '';
+    }
+    function render(v) {
+      if (!v || typeof v !== 'object' || !Array.isArray(v.list)) { count.textContent = 'Không đọc được danh sách phím tắt.'; return; }
+      view = v;
+      const key = JSON.stringify((v.actions || []).map(a => a.id));
+      if (key !== actKey) {
+        actKey = key; const keep = act.value; act.textContent = '';
+        for (const a of v.actions || []) act.appendChild(mk('option', { value: a.id }, a.label + ' — ' + modesText(a.modes)));
+        if (keep && (v.actions || []).some(a => a.id === keep)) act.value = keep;
+        syncArgs();
+      }
+      const conf = new Map((v.conflicts || []).map(c => [c.id, c]));
+      count.textContent = v.list.length + ' / ' + v.max + ' phím' + (v.list.length ? '' : ' — chưa có phím nào.');
+      list.textContent = '';
+      for (const en of v.list) {
+        const a = actionOf(en.action), c = conf.get(en.id);
+        const r = mk('div', { className: 'hkrow' + (c ? ' bad' : '') }); r.dataset.id = en.id; r.setAttribute('role', 'listitem');
+        const left = mk('div', { className: 'hkleft' });
+        left.appendChild(mk('div', { className: 'hkname' }, describeEntry(en)));
+        const meta = [modesText(a && a.modes)];
+        const gn = globalNote(en, v.global); if (gn && !c) meta.push(gn);
+        left.appendChild(mk('div', { className: 'hint hkmeta' }, meta.filter(Boolean).join(' · ')));
+        if (c) left.appendChild(mk('div', { className: 'hkwhy' }, 'Không có hiệu lực: ' + (c.why || (c.kind === 'FIXED' ? 'trùng phím cố định' : 'trùng phím khác')) + '. Xoá phím này rồi chọn phím khác.'));
+        const del = mk('button', { type: 'button', className: 'tbtn hkdel' }, 'Xoá'); del.dataset.id = en.id; del.setAttribute('aria-label', 'Xoá phím ' + en.accel + ': ' + describeEntry(en));
+        r.append(left, mk('kbd', { className: 'hkkey' }, en.accel), del);
+        list.appendChild(r);
+      }
+      clr.disabled = !v.list.length;
+      if (!armed) clr.textContent = 'Xoá hết';
+      const g = v.global || {}, on = g.enabled === true;
+      gOn.setAttribute('aria-checked', String(on)); gOn.className = 'opt' + (on ? ' on' : ''); gOn.textContent = (on ? '✓ ' : '') + 'Phím toàn cục: ' + (on ? 'Bật' : 'Tắt');
+      let t;
+      if (!on) t = 'Đang tắt: phím tắt chỉ chạy khi cửa sổ của ứng dụng đang được chọn.';
+      else if (g.active) t = 'Đang giữ ' + (g.registered || []).length + ' phím trên toàn máy.';
+      else t = 'Bật, đang chờ: bạn đang ở cửa sổ chính hoặc Cài đặt nên phím chạy theo đường thường. Rời sang chương trình khác thì phím toàn cục tự giữ.';
+      const bad = on ? (g.failed || []) : [];
+      for (const f of bad) t += ' Phím ' + f.accel + (f.why === 'TAKEN' ? ' đang bị chương trình khác giữ.' : ' không hợp lệ.');
+      const sk = on ? (g.skipped || []) : [];
+      if (sk.length) t += ' ' + sk.length + ' phím không dùng làm toàn cục được (cần Ctrl hoặc Alt, hoặc F1–F24 đứng một mình): chúng vẫn chạy khi cửa sổ app được chọn.';
+      gStat.textContent = t; gStat.className = 'note' + (on && bad.length ? ' warn' : '');
+    }
+    async function doCall(fn, okText) {
+      if (busy) return null; busy = true; let r = null;
+      try { r = await fn(); } catch (e) { r = null; }
+      busy = false;
+      if (!alive) return r;
+      if (!r) { say('Không thực hiện được. Thử lại sau.', true); return null; }
+      render(r.view || r);
+      if (r.ok === false) say(r.text ? 'Không thêm được: ' + r.text + '. Hãy chọn phím khác.' : ERR[r.why] || 'Không thực hiện được.', true); else say(okText || '');
+      return r;
+    }
+    // ---- bắt phím
+    function stopCapture(text) {
+      if (!capturing) return;
+      capturing = false; window.removeEventListener('keydown', onKey, true); window.removeEventListener('blur', onBlur);
+      cap.textContent = 'Thêm phím'; cap.setAttribute('aria-pressed', 'false'); capHint.hidden = true; if (text) say(text);
+    }
+    const MODS = ['Control', 'Alt', 'Shift', 'Meta', 'AltGraph', 'OS'];
+    function onKey(e) {
+      if (!capturing) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();   // Esc không đóng cửa sổ, Tab không nhảy ô trong lúc bắt phím
+      if (e.repeat || MODS.includes(e.key)) return;                              // giữ phím / mới bấm phím bổ trợ: chờ tiếp
+      if (e.key === 'Escape') { stopCapture('Đã huỷ.'); return; }
+      const accel = HR && typeof HR.eventToAccel === 'function' ? HR.eventToAccel(e) : null;
+      if (!accel) { capHint.textContent = 'Phím này không dùng được làm phím tắt (phím Windows, AltGr hoặc phím lạ). Bấm phím khác, hoặc Esc để huỷ.'; return; }
+      const a = readArg(); stopCapture();
+      if (a.error) { say(a.error, true); return; }
+      const name = describeEntry({ action: act.value, arg: a.arg });
+      doCall(() => call('hotkeysAdd', [{ action: act.value, arg: a.arg, accel }]), 'Đã thêm ' + accel + ' → ' + name + '.');
+    }
+    const onBlur = () => stopCapture('Đã huỷ vì cửa sổ mất focus.');
+    cap.onclick = () => {
+      if (capturing) { stopCapture('Đã huỷ.'); return; }
+      const a = readArg(); if (a.error) { say(a.error, true); return; }
+      say(''); capturing = true; cap.textContent = 'Đang chờ phím… (Esc để huỷ)'; cap.setAttribute('aria-pressed', 'true');
+      capHint.textContent = 'Bấm tổ hợp phím muốn dùng cho «' + describeEntry({ action: act.value, arg: a.arg }) + '».'; capHint.hidden = false;
+      window.addEventListener('keydown', onKey, true); window.addEventListener('blur', onBlur);
+    };
+    act.onchange = () => { syncArgs(); say(''); };
+    list.onclick = e => {
+      const b = e.target && e.target.closest ? e.target.closest('.hkdel') : null; if (!b) return;
+      doCall(() => call('hotkeysRemove', [b.dataset.id]), 'Đã xoá phím.');
+    };
+    clr.onclick = () => {
+      if (!armed) { armed = true; clr.textContent = 'Bấm lần nữa để xoá hết'; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = false; clr.textContent = 'Xoá hết'; }, 3000); return; }
+      armed = false; clearTimeout(armTimer); clr.textContent = 'Xoá hết'; doCall(() => call('hotkeysClear', []), 'Đã xoá hết phím tắt.');
+    };
+    gOn.onclick = () => { const turnOn = gOn.getAttribute('aria-checked') !== 'true'; doCall(() => call('hotkeysGlobalSet', [turnOn]), turnOn ? 'Đã bật phím toàn cục.' : 'Đã tắt phím toàn cục.'); };
+    const off = bridge && typeof bridge.on === 'function' ? bridge.on('hotkeys-conf', v => { if (alive && !busy) render(v); }) : null;
+    if (!bridge) { say('Không kết nối được với ứng dụng.', true); for (const e of root.querySelectorAll('button,input,select')) e.disabled = true; }
+    else call('hotkeysGet').then(v => { if (alive) render(v); }, () => { if (alive) say('Không đọc được danh sách phím tắt.', true); });
+    return () => { alive = false; stopCapture(); clearTimeout(armTimer); if (typeof off === 'function') { try { off(); } catch (e) { /* bỏ qua */ } } };
+  };
+
   const menu = $('menu'), pane = $('pane');
   const norm = id => (SECTIONS.some(s => s.id === id) ? id : SECTIONS[0].id);
   let cur = null, cleanup = null;

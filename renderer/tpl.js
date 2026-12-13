@@ -23,7 +23,57 @@
     Pacifico: '"Pacifico","Segoe Script",cursive',
     Lobster: '"Lobster","Segoe Script",cursive',
     Montserrat: '"Montserrat","Segoe UI",Arial,sans-serif',
-    BeVietnamPro: '"Be Vietnam Pro","Segoe UI",Arial,sans-serif'
+    BeVietnamPro: '"Be Vietnam Pro","Segoe UI",Arial,sans-serif',
+    Charm: '"Charm","Segoe Script","Brush Script MT",cursive',
+    Mali: '"Mali","Segoe Script","Brush Script MT",cursive',
+    Itim: '"Itim","Segoe Script","Brush Script MT",cursive',
+    Pangolin: '"Pangolin","Segoe Script","Brush Script MT",cursive',
+    PatrickHand: '"Patrick Hand","Segoe Script","Brush Script MT",cursive',
+    Sriracha: '"Sriracha","Segoe Script","Brush Script MT",cursive',
+    Pattaya: '"Pattaya","Segoe Script","Brush Script MT",cursive',
+    AmaticSC: '"Amatic SC","Segoe Script","Brush Script MT",cursive',
+    SansitaSwashed: '"Sansita Swashed","Segoe Script","Brush Script MT",cursive',
+    Lora: '"Lora",Georgia,"Times New Roman",serif',
+    Merriweather: '"Merriweather",Georgia,"Times New Roman",serif',
+    NotoSerif: '"Noto Serif",Georgia,"Times New Roman",serif',
+    NotoSerifDisplay: '"Noto Serif Display",Georgia,"Times New Roman",serif',
+    CrimsonPro: '"Crimson Pro",Georgia,"Times New Roman",serif',
+    EBGaramond: '"EB Garamond",Georgia,"Times New Roman",serif',
+    Spectral: '"Spectral",Georgia,"Times New Roman",serif',
+    PlayfairDisplaySC: '"Playfair Display SC",Georgia,"Times New Roman",serif',
+    SourceSerif4: '"Source Serif 4",Georgia,"Times New Roman",serif',
+    Literata: '"Literata",Georgia,"Times New Roman",serif',
+    Vollkorn: '"Vollkorn",Georgia,"Times New Roman",serif',
+    Alegreya: '"Alegreya",Georgia,"Times New Roman",serif',
+    CormorantInfant: '"Cormorant Infant",Georgia,"Times New Roman",serif',
+    CormorantSC: '"Cormorant SC",Georgia,"Times New Roman",serif',
+    Roboto: '"Roboto","Segoe UI",Arial,sans-serif',
+    OpenSans: '"Open Sans","Segoe UI",Arial,sans-serif',
+    Nunito: '"Nunito","Segoe UI",Arial,sans-serif',
+    Quicksand: '"Quicksand","Segoe UI",Arial,sans-serif',
+    Raleway: '"Raleway","Segoe UI",Arial,sans-serif',
+    Barlow: '"Barlow","Segoe UI",Arial,sans-serif',
+    WorkSans: '"Work Sans","Segoe UI",Arial,sans-serif',
+    JosefinSans: '"Josefin Sans","Segoe UI",Arial,sans-serif',
+    Lexend: '"Lexend","Segoe UI",Arial,sans-serif',
+    Inter: '"Inter","Segoe UI",Arial,sans-serif',
+    Mulish: '"Mulish","Segoe UI",Arial,sans-serif',
+    Sarabun: '"Sarabun","Segoe UI",Arial,sans-serif',
+    ReadexPro: '"Readex Pro","Segoe UI",Arial,sans-serif',
+    SourceSans3: '"Source Sans 3","Segoe UI",Arial,sans-serif',
+    Archivo: '"Archivo","Segoe UI",Arial,sans-serif',
+    NotoSans: '"Noto Sans","Segoe UI",Arial,sans-serif',
+    IBMPlexSans: '"IBM Plex Sans","Segoe UI",Arial,sans-serif',
+    Bangers: '"Bangers","Segoe UI",Arial,sans-serif',
+    Anton: '"Anton","Segoe UI",Arial,sans-serif',
+    Oswald: '"Oswald","Segoe UI",Arial,sans-serif',
+    Chonburi: '"Chonburi","Segoe UI",Arial,sans-serif',
+    YesevaOne: '"Yeseva One","Segoe UI",Arial,sans-serif',
+    Lemonada: '"Lemonada","Segoe UI",Arial,sans-serif',
+    Comfortaa: '"Comfortaa","Segoe UI",Arial,sans-serif',
+    Exo2: '"Exo 2","Segoe UI",Arial,sans-serif',
+    ChakraPetch: '"Chakra Petch","Segoe UI",Arial,sans-serif',
+    Baloo2: '"Baloo 2","Segoe UI",Arial,sans-serif'
   };
   const DEFAULT_FONT = 'BeVietnamPro';
   const OVERLAY_N = { 'sparkle-gold': 60, 'sparkle-white': 60, bokeh: 40, petals: 45 };
@@ -33,6 +83,90 @@
   const col = (v, d) => (typeof v === 'string' && HEX.test(v) ? v : d);
   const num = (v, d, lo, hi) => { const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   const px = n => Math.round(n * 100) / 100 + 'px';
+
+  // U12.4 — kiểu tô chữ. Bảng màu ánh kim cố định (không lấy CSS từ dữ liệu mẫu); 'grad' = color → color2 theo gradAngle.
+  const PAINTS = ['solid', 'gold', 'silver', 'rose', 'grad'];
+  const METAL = {
+    gold: { stops: ['#fff6c4', '#f3d27a', '#c8952e', '#fbe7a6', '#a8721c'], edge: 'rgba(92,58,8,.55)' },
+    silver: { stops: ['#ffffff', '#e4e8ee', '#9ba3ad', '#f5f7fa', '#7a828c'], edge: 'rgba(40,46,56,.5)' },
+    rose: { stops: ['#ffe6de', '#f0b6a5', '#b9705d', '#f8d2c6', '#98523f'], edge: 'rgba(84,34,24,.5)' }
+  };
+  /** Kiểu CSS cho phần chữ của một lớp. Trả {color, backgroundImage, clip, filter, stroke, textShadow, pad}. Thuần — test được bằng node. */
+  function paintCss(l) {
+    l = l || {};
+    const paint = PAINTS.includes(l.paint) ? l.paint : 'solid', c1 = col(l.color, '#ffffff');
+    const o = { paint, color: c1, backgroundImage: '', clip: false, filter: '', stroke: '', textShadow: '', pad: false };
+    if (paint === 'solid') {
+      if (l.shadow === true) o.textShadow = '0 4px 14px rgba(0,0,0,.55)';
+      if (l.edge === true) o.stroke = '0.025em rgba(0,0,0,.6)';
+      return o;
+    }
+    // chữ tô nền: chữ trong suốt + background-clip:text; bóng phải là filter (text-shadow sẽ lộ qua chữ trong suốt)
+    o.color = 'transparent'; o.clip = true; o.pad = true;
+    if (paint === 'grad') {
+      const c2 = col(l.color2, '#ffd27a');
+      o.backgroundImage = 'linear-gradient(' + Math.round(num(l.gradAngle, 90, 0, 360)) + 'deg,' + c1 + ',' + c2 + ')';
+      if (l.edge === true) o.stroke = '0.02em rgba(0,0,0,.45)';
+    } else {
+      const m = METAL[paint];
+      o.backgroundImage = 'linear-gradient(180deg,' + m.stops[0] + ' 0%,' + m.stops[1] + ' 24%,' + m.stops[2] + ' 50%,' + m.stops[3] + ' 66%,' + m.stops[4] + ' 100%)';
+      if (l.edge === true) o.stroke = '0.02em ' + m.edge;
+    }
+    if (l.shadow === true) o.filter = 'drop-shadow(0 0.04em 0.06em rgba(0,0,0,.5))';   // bóng nhẹ theo đường viền chữ
+    return o;
+  }
+
+  // U12.4b.a — hiệu ứng xuất hiện theo lớp: layer.anim = { in, delay, dur, loop }. Phần tính thuần (test bằng node); phần vẽ nằm ở createTpl.
+  const ANIMS = ['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'zoom', 'type', 'glow', 'shimmer'];
+  const ANIM_TEXT_ONLY = ['type', 'shimmer'];          // lớp hình không có chữ/ánh kim để gõ hay quét
+  const ANIM_SLIDE = 160, ANIM_HOLD = 2000, ANIM_OUT = 500;   // trượt từ cách 160 px (khung ảo) · nghỉ khi lặp · mờ đi trước khi lặp lại
+  /** Chuẩn hoá anim của lớp -> {in, delay, dur, loop}; thiếu/lạ -> {in:'none'} (không hiệu ứng, như mẫu cũ). */
+  function animNorm(a, type) {
+    if (!a || typeof a !== 'object' || !ANIMS.includes(a.in) || a.in === 'none') return { in: 'none', delay: 0, dur: 1000, loop: false };
+    if (type !== 'text' && ANIM_TEXT_ONLY.includes(a.in)) return { in: 'none', delay: 0, dur: 1000, loop: false };
+    return { in: a.in, delay: Math.round(num(a.delay, 0, 0, 20000)), dur: Math.round(num(a.dur, 1000, 100, 10000)), loop: a.loop === true };
+  }
+  const easeOut = p => 1 - Math.pow(1 - p, 3);
+  /** Trạng thái của lớp tại thời điểm t (ms kể từ khi cảnh hiện). Trả {op,dx,dy,sc,chars,glow,shim}: op nhân vào độ mờ, dx/dy px, sc phóng, chars 0–1 (gõ chữ), glow 0–1, shim 0–1|null (vệt sáng). */
+  function animState(a, t) {
+    const s = { op: 1, dx: 0, dy: 0, sc: 1, chars: 1, glow: 0, shim: null };
+    if (!a || a.in === 'none') return s;
+    t = Number.isFinite(t) ? t : 0;
+    let u = t - a.delay, fade = 1;
+    if (a.loop && u >= 0) {
+      const cyc = a.dur + ANIM_HOLD + ANIM_OUT; u = u % cyc;
+      if (u > a.dur + ANIM_HOLD && a.in !== 'shimmer') fade = 1 - (u - a.dur - ANIM_HOLD) / ANIM_OUT;
+    }
+    const sh = a.in === 'shimmer';
+    if (u < 0) {   // chưa tới giờ: trạng thái ban đầu (shimmer luôn thấy chữ, chỉ chưa có vệt)
+      if (sh) return s;
+      s.op = 0;
+    }
+    const p = u < 0 ? 0 : Math.min(1, u / a.dur), e = easeOut(p), rest = 1 - e;
+    switch (a.in) {
+      case 'fade': s.op = e; break;
+      case 'slide-left': s.op = e; s.dx = -ANIM_SLIDE * rest; break;
+      case 'slide-right': s.op = e; s.dx = ANIM_SLIDE * rest; break;
+      case 'slide-up': s.op = e; s.dy = ANIM_SLIDE * rest; break;
+      case 'slide-down': s.op = e; s.dy = -ANIM_SLIDE * rest; break;
+      case 'zoom': s.op = e; s.sc = 0.6 + 0.4 * e; break;
+      case 'type': s.chars = p; break;
+      case 'glow': s.op = Math.min(1, p * 3); s.glow = p >= 1 ? 0 : Math.sin(Math.PI * Math.pow(p, 0.7)); break;
+      case 'shimmer': s.shim = (u < 0 || (p >= 1 && !a.loop)) ? null : p; break;
+    }
+    s.op *= fade;
+    return s;
+  }
+  /** Còn đang chạy ở thời điểm t không (lặp = luôn chạy). Dùng để dừng vòng vẽ khi mọi hiệu ứng đã xong. */
+  const animBusy = (a, t) => !!a && a.in !== 'none' && (a.loop || t < a.delay + a.dur);
+  /** Tách chữ thành các cụm ký tự (dấu kết hợp đi cùng chữ đứng trước) cho hiệu ứng gõ chữ. */
+  function charGroups(str) {
+    const out = [];
+    for (const ch of Array.from(String(str == null ? '' : str))) { if (out.length && /^\p{M}$/u.test(ch)) out[out.length - 1] += ch; else out.push(ch); }
+    return out;
+  }
+  if (typeof window === 'undefined' && typeof module !== 'undefined' && module.exports) { module.exports = { PAINTS, METAL, paintCss, ANIMS, animNorm, animState, animBusy, charGroups, ANIM_SLIDE, ANIM_HOLD, ANIM_OUT }; return; }
+
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   function injectStyle() {
@@ -41,6 +175,7 @@
     st.textContent =
       '.tp{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#000}' +
       '.tp-bg,.tp-pat,.tp-ov{position:absolute;inset:0;width:100%;height:100%}' +
+      '.tp-amb{position:absolute;inset:0;overflow:hidden;pointer-events:none}' +
       '.tp-stage{position:absolute;left:50%;top:50%;width:' + W + 'px;height:' + H + 'px;transform-origin:center center}' +
       '.tp-scene{position:absolute;inset:0;opacity:0;transition:opacity ' + FADE_MS + 'ms ease}' +
       '.tp-scene.on{opacity:1}' +
@@ -51,6 +186,7 @@
     // GĐ16.4: font nhúng (renderer/fonts/fonts.css). Chỉ nạp khi trang chạy qua http(s) (cửa sổ app, xuất PNG); trang thử about:blank bỏ qua.
     if (/^https?:$/.test(location.protocol) && !document.getElementById('tp-fonts')) {
       const lk = document.createElement('link'); lk.id = 'tp-fonts'; lk.rel = 'stylesheet'; lk.href = window.createTpl.FONTS_URL; document.head.appendChild(lk);
+      const u = document.createElement('link'); u.rel = 'stylesheet'; u.href = '/ui/fonts-user/user.css'; document.head.appendChild(u);
     }
   }
 
@@ -119,6 +255,7 @@
     el.style.opacity = String(num(l.opacity, 1, 0, 1));
   }
   function textLayer(l) {
+    userFont(l.font);
     const fam = FONT_STACK[l.font] ? l.font : DEFAULT_FONT, size = num(l.size, 4, 0.5, 40) / 100 * H;
     const el = document.createElement('div'); el.className = 'tp-l'; el.dataset.id = String(l.id || '');
     const t = document.createElement('div'); t.className = 'tp-t';
@@ -127,10 +264,28 @@
     t.style.textAlign = ['left', 'center', 'right'].includes(l.align) ? l.align : 'center';
     t.style.letterSpacing = num(l.spacing, 0, -0.1, 1) + 'em'; t.style.lineHeight = String(num(l.lineHeight, 1.2, 0.8, 2.5));
     t.style.fontWeight = l.bold === true ? '700' : '400'; t.style.fontStyle = l.italic === true ? 'italic' : 'normal';
-    if (l.shadow === true) t.style.textShadow = '0 4px 14px rgba(0,0,0,.55)';
+    applyPaint(t, l);
     el.appendChild(t);
     placeStyle(el, l, num(l.w, 80, 1, 100) / 100 * W, null);
     return el;
+  }
+  /** U12.4: gắn kiểu tô lên phần tử chữ. Chữ tô nền được nới 0,3em (lề âm bù lại) để dấu tiếng Việt và nét lượn không bị cắt mất nền. */
+  function applyPaint(t, l) {
+    if (animNorm(l.anim, 'text').in === 'shimmer' && (!l.paint || l.paint === 'solid')) l = Object.assign({}, l, { paint: 'grad', color2: col(l.color, '#ffffff'), gradAngle: 90 });   // vệt sáng cần chữ tô nền: một màu = gradient hai màu giống nhau
+    const p = paintCss(l);
+    t.dataset.paint = p.paint; t.style.color = p.color;
+    if (p.textShadow) t.style.textShadow = p.textShadow;
+    if (p.stroke) t.style.webkitTextStroke = p.stroke;
+    if (p.clip) {
+      t.style.backgroundImage = p.backgroundImage; t.style.webkitBackgroundClip = 'text'; t.style.backgroundClip = 'text';
+      t.style.webkitTextFillColor = 'transparent';
+    }
+    if (p.filter) t.style.filter = p.filter;
+    if (p.pad) {   // ôm sát chữ để dải màu trải đúng trên chữ (không trên cả khung rộng), vẫn giữ căn trái/giữa/phải
+      const a = t.style.textAlign;
+      t.style.padding = '0.3em'; t.style.width = 'fit-content'; t.style.maxWidth = 'calc(100% + 0.6em)';
+      t.style.margin = a === 'left' ? '-0.3em auto -0.3em -0.3em' : a === 'right' ? '-0.3em -0.3em -0.3em auto' : '-0.3em auto';
+    }
   }
   function shapeLayer(l) {
     const shape = ['frame', 'rect', 'ellipse', 'line', 'diamond'].includes(l.shape) ? l.shape : null;
@@ -151,7 +306,33 @@
     return el;
   }
 
+  /** U12.2b.c — lớp ảnh: một <img> đúng chỗ. Ảnh chưa có trong kho / lỗi tải / trang không phải http thì để ô trống (R4), không văng lỗi. */
+  const IMG_ID = /^I_[0-9a-f]{10}$/, IMG_FIT = ['contain', 'cover', 'fill'];
+  function imageLayer(l) {
+    if (!l || typeof l.src !== 'string' || !IMG_ID.test(l.src)) return null;
+    const w = num(l.w, 50, 1, 100) / 100 * W, h = num(l.h, 50, 0.1, 100) / 100 * H;
+    const el = document.createElement('div'); el.className = 'tp-l'; el.dataset.id = String(l.id || '');
+    const fit = IMG_FIT.includes(l.fit) ? l.fit : 'contain';
+    el.style.overflow = 'hidden'; el.style.borderRadius = px(num(l.radius, 0, 0, 50) / 100 * Math.min(w, h));
+    if (/^http/.test(location.protocol)) {
+      const im = document.createElement('img'); im.className = 'tp-im'; im.alt = ''; im.draggable = false;
+      im.style.cssText = 'display:block;width:100%;height:100%;object-fit:' + fit + ';pointer-events:none';
+      im.addEventListener('error', () => { im.style.visibility = 'hidden'; });
+      im.src = '/ui/tplimg/' + l.src;
+      el.appendChild(im);
+    }
+    placeStyle(el, l, w, h);
+    return el;
+  }
+
   // ---------------------------------------------------------------- bộ vẽ
+  // U12.2a: font nạp từ máy (U_xxxxxxxxxx, khai báo trong /ui/fonts-user/user.css); thiếu font thì rơi về font mặc định
+  function userFont(id) {
+    if (/^U_[0-9a-f]{10}$/.test(id) && !FONT_STACK[id]) FONT_STACK[id] = '"' + id + '",' + FONT_STACK[DEFAULT_FONT];
+    else return;
+    if (/^http/.test(location.protocol)) { const k = document.createElement('link'); k.rel = 'stylesheet'; k.href = '/ui/fonts-user/user.css?f=' + id; document.head.appendChild(k); }
+  }
+
   window.createTpl = function (container, opts) {
     opts = opts || {};
     injectStyle();
@@ -163,6 +344,8 @@
 
     let k = 1, cur = null, scenes = [], msList = [], idx = 0, timer = null, playing = opts.loop !== false, token = 0, destroyed = false;
     let ov = null, ovCanvas = null, raf = 0, last = 0, running = false, frames = 0, drawn = 0, ro = null;
+    let sceneAnims = [], animCur = [], sceneT0 = 0, animFrozen = null;
+    let ambHost = null, ambH = null;   // U12.4b.b: nền động = LED FX phủ (động cơ hạt) vẽ DƯỚI chữ   // U12.4b.a: hiệu ứng theo lớp, mỗi cảnh một danh sách
     const timeScale = num(opts.timeScale, 1, 0.01, 100);
 
     function layout() {
@@ -175,7 +358,46 @@
     }
     if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(layout); ro.observe(root); }
 
-    function show(i) { idx = i; scenes.forEach((s, j) => s.classList.toggle('on', j === i)); if (opts.onScene) opts.onScene(i); }
+    function show(i) {
+      idx = i; scenes.forEach((s, j) => s.classList.toggle('on', j === i)); if (opts.onScene) opts.onScene(i);
+      animCur = sceneAnims[i] || []; sceneT0 = performance.now(); animFrozen = null;
+      if (animCur.length) { stepAnims(sceneT0); run(); }
+    }
+    // ---- U12.4b.a: vẽ hiệu ứng xuất hiện của từng lớp (opacity/translate/scale/filter trên phần tử lớp; chữ gõ = ẩn/hiện từng cụm ký tự)
+    function setupAnim(el, l, kind) {
+      const a = animNorm(l.anim, kind);
+      if (a.in === 'none' || opts.animate === false) return null;
+      const r = { el, a, base: num(l.opacity, 1, 0, 1), spans: null, shown: -1, t: null, lastShim: -2 };
+      if (kind === 'text') {
+        r.t = el.querySelector('.tp-t');
+        if (a.in === 'type') {
+          const groups = charGroups(r.t.textContent); r.t.textContent = '';
+          r.spans = groups.map(g => { if (/^\s+$/.test(g)) { r.t.appendChild(document.createTextNode(g)); return null; } const sp = document.createElement('span'); sp.textContent = g; r.t.appendChild(sp); return sp; });
+          r.total = r.spans.filter(Boolean).length;
+        } else if (a.in === 'shimmer') {   // vệt sáng = lớp nền thứ nhất của chữ tô nền, rộng 3 lần chữ, trượt qua
+          const base = r.t.style.backgroundImage || 'none';
+          r.t.style.backgroundImage = 'linear-gradient(100deg,transparent 40%,rgba(255,255,255,.95) 50%,transparent 60%),' + base;
+          r.t.style.backgroundSize = '300% 100%,100% 100%'; r.t.style.backgroundRepeat = 'no-repeat,no-repeat'; r.t.style.backgroundPosition = '100% 0,0 0';
+        }
+      }
+      return r;
+    }
+    function paintAnim(r, t) {
+      const s = animState(r.a, t), st = r.el.style;
+      st.opacity = String(Math.round(r.base * s.op * 1000) / 1000);
+      st.translate = s.dx || s.dy ? px(s.dx) + ' ' + px(s.dy) : 'none'; st.scale = s.sc !== 1 ? String(Math.round(s.sc * 1000) / 1000) : 'none';
+      st.filter = s.glow > 0.01 ? 'brightness(' + (1 + 0.9 * s.glow).toFixed(3) + ') drop-shadow(0 0 ' + (26 * s.glow).toFixed(1) + 'px rgba(255,236,170,' + (0.9 * s.glow).toFixed(3) + '))' : '';
+      if (r.spans) {
+        const n = Math.round(s.chars * r.total); if (n !== r.shown) { let c = 0; for (const sp of r.spans) if (sp) sp.style.visibility = c++ < n ? 'visible' : 'hidden'; r.shown = n; }
+      }
+      if (r.a.in === 'shimmer') { const v = s.shim == null ? -1 : Math.round((1 - s.shim) * 1000) / 10; if (v !== r.lastShim) { r.t.style.backgroundPosition = (s.shim == null ? '100' : v) + '% 0,0 0'; r.lastShim = v; } }
+    }
+    /** Vẽ hiệu ứng của cảnh đang hiện tại thời điểm `now` (ms của đồng hồ trang). Trả true nếu còn hiệu ứng đang chạy. */
+    function stepAnims(now) {
+      const t = (animFrozen != null ? animFrozen : (now - sceneT0)) / timeScale; let busy = false;
+      for (const r of animCur) { paintAnim(r, t); if (animBusy(r.a, t)) busy = true; }
+      return busy;
+    }
     function schedule() {
       clearTimeout(timer); timer = null;
       if (destroyed || !playing || scenes.length < 2) return;
@@ -184,18 +406,30 @@
 
     function tick(ts) {
       raf = 0;
-      if (!running || document.hidden || !ov) return;           // cửa sổ ẩn: dừng hẳn, visibilitychange sẽ chạy lại
-      if (ts - last >= FRAME_MS - 1) { ov.step(Math.min(100, last ? ts - last : FRAME_MS)); last = ts; frames++; }
-      raf = requestAnimationFrame(tick);
+      if (!running || document.hidden || (!ov && !animCur.length)) return;           // cửa sổ ẩn: dừng hẳn, visibilitychange sẽ chạy lại
+      let busy = !!ov;
+      if (ts - last >= FRAME_MS - 1) { if (ov) ov.step(Math.min(100, last ? ts - last : FRAME_MS)); if (animCur.length && animFrozen == null && stepAnims(ts)) busy = true; last = ts; frames++; }
+      else busy = true;
+      if (busy) raf = requestAnimationFrame(tick);    // không còn nền động và mọi hiệu ứng chữ đã xong -> nghỉ hẳn (cảnh kế gọi run() lại)
     }
-    function run() { if (running && !raf && ov && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } }
+    function run() { if (running && !raf && (ov || animCur.length) && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } }
     const onVis = () => { if (!document.hidden) run(); };
     document.addEventListener('visibilitychange', onVis);
 
     function dropOverlay() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; ov = null; if (ovCanvas) ovCanvas.remove(); ovCanvas = null; }
+    function dropAmbient() { if (ambH) { try { ambH.destroy(); } catch (e) { /* bỏ qua */ } } ambH = null; if (ambHost) ambHost.remove(); ambHost = null; }
+    /** Gắn nền động của mẫu. Không có ytpFx (trang không nạp hiệu ứng), id đã mất khỏi app, hay animate:false (trình soạn, xuất PNG) -> bỏ qua, không lỗi. */
+    function mountAmbient(a) {
+      const FX = typeof window !== 'undefined' ? window.ytpFx : null;
+      if (!a || typeof a !== 'object' || typeof a.fxId !== 'string' || opts.animate === false || !FX || typeof FX.mount !== 'function') return;
+      const p = a.params && typeof a.params === 'object' ? a.params : {};
+      ambHost = document.createElement('div'); ambHost.className = 'tp-amb'; root.insertBefore(ambHost, stage);
+      try { ambH = FX.mount(ambHost, a.fxId, { color: p.color, speed: p.speed }, { overlay: true, density: p.density, fpsCap: 30 }); } catch (e) { ambH = null; }
+      if (!ambH) { ambHost.remove(); ambHost = null; }
+    }
     function clear() {
-      token++; clearTimeout(timer); timer = null; dropOverlay();
-      stage.textContent = ''; scenes = []; msList = []; cur = null; idx = 0;
+      token++; clearTimeout(timer); timer = null; dropOverlay(); dropAmbient();
+      stage.textContent = ''; scenes = []; msList = []; cur = null; idx = 0; sceneAnims = []; animCur = []; animFrozen = null;
       bgEl.style.backgroundImage = 'none'; bgEl.style.backgroundColor = '#000'; patEl.style.backgroundImage = 'none';
     }
 
@@ -208,21 +442,24 @@
       const b = bgCss(t.bg); bgEl.style.backgroundColor = b.backgroundColor; bgEl.style.backgroundImage = b.backgroundImage;
       const fonts = new Set(), samples = {};
       t.scenes.slice(0, 6).forEach(sc => {
-        const s = document.createElement('div'); s.className = 'tp-scene';
+        const s = document.createElement('div'); s.className = 'tp-scene'; const sa = [];
         for (const l of Array.isArray(sc && sc.layers) ? sc.layers.slice(0, 40) : []) {
           if (!l || typeof l !== 'object') continue;
-          const el = l.type === 'text' ? textLayer(l) : l.type === 'shape' ? shapeLayer(l) : null;
+          const el = l.type === 'text' ? textLayer(l) : l.type === 'shape' ? shapeLayer(l) : l.type === 'image' ? imageLayer(l) : null;
           if (!el) continue;
           s.appendChild(el);
-          if (l.type === 'text') { const f = FONT_STACK[l.font] ? l.font : DEFAULT_FONT; fonts.add(f); samples[f] = (samples[f] || '') + String(l.text || ''); }
+          const ar = setupAnim(el, l, l.type === 'text' ? 'text' : 'shape'); if (ar) sa.push(ar);
+          if (l.type === 'text') { userFont(l.font); const f = FONT_STACK[l.font] ? l.font : DEFAULT_FONT; fonts.add(f); samples[f] = (samples[f] || '') + String(l.text || ''); }
         }
-        stage.appendChild(s); scenes.push(s); msList.push(num(sc && sc.ms, 8000, 1500, 60000));
+        stage.appendChild(s); scenes.push(s); sceneAnims.push(sa); msList.push(num(sc && sc.ms, 8000, 1500, 60000));
       });
       const kind = t.bg && OVERLAY_N[t.bg.overlay] ? t.bg.overlay : null;
+      running = opts.animate !== false;
       if (kind) {
         ovCanvas = document.createElement('canvas'); ovCanvas.className = 'tp-ov'; root.appendChild(ovCanvas);
-        ov = makeOverlay(kind, ovCanvas, opts.seed); running = opts.animate !== false; ov.step(0); drawn++; run();
+        ov = makeOverlay(kind, ovCanvas, opts.seed); ov.step(0); drawn++; run();
       }
+      mountAmbient(t.ambient);
       layout(); show(0); schedule();
       // chờ font (nếu đã nhúng) rồi hai khung hình cho bố cục ổn định
       const loads = document.fonts && document.fonts.load ? [...fonts].map(f => document.fonts.load('32px ' + FONT_STACK[f].split(',')[0], samples[f].slice(0, 60)).catch(() => null)) : [];
@@ -236,8 +473,13 @@
     return {
       apply, clear, root, stage,
       go(i) { if (scenes.length && i >= 0 && i < scenes.length) { show(i); schedule(); } },
-      pause() { playing = false; clearTimeout(timer); timer = null; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
-      resume() { playing = opts.loop !== false; schedule(); if (ov) { running = true; run(); } },
+      pause() { playing = false; clearTimeout(timer); timer = null; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; if (ambH) ambH.pause(); },
+      resume() { playing = opts.loop !== false; schedule(); if ((ov || animCur.length) && opts.animate !== false) { running = true; run(); } if (ambH) ambH.resume(); },
+      /** Cho test/xem thử: đặt hiệu ứng của cảnh đang hiện đứng yên ở thời điểm `ms` (kể từ lúc cảnh hiện, chưa nhân timeScale); null = chạy tiếp theo đồng hồ. */
+      animAt(ms) { if (ms == null) { if (animFrozen != null) { sceneT0 = performance.now() - animFrozen; animFrozen = null; run(); } return; } animFrozen = Number(ms) * timeScale; stepAnims(0); },
+      animCount() { return animCur.length; },
+      /** Nền động đang gắn? -> { fxId, running, fps } hoặc null. */
+      ambientInfo() { if (!ambH) return null; const i = ambH.info(); return { fxId: cur && cur.ambient ? cur.ambient.fxId : '', running: !!i.running, fps: i.fps || 0 }; },
       scale() { return k; }, sceneIndex() { return idx; }, sceneCount() { return scenes.length; }, current() { return cur; },
       overlayInfo() { return ov ? { kind: cur.bg.overlay, count: ov.count, width: ovCanvas.width, height: ovCanvas.height, running: running && !document.hidden } : null; },
       /** Cho test: chạy một bước hiệu ứng ngay (không chờ khung hình). */
@@ -246,5 +488,5 @@
       destroy() { destroyed = true; clear(); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); root.remove(); }
     };
   };
-  window.createTpl.FONTS_URL = '/ui/fonts/fonts.css'; window.createTpl.FONT_STACK = FONT_STACK; window.createTpl.W = W; window.createTpl.H = H;
+  window.createTpl.FONTS_URL = '/ui/fonts/fonts.css'; window.createTpl.PAINTS = PAINTS; window.createTpl.ANIMS = ANIMS; window.createTpl.animState = animState; window.createTpl.paintCss = paintCss; window.createTpl.FONT_STACK = FONT_STACK; window.createTpl.W = W; window.createTpl.H = H;
 })();

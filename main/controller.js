@@ -8,6 +8,8 @@ const { ApiError, thumb, ID_RE } = require('./util');
 const resolver = require('./resolver');
 const searchSvc = require('./search');
 const localfiles = require('./localfiles');
+const { SungList } = require('./sung');   // U13.2: danh sách «Đã hát»
+const cliptrim = require('./cliptrim');   // U13.1: điểm vào/ra (giây) dùng chung với clip; ở đây áp cho bài nhạc/video trong máy của hàng đợi
 
 const S = { IDLE: 'IDLE', RESOLVING: 'RESOLVING', PLAYING: 'PLAYING', PAUSED: 'PAUSED', ERROR: 'ERROR' };
 
@@ -24,14 +26,26 @@ function newItem(o) {
   return {
     itemId: crypto.randomUUID(), videoId: o.videoId, title: o.title, channel: o.channel || '',
     durationSec: o.durationSec | 0, addedBy: o.addedBy || null, addedAt: Date.now(),
-    status: 'PENDING', source: o.source || 'USER', local: o.local || null // local = đường dẫn file trong máy
+    status: 'PENDING', source: o.source || 'USER', local: o.local || null, // local = đường dẫn file trong máy
+    trim: o.local ? trimOf(o.trim) : null   // U13.1: { in?, out? } giây, chỉ bài trong máy; null = phát cả bài
   };
 }
+/** U13.1: chuẩn hoá điểm vào/ra của bài trong máy -> { in?, out? } (chỉ khoá khác 0) hoặc null (phát cả bài). `duration` (giây) nếu đã biết. */
+function trimOf(raw, duration) {
+  const t = cliptrim.normTrim(raw, duration), r = {};
+  if (t.in > 0) r.in = t.in;
+  if (t.out > 0) r.out = t.out;
+  return r.in !== undefined || r.out !== undefined ? r : null;
+}
+const trimInMs = it => (it && it.local && it.trim && it.trim.in > 0 ? Math.round(it.trim.in * 1000) : 0);
+const trimOutMs = it => (it && it.local && it.trim && it.trim.out > 0 ? Math.round(it.trim.out * 1000) : 0);
+
 function itemJson(it) {
   return {
     itemId: it.itemId, videoId: it.videoId, title: it.title, channel: it.channel,
     thumbnailUrl: it.local ? '' : thumb(it.videoId), local: !!it.local, durationSec: it.durationSec, addedBy: it.addedBy,
-    addedAtEpochMs: it.addedAt, status: it.status, source: it.source
+    addedAtEpochMs: it.addedAt, status: it.status, source: it.source,
+    ...(it.local && it.trim ? { trim: { ...it.trim } } : {})   // U13.1: chỉ khi có cắt đoạn (R2: không đổi dữ liệu cũ)
   };
 }
 
@@ -50,6 +64,7 @@ class Controller extends EventEmitter {
     this.store = store;
     this.seedFile = seedFile;
     this.queue = [];
+    this.sung = new SungList(store);   // U13.2: 100 bài vừa hát (lưu riêng, không phụ thuộc «khôi phục hàng đợi»)
     this.current = null;
     this.state = S.IDLE;
     this.queueVersion = 0;
@@ -101,6 +116,7 @@ class Controller extends EventEmitter {
 
   start() {
     this.restore();
+    this.sung.load();
     this.tickTimer = setInterval(() => { try { this.tick(); } catch (e) { /* watchdog không được chết */ } }, 1000);
     this.startNext();
   }
@@ -291,7 +307,7 @@ class Controller extends EventEmitter {
   skip() { this.halted = false; this.consecutiveFails = 0; this.startNext(); }
   pause() { this.userPaused = true; this.applyPause(); this.fadeCancel(0); }
   resume() { this.userPaused = false; this.applyResume(); }
-  restart() { this.cmd({ type: 'seek', ms: 0 }); }
+  restart() { this.cmd({ type: 'seek', ms: trimInMs(this.current) }); }
   /** Lặp lại: hết bài thì phát lại chính bài đang phát thay vì sang bài kế. */
   setRepeat(on) { this.repeat = !!on; this.publish(); return this.repeat; }
 
@@ -398,11 +414,50 @@ class Controller extends EventEmitter {
     return this.setVolumeAbs(this.volume + delta);
   }
 
+  /**
+   * U13.1: đặt/bỏ đoạn cần phát của một bài TRONG MÁY (đang phát hoặc đang chờ trong hàng đợi). raw = { in, out } giây; rỗng/0-0 = phát cả bài.
+   * -> { ok:true, trim: {in?,out?}|null } | { ok:false, reason:'NOTFOUND'|'NOLOCAL' }. Bài YouTube giữ nguyên (NOLOCAL).
+   * Đang phát: nghe ngoài đoạn mới thì tua về điểm vào; đã quá điểm ra thì chuyển sang bài kế ở lần báo vị trí kế tiếp.
+   */
+  setTrim(itemId, raw) {
+    const it = this.current && this.current.itemId === itemId ? this.current : this.queue.find(i => i.itemId === itemId);
+    if (!it) return { ok: false, reason: 'NOTFOUND' };
+    if (!it.local) return { ok: false, reason: 'NOLOCAL' };
+    const D = this.current === it ? (this.dur || 0) / 1000 : (it.durationSec || 0);
+    it.trim = trimOf(raw, D);
+    if (this.current === it && (this.state === S.PLAYING || this.state === S.PAUSED) && this.pos < trimInMs(it)) { this.pos = trimInMs(it); this.cmd({ type: 'seek', ms: this.pos }); this.lastPosChangeAt = Date.now(); }
+    this.bump();
+    return { ok: true, trim: it.trim ? { ...it.trim } : null };
+  }
+
+  // ---------------------------------------------------------------- U13.2: «Đã hát»
+  sungList() { return this.sung.list(); }
+  /** Thêm lại một bài «Đã hát» vào hàng đợi. position 'next' | 'end'. -> { ok, item? } | { ok:false, reason: NOTFOUND|MISSING|DUPLICATE|FULL } */
+  sungAdd(id, position, addedBy) {
+    const r = this.sung.get(String(id || ''));
+    if (!r) return { ok: false, reason: 'NOTFOUND' };
+    if (r.local && !fs.existsSync(r.local)) return { ok: false, reason: 'MISSING' };
+    try {
+      const it = this.add(r.videoId, r.title, r.channel, r.durationSec, addedBy || 'Đã hát', position === 'next' ? 'next' : 'end', false, r.local);
+      if (r.local && r.trim) { it.trim = { ...r.trim }; this.bump(); }   // giữ đoạn cắt đã đặt
+      return { ok: true, item: itemJson(it) };
+    } catch (e) {
+      if (e && e.code === 'QUEUE_FULL') return { ok: false, reason: 'FULL' };
+      if (e && e.code === 'DUPLICATE_PENDING') return { ok: false, reason: 'DUPLICATE' };
+      throw e;
+    }
+  }
+  sungRemove(id) { const ok = this.sung.remove(String(id || '')); if (ok) { this.emit('sung'); this.publish(); } return ok; }
+  sungClear() { const n = this.sung.clear(); if (n) { this.emit('sung'); this.publish(); } return n; }
+
   seekTo(positionMs, deltaMs) {
     if (!this.current || (this.state !== S.PLAYING && this.state !== S.PAUSED)) return;
     let dur = this.dur || (this.current.durationSec || 0) * 1000;
     let target = Math.max(0, positionMs != null ? positionMs : this.pos + (deltaMs || 0));
     if (dur > 0) target = Math.min(target, Math.max(0, dur - 1500));
+    const tIn = trimInMs(this.current), tOut = trimOutMs(this.current);   // U13.1: tua chỉ trong đoạn đã cắt
+    if (tIn) target = Math.max(target, tIn);
+    if (tOut) target = Math.min(target, Math.max(tIn, tOut - 500));
     this.pos = target;
     this.cmd({ type: 'seek', ms: target });
     this.lastPosChangeAt = Date.now();
@@ -582,7 +637,7 @@ class Controller extends EventEmitter {
     if (token !== this.playToken) return;
     this.sources = [{ local: item.local, mime: localfiles.mimeOf(item.local), audioOnly: localfiles.kindOf(item.local) === 'audio' }];
     this.srcIdx = 0;
-    this.startStream(item, startMs);
+    this.startStream(item, startMs > 0 ? startMs : trimInMs(item));   // U13.1: bắt đầu từ điểm vào (đang nghe dở thì giữ chỗ đang nghe)
   }
 
   // ---- bài đã tải sẵn ----
@@ -638,7 +693,8 @@ class Controller extends EventEmitter {
     this.cmd({
       type: 'load', mode: 'stream', key: item.itemId, videoId: item.videoId, title: item.title, src: s,
       startMs: startMs || 0, volume: this.volume, paused: this.userPaused,
-      gain: this.gainTarget(), fadeInMs: startMs > 0 ? 0 : this.fadeInMs()
+      gain: this.gainTarget(), fadeInMs: startMs > trimInMs(item) ? 0 : this.fadeInMs(),
+      ...(trimOutMs(item) ? { trimOutMs: trimOutMs(item) } : {})   // U13.1: để bộ phát tự báo «hết» đúng điểm ra
     });
     this.armStartTimeout(item, item.local || this.isOffline(item) ? 15000 : 30000);
   }
@@ -680,6 +736,8 @@ class Controller extends EventEmitter {
     if (!item || item.itemId !== key) return;
     if (kind === 'pos') {
       this.pos = a | 0; if (b > 0) this.dur = b | 0;
+      const tOut = trimOutMs(item);
+      if (tOut && this.pos >= tOut && this.state === S.PLAYING) { this.playerEvent('ended', key); return; }   // U13.1: tới điểm ra = hết bài (bộ phát cũng tự báo, đây là lưới an toàn)
       // Đã phát ổn định 60 giây sau lần trục trặc gần nhất thì coi như hồi phục: xoá bộ đếm thử lại.
       // (Video dài gặp vài lần chập chờn mạng không được cộng dồn tới mức bị coi là hỏng và nhảy sang bài khác.)
       if (this.state === S.PLAYING && (this.sameSrcRetry || this.reresolved || this.stallRetries || this.earlyEnds)) {
@@ -694,6 +752,7 @@ class Controller extends EventEmitter {
       if (this.state === S.RESOLVING) {
         clearTimeout(this.startTimer); resolver.markGood(item.videoId);
         item.status = 'PLAYING';
+        if (item.source === 'USER' && !item.sungLogged) { item.sungLogged = true; this.sung.record(item); this.emit('sung'); }   // U13.2: ghi «Đã hát» 1 lần/lượt phát (lặp lại bài, chuyển sang iframe... không ghi thêm)
         this.consecutiveFails = 0; this.streamFailStreak = 0; this.failScreen = false;
         this.state = this.userPaused ? S.PAUSED : S.PLAYING;
         this.lastPosChangeAt = Date.now();
@@ -711,8 +770,8 @@ class Controller extends EventEmitter {
       }
       this.consecutiveFails = 0;
       if (this.repeat) { // lặp lại bài này: tua về đầu rồi phát tiếp
-        this.pos = 0; this.lastPosChangeAt = Date.now();
-        this.cmd({ type: 'seek', ms: 0 });
+        this.pos = trimInMs(item); this.lastPosChangeAt = Date.now();
+        this.cmd({ type: 'seek', ms: trimInMs(item) });
         this.cmd({ type: 'resume' });
         return;
       }
@@ -838,7 +897,7 @@ class Controller extends EventEmitter {
       nextUp: this.queue[0] ? itemJson(this.queue[0]) : null,
       volume: this.volume, masterLock: this.isVolumeLocked(), tvSearch: this.searchJson(), karaoke: this.karaoke, searchFilters: this.searchFilters.slice(),
       duck: this.duck, repeat: !!this.repeat, fading: this.fading, fadedOut: this.fadedOut,
-      favVer: this.favVersion, dlVer: this.dlVer, queueVersion: this.queueVersion,
+      favVer: this.favVersion, dlVer: this.dlVer, sungVer: this.sung.ver, sungCount: this.sung.count, queueVersion: this.queueVersion,
       fallbackHint: this.fallbackHint && this.usingIframe, netWait: this.netWait, halted: this.halted,
       error: { seq: this.errorSeq, code: this.errCode, message: this.errMsg, detail: this.errDetail || '' },
       lastChange: { by: this.lastActor, agoMs: Date.now() - this.lastActorAt },
@@ -854,7 +913,7 @@ class Controller extends EventEmitter {
     if (!this.settings.restoreQueue) return;
     try {
       const arr = [];
-      const row = i => ({ ...itemJson(i), localPath: i.local || null });
+      const row = i => ({ ...itemJson(i), localPath: i.local || null, ...(i.local && i.trim ? { trim: { ...i.trim } } : {}) });
       if (this.current && this.current.source === 'USER') arr.push(row(this.current));
       this.queue.forEach(i => arr.push(row(i)));
       this.store.set('queue', arr);
@@ -868,11 +927,11 @@ class Controller extends EventEmitter {
       for (const o of arr) {
         if (!o || !ID_RE.test(o.videoId || '')) continue;
         const lp = typeof o.localPath === 'string' && o.localPath ? o.localPath : null;
-        const it = newItem({ videoId: o.videoId, title: o.title || 'YouTube · ' + o.videoId, channel: o.channel, durationSec: o.durationSec, addedBy: o.addedBy, source: o.source || 'USER', local: lp });
+        const it = newItem({ videoId: o.videoId, title: o.title || 'YouTube · ' + o.videoId, channel: o.channel, durationSec: o.durationSec, addedBy: o.addedBy, source: o.source || 'USER', local: lp, trim: o.trim });
         this.queue.push(it);
       }
     } catch (e) { this.queue = []; }
   }
 }
 
-module.exports = { Controller, S, itemJson };
+module.exports = { Controller, S, itemJson, trimOf };

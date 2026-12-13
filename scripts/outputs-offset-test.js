@@ -87,7 +87,7 @@ assert.ok(/cur\.mode !== 'custom'\) return \{ \.\.\.ledOutputInfo\(\), error: 'A
 assert.ok(/outputs\.normOffset\(x, y\)/.test(so) && /error: 'BAD'/.test(so) && /outputs\.withOffset\(cur, o\.x, o\.y\)/.test(so) && /ledOutputPush\(\)/.test(so));
 const fd = fnOf('ledFitDisplay: () =>', 'ledMapSave:');
 assert.ok(/ledScaleInfo\(\)\.display/.test(fd) && /error: 'NOSCREEN'/.test(fd) && fd.indexOf('NOSCREEN') < fd.indexOf('settings.ledCanvas ='), 'không có màn: lỗi, chưa ghi');
-assert.ok(/settings\.ledCanvas = \{ mode: 'custom', w: s\.w, h: s\.h \}/.test(fd), 'lấy theo màn: lệch về 0,0');
+assert.ok(/settings\.ledCanvas = outputs\.withFit\(\{ mode: 'custom', w: s\.w, h: s\.h \}, settings\.ledCanvas\.fit\)/.test(fd), 'lấy theo màn: lệch về 0,0 (U7.9: giữ cách chiếu 1:1/Lấp đầy)');
 assert.ok(/function keepOffset\(v\)/.test(main) && /setLedCanvas: v => \{ settings\.ledCanvas = keepOffset\(v\)/.test(main), 'đổi cỡ giữ lệch');
 assert.ok(/x: eff\.canvas\.x \|\| 0, y: eff\.canvas\.y \|\| 0 \}, scale\.display\)/.test(main), 'cảnh báo cắt tính cả lệch');
 assert.ok(/offset: \{ x: eff\.canvas\.x \|\| 0, y: eff\.canvas\.y \|\| 0 \}/.test(main), 'info có offset cho giao diện');

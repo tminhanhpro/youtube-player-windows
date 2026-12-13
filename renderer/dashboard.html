@@ -38,6 +38,8 @@
             <button id="prepDl" class="mitem nav" role="menuitem" data-cmd="download" title="Tải sẵn bài YouTube về máy để phát không cần mạng: chọn Yêu thích, hàng đợi hoặc cả một bộ bài"><b>Tải Sẵn Về Máy…</b><span>Tải bài YouTube về trước để phát không cần mạng.</span></button>
             <button id="prepTest" class="mitem nav full-only" role="menuitem" title="Hiện hình kiểm tra trên màn LED: ô cờ 1 điểm ảnh, lưới cabinet, thanh màu (mở trong menu LED ▾)"><b>Test pattern…</b><span>Kiểm tra điểm ảnh, cabinet và màu của màn LED.</span></button>
             <button id="prepCheck" class="mitem nav" role="menuitem" title="Kiểm tra trước giờ diễn: màn Output, file clip thiếu, mạng, ffmpeg, ổ đĩa, pin, âm lượng, tên cô dâu chú rể — chỉ nhắc, không chặn"><b>Kiểm tra trước khi diễn</b><span>Màn Output, file thiếu, mạng, ffmpeg, ổ đĩa, pin, âm lượng.</span></button>
+            <button id="prepSupport" class="mitem nav led-only" role="menuitem" hidden title="Mở trang hỗ trợ trong trình duyệt. Địa chỉ đặt ở Cài đặt → Thông tin."><b>Hỗ trợ…</b><span>Mở trang hỗ trợ trong trình duyệt.</span></button>
+            <button id="prepChat" class="mitem nav led-only" role="menuitem" aria-haspopup="dialog" title="Chat với điện thoại đang kết nối remote: nhắn qua lại; số tin chưa đọc hiện cạnh chữ CHUẨN BỊ. Tin chỉ lưu trong bộ nhớ, tắt app là mất."><b>Chat với điện thoại…<span id="prepChatBadge" class="chatbadge" hidden></span></b><span>Nhắn qua lại với điện thoại đang kết nối remote.</span></button>
             <button id="prepSizeLock" class="mitem nav led-only" role="menuitem" aria-pressed="false" title="Khoá bố cục: không kéo thanh chia, không thu gọn Hàng đợi, không đổi bố cục mẫu cho tới khi mở khoá (ĐANG DIỄN tự khoá)"><b id="prepSizeLockT">Khoá kích thước</b><span>Giữ nguyên các cột để khỏi kéo nhầm giữa buổi.</span></button>
             <button id="prepSizeReset" class="mitem nav led-only" role="menuitem" title="Đưa bề rộng các cột và Hàng đợi về như mặc định (chỉ chế độ đang dùng)"><b>Về kích thước mặc định</b><span>Hàng đợi và khối bên phải trở lại cỡ ban đầu.</span></button>
           </div>
@@ -105,6 +107,7 @@
       <div class="fxhead"><b>HIỆU ỨNG CỔ VŨ</b><span class="muted">Hiện trên khung phát nhỏ (và TV/LED)</span><button id="fxClose" class="fxx nav" aria-label="Đóng">✕</button></div>
       <div id="fxGrid" class="scroll fxgrid"></div>
     </div>
+    <div id="zoomShade" class="zoomshade led-only" role="presentation" title="Bấm để thu nhỏ" hidden></div>
     <div id="lvPop" class="lvpop" role="dialog" aria-label="Long View: đếm ngược bài đang phát" hidden>
       <div class="lvhead"><b>● PROGRAM</b><span id="lvTitle" class="lvtitle ell"></span><button id="lvClose" class="fxx nav" aria-label="Đóng" title="Đóng (Esc)">✕</button></div>
       <div class="lvrow"><div><small>TOTAL</small><b id="lvTotal"></b></div><div><small>ELAPSED</small><b id="lvElapsed">00:00</b></div></div>
@@ -177,7 +180,7 @@
         <div class="card queue">
           <div class="qh"><b>HÀNG ĐỢI TIẾP THEO</b><span class="qhr"><span id="qcount" class="pill">0 bài</span><button id="qCollapse" class="qcbtn nav led-only" type="button" aria-expanded="true" aria-controls="qlist" title="Thu gọn cột Hàng đợi để dành chỗ cho phần tìm bài (bấm lại để mở)"><span id="qCollapseIc" aria-hidden="true">◀</span></button></span></div>
           <div id="qlist" class="scroll"></div>
-          <div class="qf"><span id="qtotal" class="muted ell"></span><button id="addSong" class="link nav">Dán Link</button></div>
+          <div class="qf"><span id="qtotal" class="muted ell"></span><button id="sungBtn" class="link nav led-only" type="button" title="Danh sách 100 bài vừa hát — bấm để thêm lại vào hàng đợi">Đã hát</button><button id="addSong" class="link nav">Dán Link</button></div>
         </div>
       </div>
     </section>
@@ -189,12 +192,16 @@
           <div id="vbox" class="vbox">
             <div id="idle" class="idle"></div>
             <div id="mixbox" class="mixbox"></div>
+            <div id="fxovl" hidden></div>
+            <div id="fxbdl" hidden></div>
+            <div id="fxscl" hidden></div>
             <div id="ftb" class="ftbl"></div>
             <span id="res" class="vtag"></span>
             <span id="badge" class="badge">NOW PLAYING</span>
             <div id="count" class="count" hidden></div>
             <div id="fxl" class="fxl"></div>
             <button id="fsBtn" class="fsbtn nav" title="Phóng to (F)"><span class="ic" data-i="fullscreen"></span></button>
+            <button id="zoomProg" class="zoombtn nav led-only" type="button" aria-pressed="false" title="Phóng to khung Program (Esc để thu nhỏ)" aria-label="Phóng to khung Program"><span class="ic" data-i="zoom"></span></button>
           </div>
         </div>
         <div id="title" class="title ell">Chưa có bài hát</div>
@@ -232,7 +239,7 @@
   <section id="ledDrawer" class="leddrawer full-only" aria-label="Bàn LED">
     <button id="ledToggle" class="ledtog nav" aria-expanded="false" aria-controls="ledPanel" title="Mở / đóng Bàn LED: soi trước clip, Cut, Fade, FTB"><b class="ledtitle">BÀN LED</b><span id="ledStat" class="ledstat">KARAOKE</span><span class="ic car" data-i="caret"></span></button>
     <div id="ledPanel" class="ledpanel" hidden>
-      <div id="ledPrev" class="ledprev" aria-label="Xem trước (Preview)"><span id="ledPrevName" class="ledprevname">Chưa có clip</span></div>
+      <div id="ledPrev" class="ledprev" aria-label="Xem trước (Preview)"><span id="ledPrevName" class="ledprevname">Chưa có clip</span><button id="zoomPrev" class="zoombtn nav" type="button" aria-pressed="false" title="Phóng to khung Preview (Esc để thu nhỏ)" aria-label="Phóng to khung Preview"><span class="ic" data-i="zoom"></span></button></div>
       <button id="ledPick" class="ledb nav" title="Chọn video hoặc hình ảnh để soi trước">CHỌN CLIP…</button>
       <button id="ledCut" class="ledb cut nav" disabled title="Đưa clip đang soi trước lên LED ngay lập tức">CUT</button>
       <span class="ledfw"><button id="ledFade" class="ledb fade nav" disabled title="Đưa clip đang soi trước lên LED bằng hiệu ứng mờ dần">FADE</button><button id="ledFadeMore" class="ledb more nav" aria-haspopup="menu" aria-expanded="false" aria-label="Kiểu và thời gian chuyển cảnh" title="Kiểu và thời gian chuyển cảnh"><span id="ledFadeSec">0,8 s</span><span class="ic car" data-i="caret"></span></button>
@@ -264,10 +271,12 @@
         </div></span><input id="ledTbar" class="ledtb nav" type="range" min="0" max="100" step="1" value="0" disabled aria-label="T-Bar chuyển cảnh kéo tay" title="T-Bar: kéo để chuyển dần từ hình đang chiếu sang clip đang soi trước (dùng ô T-Bar đang chọn). Kéo hết cỡ = lên LED, kéo về 0 = huỷ"></div>
       <button id="ledFtb" class="ledb ftb nav" aria-pressed="false" title="Fade To Black: màn LED tối dần, nhạc nhỏ dần. Bấm lại để sáng lại">FTB</button>
       <button id="ledK" class="ledb knav nav" aria-pressed="false" disabled title="Chuyển qua lại giữa Karaoke và hình LED (nhạc không bị ngắt)">KARAOKE ↔ LED</button>
+      <button id="ledTv2" class="ledb nav" aria-pressed="false" title="Mở / đóng TV 2: chiếu lại màn LED chính ra màn hình thứ hai">TV 2</button>
       <span class="ledsw"><button id="ledSys" class="ledb sys nav" aria-haspopup="menu" aria-expanded="false" title="Menu LED: Map LED, Test pattern, Blackout, Màn chờ, Tắt LED">LED ▾</button>
         <div id="ledSysMenu" class="ledmenu ledsys" role="menu" aria-label="Menu LED" hidden>
           <button id="ledSysMap" class="mitem nav" role="menuitem" title="Mở cửa sổ Map LED: chia màn LED thành các vùng (giữa, cánh trái, cánh phải...)"><b>Mở Map LED…</b><span>Cửa sổ riêng để chia màn LED thành các vùng.</span></button>
           <button id="ledSysSettings" class="mitem nav" role="menuitem" title="Mở cửa sổ Cài đặt: kích thước đầu ra, cánh gà, Mapping, phím tắt, giao diện, thông tin..."><b>Cài đặt…</b><span>Cửa sổ riêng gom các tuỳ chọn của app.</span></button>
+          <button id="ledSysLib" class="mitem nav" role="menuitem" title="Mở Thư viện Video &amp; Nhóm: kho video, hình ảnh, chia nhóm, tìm theo tên không dấu"><b>Thư viện Video…</b><span>Kho video, hình ảnh và nhóm để dùng lại.</span></button>
           <button id="ledSysTest" class="mitem nav" role="menuitem" aria-haspopup="true" aria-expanded="false" title="Hiện hình kiểm tra trên màn LED: ô cờ 1 điểm ảnh, lưới cabinet, thanh màu... (nhạc vẫn phát)"><b>Test pattern ▸</b><span id="ledSysTestSub">Kiểm tra điểm ảnh, cabinet và màu của màn LED.</span></button>
           <div id="ledSysTestBox" class="systest" role="group" aria-label="Test pattern" hidden></div>
           <button id="ledSysAuto" class="mitem nav" role="menuitem" title="Tự chạy: các ô clip lần lượt lên LED, tự sang mục kế (mở hộp thoại riêng)"><b>Tự chạy…</b><span id="ledSysAutoSub">Cho các ô clip lần lượt lên LED, tự sang mục kế.</span></button>
@@ -346,6 +355,7 @@
         <button id="clipMAudio" class="mitem nav" role="menuitemcheckbox" aria-checked="false" title="Tiếng (Audio): bật tiếng của clip (mặc định tắt tiếng)"><b>Tiếng</b></button>
         <button id="clipMTpl" class="mitem nav" role="menuitem" title="Đổi sang mẫu Template khác trong cùng ô (tên clip theo tên mẫu mới)" hidden><b>Đổi mẫu…</b></button>
         <button id="clipMFx" class="mitem nav" role="menuitem" title="Đổi sang hiệu ứng nền động khác trong cùng ô (tên clip theo tên hiệu ứng mới)" hidden><b>Đổi hiệu ứng…</b></button>
+        <button id="clipMCam" class="mitem nav" role="menuitem" title="Đổi sang camera khác trong cùng ô (giữ tên và cài đặt nguồn của clip)" hidden><b>Đổi camera…</b></button>
         <button id="clipMFxOpt" class="mitem nav" role="menuitem" aria-expanded="false" title="Màu chủ đạo, tốc độ và chớp sáng theo nhịp BPM của nền động này" hidden><b>⚙ Tuỳ chọn…</b></button>
         <div id="clipMFxRow" class="fxopt" role="group" aria-label="Tuỳ chọn nền động" hidden>
           <div class="fxo"><label for="clipMFxColor">Màu</label><input id="clipMFxColor" class="nav" type="color" value="#18a0ff" title="Màu chủ đạo của nền động"><button id="clipMFxReset" class="mitem nav" role="menuitem" title="Về màu và tốc độ mặc định của hiệu ứng này"><b>↺ Mặc định</b></button></div>
@@ -444,6 +454,7 @@
 </div></div>
 <footer id="statusBar" class="sysbar" role="status" aria-label="Trạng thái hệ thống" hidden></footer>
 <script src="icons.js"></script>
+<script src="trimout.js"></script>
 <script src="player.js"></script>
 <script src="reactions.js"></script>
 <script src="reactlist.js"></script>
@@ -453,6 +464,28 @@
 <script src="sfx.js"></script>
 <script src="tpl.js"></script>
 <script src="fx-gen.js"></script>
+<script src="fx-particles.js"></script>
+<script src="fx-lot-cuoi.js"></script>
+<script src="fx-lot-letet.js"></script>
+<script src="fx-lot-sankhau.js"></script>
+<script src="fx-lot-anhsang.js"></script>
+<script src="fx-lot-thiennhien.js"></script>
+<script src="fx-lot-vuinhon.js"></script>
+<script src="fx-lot-congnghe.js"></script>
+<script src="fx-border.js"></script>
+<script src="fx-lot-vien.js"></script>
+<script src="fx-screen.js"></script>
+<script src="fx-lot-man.js"></script>
+<script src="fxov.js"></script>
+<script src="zoneshape.js"></script>
+<script src="clipfx-render.js"></script>
+<script src="chromakey.js"></script>
+<script src="clipsrc-core.js"></script>
+<script src="camgrid-core.js"></script>
+<script src="clipsrc.js"></script>
+<script src="cliptrim-play.js"></script>
+<script src="queuetrim.js"></script>
+<script src="sunglist.js"></script>
 <script src="mixer.js"></script>
 <script src="fx-beat.js"></script>
 <script src="ledout.js"></script>
@@ -469,6 +502,7 @@
 <script src="replayui.js"></script>
 <script src="liveui.js"></script>
 <script src="statusbar.js"></script>
+<script src="licbadge.js"></script>
 <script src="commands.js"></script>
 <script src="palette.js"></script>
 <script src="usage.js"></script>
@@ -480,10 +514,15 @@
 <script src="autoswitch.js"></script>
 <script src="outstate.js"></script>
 <script src="go.js"></script>
+ <script src="hotkeys-run.js"></script>
 <script src="layout.js"></script>
 
 <script src="onboard.js"></script>
 <script src="topbar.js"></script>
+<link rel="stylesheet" href="ledfx-panel.css">
+<script src="ledfx-panel.js"></script>
+<script src="zoompanel.js"></script>
+<script src="chatui.js"></script>
 <script src="dashboard.js"></script>
 <script src="topbarui.js"></script>
 <script src="topbaropen.js"></script>

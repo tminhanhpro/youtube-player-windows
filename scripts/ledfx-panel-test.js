@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('assert');
+const p = require('../renderer/ledfx-panel');
+const l = [{ id: 'a', group: 'Cưới' }, { id: 'b', group: 'Lễ Tết', tab: 'LED viền' }];
+assert.strictEqual(p.TABS.length, 4);
+assert.deepStrictEqual(p.inTab(l, 'LED Effect').map(f => f.id), ['a']);
+assert.deepStrictEqual(p.inTab(l, 'LED viền').map(f => f.id), ['b']);
+assert.strictEqual(p.inGroup(l, 'Tất cả').length, 2);
+assert.strictEqual(p.inGroup(l, 'Cưới').length, 1);
+console.log('ledfx-panel-test OK');

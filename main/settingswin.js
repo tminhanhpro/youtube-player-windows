@@ -8,11 +8,11 @@
 /** 11 mục menu trái, theo thứ tự hiển thị. `ready`: mục đã có nội dung thật. */
 const SECTIONS = Object.freeze([
   { id: 'size',     label: 'Kích thước đầu ra',    ready: true,  stage: 'U1.2' },
-  { id: 'wings',    label: 'Chế độ cánh gà',       ready: false, stage: 'U5.3' },
-  { id: 'mapping',  label: 'Mapping',              ready: false, stage: 'U6.7' },
-  { id: 'gpu',      label: 'Card đồ hoạ',          ready: false, stage: 'U18.1' },
-  { id: 'remote',   label: 'Điều khiển điện thoại', ready: false, stage: 'U16.3' },
-  { id: 'hotkeys',  label: 'Phím tắt',             ready: false, stage: 'U17.3' },
+  { id: 'wings',    label: 'Chế độ cánh gà',       ready: true,  stage: 'U5.3' },
+  { id: 'mapping',  label: 'Mapping',              ready: true,  stage: 'U6.7' },
+  { id: 'gpu',      label: 'Card đồ hoạ',          ready: true,  stage: 'U18.1' },
+  { id: 'remote',   label: 'Điều khiển điện thoại', ready: true,  stage: 'U16.3b' },
+  { id: 'hotkeys',  label: 'Phím tắt',             ready: true,  stage: 'U17.3c' },
   { id: 'project',  label: 'Dự án',                ready: true,  stage: 'UX.5c' },
   { id: 'rec',      label: 'Ghi hình & Phát trực tiếp', ready: true, stage: 'UX.4c' },
   { id: 'ui',       label: 'Giao diện',            ready: true,  stage: 'U3.2' },

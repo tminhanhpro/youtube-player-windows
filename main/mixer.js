@@ -10,9 +10,12 @@
  * Lệnh phát đi (emit(cmd), kênh `mixer`):
  *   {type:'preview', clip} · {type:'take', clip, trans} · {type:'cut', clip} · {type:'toK', trans}
  *   · {type:'ftb', on, ms} · {type:'sync', state, clip, previewClip}   (sync: cho cửa sổ vừa mở, kèm clip đang lên sóng để dựng lại)
+ *   · {type:'restyle', clip}   (U8.6: đổi cài đặt nguồn của clip đang lên sóng tại chỗ)
  *   · {type:'tbar', p, clip, trans}   (13.7: cần T-bar kéo tay, p 0..1; p=1 là lên sóng hẳn, p=0 là huỷ, giữa chừng là đang chuyển dở)
  */
 const { clean } = require('./util');
+const CFX = require('./clipfx');   // U8.1: cài đặt nguồn của clip
+const TRIM = require('./cliptrim');   // U10.3: điểm vào/ra của clip video
 const FX = require('../renderer/fx-gen');   // GĐ19.4: kiểm id hiệu ứng + chuẩn hoá màu/tốc độ (logic thuần)
 
 const TRANS_TYPES = ['cut', 'fade', 'merge', 'wipe', 'cubezoom'];   // kiểu người dùng tự chọn ở nút FADE. 'stinger' (13.14) KHÔNG nằm đây: chỉ main tự dựng khi Quick Play chọn Stinger (xem normStingerTrans)
@@ -81,11 +84,19 @@ function resolveQuick(fx, sec, cur, stFn, slot) {
 /** Làm sạch một clip nhận từ giao diện: bắt buộc có `id` an toàn; còn lại ép về giá trị hợp lệ. Không hợp lệ -> null. Clip mặc định TẮT tiếng. */
 /** GĐ17.4: `zoneId` (vùng LED mà clip chiếu vào) là TUỲ CHỌN: chỉ giữ khi đúng dạng id vùng (như main/outputs.js); thiếu/lạ thì KHÔNG có khoá này = chiếu toàn màn như trước. */
 const ZONE_ID_OK = /^[A-Za-z0-9_-]{1,24}$/;
-const withZone = (n, c) => { if (n && typeof c.zoneId === 'string' && ZONE_ID_OK.test(c.zoneId)) n.zoneId = c.zoneId; return n; };
+// U8.1: `cfx` = bản kết xuất cài đặt nguồn (fit/vol/filter/transform/clipPath/key, xem main/clipfx.js) cũng TUỲ CHỌN: chỉ giữ khi qua normRender (chuỗi CSS đúng dạng an toàn); thiếu/hỏng = không có khoá = như cũ.
+const withZone = (n, c) => {
+  if (n && typeof c.zoneId === 'string' && ZONE_ID_OK.test(c.zoneId)) n.zoneId = c.zoneId;
+  if (n) { const r = CFX.normRender(c.cfx); if (r) n.cfx = r; }
+  if (n && n.kind === 'video') { const t = TRIM.normRender(c.trim); if (t) n.trim = t; }   // U10.3: điểm vào/ra (giây) — chỉ video; thiếu/hỏng = phát cả clip như cũ
+  return n;
+};
 function normClip(c) {
   if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !ID_OK.test(c.id)) return null;
   if (c.kind === 'tpl') return withZone(normTplClip(c), c);
   if (c.kind === 'fx') return withZone(normFxClip(c), c);
+  if (c.kind === 'color') return withZone(normColorClip(c), c);   // U10.6b: màu đơn sắc — không file/URL, cửa sổ vẽ tô một màu
+  if (c.kind === 'cam') return withZone(normCamClip(c), c);   // U10.5: camera — không file/URL, cửa sổ vẽ tự mở bằng getUserMedia
   return withZone({
     id: c.id,
     name: clean(c.name == null ? '' : String(c.name), 120),
@@ -141,6 +152,41 @@ function fxClip(gridClip, name) {
   const o = FX.normOpts(p, FX.get(gridClip.fxId).color);
   const base = String(gridClip.id == null ? 'x' : gridClip.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'x';
   return normClip({ id: 'fx:' + base + ':' + fnv(gridClip.fxId + '|' + o.color + '|' + o.speed + (o.beat ? '|b' : '')), name: name == null ? gridClip.name : name, kind: 'fx', fx: o.beat ? { id: gridClip.fxId, color: o.color, speed: o.speed, beat: true } : { id: gridClip.fxId, color: o.color, speed: o.speed } });
+}
+
+/**
+ * Clip camera (U10.5): { id, name, kind:'cam', cam:{ deviceId }, loop:true, audio:false, url:'' } — không có file/URL; cửa sổ Output/Preview tự mở thiết bị bằng getUserMedia (chỉ hình, không tiếng).
+ * CHỈ main dựng bằng camClip() từ clip `cam` của lưới; clip từ giao diện luôn đi qua prepClip (bắt buộc có file thật) nên không bao giờ tạo được clip cam. deviceId sai dạng -> null.
+ */
+const CAM_DEVICE_OK = /^[A-Za-z0-9_\-:.{}@]{1,200}$/;
+function normCamClip(c) {
+  const d = c.cam && typeof c.cam === 'object' ? c.cam.deviceId : null;
+  if (typeof d !== 'string' || !CAM_DEVICE_OK.test(d)) return null;
+  return { id: c.id, name: clean(c.name == null ? '' : String(c.name), 120), kind: 'cam', path: '', loop: true, audio: false, url: '', cam: { deviceId: d } };
+}
+/** Clip `cam` của lưới ({ id, name, deviceId }) -> clip cho Bàn LED. id = 'cam:<id clip lưới>:<hash deviceId>' (≤ 80 ký tự): đổi thiết bị thì id đổi nên cửa sổ mở lại camera. deviceId hỏng -> null. */
+function camClip(gridClip, name) {
+  if (!gridClip || typeof gridClip !== 'object' || typeof gridClip.deviceId !== 'string' || !CAM_DEVICE_OK.test(gridClip.deviceId)) return null;
+  const base = String(gridClip.id == null ? 'x' : gridClip.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'x';
+  return normClip({ id: 'cam:' + base + ':' + fnv(gridClip.deviceId), name: name == null ? gridClip.name : name, kind: 'cam', cam: { deviceId: gridClip.deviceId } });
+}
+
+/**
+ * Clip màu đơn sắc (U10.6b): { id, name, kind:'color', color:{ hex:'#rrggbb' }, loop:true, audio:false, url:'' } — không file/URL, không video; cửa sổ Output/Preview tô một màu kín lớp.
+ * CHỈ main dựng bằng colorClip() từ clip `color` của lưới. hex sai dạng -> null (R4).
+ */
+const COLOR_HEX_OK = /^#[0-9a-f]{6}$/;
+function normColorClip(c) {
+  const h = c.color && typeof c.color === 'object' && typeof c.color.hex === 'string' ? c.color.hex.trim().toLowerCase() : '';
+  if (!COLOR_HEX_OK.test(h)) return null;
+  return { id: c.id, name: clean(c.name == null ? '' : String(c.name), 120), kind: 'color', path: '', loop: true, audio: false, url: '', color: { hex: h } };
+}
+/** Clip `color` của lưới ({ id, name, hex }) -> clip cho Bàn LED. id = 'col:<id clip lưới>:<6 số hex>' (≤ 80 ký tự): đổi màu thì id đổi. hex hỏng -> null. */
+function colorClip(gridClip, name) {
+  if (!gridClip || typeof gridClip !== 'object' || typeof gridClip.hex !== 'string') return null;
+  const h = gridClip.hex.trim().toLowerCase(); if (!COLOR_HEX_OK.test(h)) return null;
+  const base = String(gridClip.id == null ? 'x' : gridClip.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'x';
+  return normClip({ id: 'col:' + base + ':' + h.slice(1), name: name == null ? gridClip.name : name, kind: 'color', color: { hex: h } });
 }
 
 /**
@@ -312,6 +358,23 @@ class Mixer {
   }
 
   /** Lệnh cho cửa sổ vừa mở (sau player-ready) để dựng lại đúng cảnh đang hiện. */
+  /**
+   * U8.6: cài đặt nguồn (`cfx`) của một clip vừa được sửa. Clip đó đang LÊN SÓNG (cùng id + url) thì đổi `cfx` của clip đang lên sóng (giữ nguyên mọi thứ khác,
+   * kể cả vùng LED) và phát {type:'restyle', clip} để cửa sổ Output đổi TẠI CHỖ (không chuyển cảnh, không phát lại từ đầu). Clip đang soi trước cũng được cập nhật
+   * (cho cửa sổ vừa mở). Không đổi onAir/program/startedAt, không đụng nhạc (R11). Trả true nếu Program đổi, false nếu không liên quan / y hệt; clip hỏng -> null.
+   */
+  restyle(clip) {
+    const c = normClip(clip); if (!c) return null;
+    const key = x => JSON.stringify([(x && x.cfx) || null, (x && x.trim) || null]), nk = key(c);
+    const upd = x => { const o = { ...x }; if (c.cfx) o.cfx = c.cfx; else delete o.cfx; if (c.trim) o.trim = c.trim; else delete o.trim; return o; };   // U10.3: đổi điểm vào/ra của clip đang lên sóng cũng đi đường «đổi tại chỗ»
+    const hit = x => !!x && x.id === c.id && x.url === c.url;
+    if (hit(this.previewClip) && key(this.previewClip) !== nk) this.previewClip = upd(this.previewClip);
+    if (this.onAir !== 'CLIP' || !hit(this.programClip) || key(this.programClip) === nk) return false;
+    this.programClip = upd(this.programClip);
+    this.emit({ type: 'restyle', clip: { ...this.programClip } });
+    return true;
+  }
+
   syncCmd() {
     const cmd = { type: 'sync', state: this.state(), clip: this.programClip ? { ...this.programClip } : null, previewClip: this.previewClip ? { ...this.previewClip } : null };
     if (this.lastWarm.length) cmd.warm = this.lastWarm.map(x => ({ ...x }));   // 14.7: cửa sổ vừa mở cũng tải sẵn đúng các clip đó
@@ -319,4 +382,4 @@ class Mixer {
   }
 }
 
-module.exports = { Mixer, MAX_WARM, normTrans, normStingerTrans, slotTrans, resolveQuick, normClip, prepClip, tplClip, fxClip, TPL_MAX_JSON, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };
+module.exports = { Mixer, MAX_WARM, normTrans, normStingerTrans, slotTrans, resolveQuick, normClip, prepClip, tplClip, fxClip, camClip, colorClip, TPL_MAX_JSON, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };

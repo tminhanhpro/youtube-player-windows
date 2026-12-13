@@ -26,13 +26,44 @@ button:focus-visible,select:focus-visible,.zn:focus-visible{outline:0;box-shadow
 .tbtn.danger:hover:not(:disabled),.tbtn.armed{border-color:var(--bad);color:var(--bad)}
 #scaleWarn{color:var(--warn);font-size:12.5px;flex:1 1 280px;min-width:0}
 #ask{display:flex;align-items:center;gap:10px;flex:none;padding:8px 14px;background:#2a2410;border-bottom:1px solid #5a4a18;color:var(--gold)}
-#ask[hidden]{display:none}#ask span{flex:1}
+#ask[hidden]{display:none}
+#liveNote{display:flex;align-items:center;gap:10px;flex:none;padding:7px 14px;background:#2a1212;border-bottom:1px solid #5a1c1c;color:var(--bad);font-size:13px}#liveNote[hidden]{display:none}
+[inert]{opacity:.5}#cvs[inert]{opacity:1}
+#bLock[aria-pressed=true]{border-color:var(--bad);color:var(--bad);background:#2a1212}
+#bLock.hold{background:linear-gradient(90deg,#6a2a1a var(--p,0%),#2a1212 var(--p,0%))}
+#bBlack[aria-pressed=true]{border-color:#fff;color:#fff;background:#000;box-shadow:0 0 0 2px #fff3}#ask span{flex:1}
 #main{flex:1;display:flex;min-height:0}
-#wrap{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#050508;position:relative}
+#wrap{flex:1;min-width:0;overflow:hidden;background:#050508;position:relative}
+#pan{position:absolute;inset:0;overflow:auto;display:flex;padding:22px;scrollbar-width:thin}
+#box{position:relative;margin:auto;flex:none}
+#grid{position:absolute;left:0;top:0;pointer-events:none;z-index:1;display:none}
+#cabGrid{position:absolute;left:0;top:0;pointer-events:none;z-index:1;display:none}
+#cabInfo,#outInfo,#fitInfo,#pfSum{font-size:12px;line-height:1.45;color:var(--muted);margin:2px 0 6px}
+#pfSum.ok{color:var(--ok,#6fcf97)}#pfSum.bad{color:var(--warn)}
+#pfList{list-style:none;margin:0 0 8px;padding:0;font-size:12px;line-height:1.45}
+#pfList li{padding:4px 6px 4px 8px;margin:0 0 4px;border-left:3px solid var(--warn);background:rgba(255,255,255,.04)}
+#pfList li.bad{border-left-color:#ff5d5d}
+#calInfo,#cmInfo{font-size:12px;line-height:1.45;color:var(--muted);margin:2px 0 6px}#cabInfo.bad,#calInfo.bad,#cmInfo.bad{color:var(--warn)}
+.rul{position:absolute;pointer-events:none;font-size:10px;line-height:14px;color:var(--dim);overflow:visible}
+.rul[hidden]{display:none}
+#rulX{left:0;top:-17px;height:15px;width:100%}
+#rulY{top:0;left:-21px;width:19px;height:100%}
+.rul .tk{position:absolute;white-space:nowrap}
+#rulX .tk{top:0;height:100%;padding-left:2px;border-left:1px solid #4a4a60}
+#rulY .tk{left:0;width:100%;border-top:1px solid #4a4a60;writing-mode:vertical-rl;transform:rotate(180deg);transform-origin:center;text-align:end}
+#vtools{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#vtools .tbtn{padding:2px 9px;font-size:12px}#vtools select{padding:2px 6px;font-size:12px;border-radius:7px}#vPct{min-width:46px;text-align:center;color:var(--muted);font-size:12px}
 #cvs{position:relative;background:#000;box-shadow:0 0 0 1px #3a3a4e;background-image:linear-gradient(45deg,#0d0d14 25%,transparent 25%,transparent 75%,#0d0d14 75%),linear-gradient(45deg,#0d0d14 25%,transparent 25%,transparent 75%,#0d0d14 75%);background-size:24px 24px;background-position:0 0,12px 12px;touch-action:none;flex:none}
 .zn{position:absolute;border:2px solid var(--zc);background:color-mix(in srgb,var(--zc) 22%,transparent);cursor:move;overflow:hidden;user-select:none;touch-action:none}
 .zn.sel{background:color-mix(in srgb,var(--zc) 38%,transparent);box-shadow:0 0 0 1px #fff inset;overflow:visible;z-index:2}
-.zn .lb{position:absolute;left:4px;top:2px;right:4px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 1px 2px #000}
+.zn.ms{background:color-mix(in srgb,var(--zc) 34%,transparent);box-shadow:0 0 0 2px #fff inset;z-index:2}
+.zn.lk{border-style:dashed;cursor:not-allowed}
+#mq{position:absolute;border:1px dashed var(--cyan);background:#29b6f622;pointer-events:none;z-index:6}
+.zn .shp{display:none;position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--zc) 58%,transparent)}
+.zn.shaped{background:transparent;border-width:1px;border-style:dotted}
+.zn.shaped .shp{display:block}
+.zn.shaped.lk{border-style:dashed}
+.zn .lb{z-index:1;position:absolute;left:4px;top:2px;right:4px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 1px 2px #000}
 .zn .lb small{display:block;color:var(--txt2);font-size:11px;opacity:.9}
 .hd{position:absolute;width:11px;height:11px;background:#fff;border:2px solid var(--zc);border-radius:3px;z-index:3}
 .hd[data-h=nw]{left:-6px;top:-6px;cursor:nwse-resize}.hd[data-h=n]{left:calc(50% - 5px);top:-6px;cursor:ns-resize}.hd[data-h=ne]{right:-6px;top:-6px;cursor:nesw-resize}
@@ -66,6 +97,12 @@ button:focus-visible,select:focus-visible,.zn:focus-visible{outline:0;box-shadow
     <button id="bDel" class="tbtn danger nav" title="Xoá cấu hình này">Xoá</button>
     <span class="gap"></span>
     <button id="bUse" class="tbtn nav" aria-pressed="false" title="Dùng cấu hình này cho màn LED. Bấm lần nữa để bỏ (về cỡ trong Cài đặt)">Dùng cấu hình này</button>
+    <span class="gap"></span>
+    <button id="bBlack" class="tbtn nav" aria-pressed="false" title="BLACKOUT: tắt hình trên màn LED ngay (nhạc vẫn phát). Bấm lần nữa để về hình đang phát. Luôn dùng được, kể cả khi Map đang khoá, và không hỏi lại.">⬛ Blackout</button>
+    <button id="bLock" class="tbtn nav" aria-pressed="false" title="Khóa show: khoá mọi sửa Map LED / Mapping (cùng công tắc ĐANG DIỄN ở cửa sổ chính, không hỏi mật khẩu). Bấm 1 lần để khoá; muốn mở khoá thì GIỮ nút này 2 giây (hoặc giữ Enter/Space).">🔒 Khóa show</button>
+    <span class="gap"></span>
+    <button id="bUndo" class="tbtn nav" disabled title="Hoàn tác thao tác vừa làm trên vùng/canvas (Ctrl+Z)">↶ Hoàn tác</button>
+    <button id="bRedo" class="tbtn nav" disabled title="Làm lại thao tác vừa hoàn tác (Ctrl+Y hoặc Ctrl+Shift+Z)">↷ Làm lại</button>
   </div>
   <div class="row" id="sizebar">
     <label for="preset">Cỡ canvas</label>
@@ -74,27 +111,122 @@ button:focus-visible,select:focus-visible,.zn:focus-visible{outline:0;box-shadow
     <input id="ch" class="inp nav" type="number" min="16" max="8192" step="1" aria-label="Cao (điểm ảnh)" title="Cao (điểm ảnh)"> <span class="muted" style="color:var(--muted)">điểm ảnh</span>
     <span id="scaleWarn" role="status"></span>
   </div>
+  <div id="liveNote" hidden role="status"><span>🔒 KHÓA SHOW (ĐANG DIỄN): không sửa/lưu/đổi cấu hình được. Vẫn xem, phóng to, xuất file và bấm Blackout. Muốn sửa: giữ nút «Khóa show» 2 giây.</span></div>
   <div id="ask" hidden><span id="askText"></span><button id="askYes" class="tbtn nav">Bỏ thay đổi</button><button id="askNo" class="tbtn nav">Ở lại</button></div>
   <div id="main">
-    <div id="wrap"><div id="cvs" aria-label="Canvas LED"></div><div id="dim"></div></div>
+    <div id="wrap"><div id="pan"><div id="box"><div id="cvs" aria-label="Canvas LED"></div><div id="grid"></div><div id="cabGrid"></div><div id="rulX" class="rul" hidden></div><div id="rulY" class="rul" hidden></div></div></div><div id="dim"></div></div>
     <aside id="side">
       <h2>CÁC VÙNG</h2>
       <div id="zlist"></div>
       <div class="btns"><button id="zAdd" class="tbtn nav" title="Thêm một vùng (tối đa 12)">+ Thêm vùng</button></div>
-      <h2>VÙNG ĐANG CHỌN</h2>
+      <h2>CĂN CHỈNH (CHỌN TỪ 2 VÙNG)</h2>
+      <div class="btns" id="alignBtns">
+        <button id="aLeft" class="tbtn nav" title="Căn mép trái các vùng đang chọn theo vùng nằm trái nhất">Căn trái</button>
+        <button id="aHC" class="tbtn nav" title="Căn giữa theo chiều ngang">Giữa ngang</button>
+        <button id="aRight" class="tbtn nav" title="Căn mép phải theo vùng nằm phải nhất">Căn phải</button>
+        <button id="aTop" class="tbtn nav" title="Căn mép trên theo vùng nằm cao nhất">Căn trên</button>
+        <button id="aVM" class="tbtn nav" title="Căn giữa theo chiều dọc">Giữa dọc</button>
+        <button id="aBottom" class="tbtn nav" title="Căn mép dưới theo vùng nằm thấp nhất">Căn dưới</button>
+        <button id="dH" class="tbtn nav" title="Chia đều khoảng hở theo chiều ngang (cần 3 vùng trở lên, vùng đầu và cuối đứng yên)">Chia đều ngang</button>
+        <button id="dV" class="tbtn nav" title="Chia đều khoảng hở theo chiều dọc (cần 3 vùng trở lên, vùng đầu và cuối đứng yên)">Chia đều dọc</button>
+      </div>
+      <h2>CHIA NHANH</h2>
+      <div class="btns" id="splitBtns">
+        <button id="sWings" class="tbtn nav" title="3 vùng: cánh trái | giữa | cánh phải (mỗi cánh 20% bề ngang)">Cánh–Giữa–Cánh</button>
+        <button id="sLR" class="tbtn nav" title="2 vùng: trái | phải (chia đôi bề ngang)">Trái–Phải</button>
+        <button id="sBottom" class="tbtn nav" title="2 vùng: hình chính ở trên + dải chữ phía dưới (15% bề cao)">Dải chữ dưới</button>
+      </div>
+      <div class="btns" id="gridRow">
+        <input id="gCols" class="inp nav" type="number" min="1" max="12" step="1" value="2" aria-label="Số cột" title="Số cột" style="width:58px"> <span style="color:var(--muted)">cột ×</span>
+        <input id="gRows" class="inp nav" type="number" min="1" max="12" step="1" value="2" aria-label="Số hàng" title="Số hàng" style="width:58px"> <span style="color:var(--muted)">hàng</span>
+        <button id="sGrid" class="tbtn nav" title="Chia canvas thành lưới cột × hàng (tổng tối đa 12 vùng)">Chia lưới</button>
+      </div>
+      <h2>CABIN LED</h2>
+      <div class="form" id="cabForm">
+        <label class="full">Loại cabin<select id="cabPreset" class="inp nav" title="Chọn cabin có sẵn hoặc tự nhập số điểm ảnh và kích thước thật (mm) của một cabin"></select></label>
+        <label>Cabin ngang (điểm)<input id="cabPw" class="inp nav" type="number" min="16" max="1024" step="1"></label>
+        <label>Cabin dọc (điểm)<input id="cabPh" class="inp nav" type="number" min="16" max="1024" step="1"></label>
+        <label>Cabin rộng (mm)<input id="cabMmw" class="inp nav" type="number" min="10" max="2000" step="0.1"></label>
+        <label>Cabin cao (mm)<input id="cabMmh" class="inp nav" type="number" min="10" max="2000" step="0.1"></label>
+        <label>Số cột<input id="cabCols" class="inp nav" type="number" min="1" max="4096" step="1"></label>
+        <label>Số hàng<input id="cabRows" class="inp nav" type="number" min="1" max="4096" step="1"></label>
+        <label>Màn rộng (m)<input id="cabWm" class="inp nav" type="number" min="0.01" step="0.01"></label>
+        <label>Màn cao (m)<input id="cabHm" class="inp nav" type="number" min="0.01" step="0.01"></label>
+      </div>
+      <div class="btns" id="cabBtns1"><button id="cabFromM" class="tbtn nav" title="Tính số cột × hàng gần nhất từ bề ngang × bề cao màn (mét)">Tính cột × hàng từ mét</button></div>
+      <div id="cabInfo" role="status" aria-live="polite"></div>
+      <div class="btns" id="cabBtns2"><button id="cabSetCanvas" class="tbtn nav" title="Đặt cỡ canvas = raster của màn cabin (có thể Hoàn tác)">Đặt làm cỡ canvas</button><button id="cabApply" class="tbtn nav" aria-pressed="false" title="Bật: vẽ lưới cabin trên canvas và kéo/đổi cỡ vùng hít vào ranh giới cabin (giữ Alt để tắt hít). Chỉ để soạn, không lưu vào cấu hình">Áp dụng cabin</button></div>
+      <h2>MINH HOẠ 3D (chỉ xem)</h2>
+      <div class="form"><label>Kiểu màn<select id="st3dShape" class="inp nav" title="Hình minh hoạ lắp đặt, không đổi cỡ canvas hay hình xuất"><option value="flat">Phẳng</option><option value="curve">Cong</option></select></label>
+        <label>Góc khớp (°)<input id="st3dJoint" class="inp nav" type="number" min="0" max="30" step="0.5" title="Góc lệch giữa hai cột cabin kề nhau (màn cong)"></label>
+        <label class="full">Góc nhìn<input id="st3dView" class="inp nav" type="range" min="-80" max="80" step="1" aria-label="Góc nhìn ngang"></label></div>
+      <div id="st3dBox" style="height:190px;perspective:700px;position:relative;overflow:hidden;background:#0b0d12;border-radius:6px" aria-label="Hình minh hoạ 3D màn LED"><div id="st3dWorld" style="position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d"></div></div>
+      <div id="st3dInfo" role="status" aria-live="polite"></div>
+      <h2>HIỆU CHUẨN</h2>
+      <div id="calLayers" class="btns" role="group" aria-label="Lớp hiệu chuẩn (bật nhiều lớp cùng lúc)"></div>
+      <div class="form"><label class="full">Kiểu đánh số cabin<select id="calNum" class="inp nav" title="Cách ghi số lên từng cabin khi bật lớp «Số cabin»"></select></label></div>
+      <div class="btns"><button id="calSpot" class="tbtn nav" aria-pressed="false" title="Chỉ vùng đang chọn sáng, phần còn lại của màn LED đen (chọn nhiều vùng: sáng cả khung bao). Theo vùng khi bạn kéo/đổi cỡ">Soi vùng</button><button id="calShow" class="tbtn nav" aria-pressed="false" title="Chiếu các lớp đang bật lên màn LED. Bấm lần nữa để dừng (màn LED về hình đang phát). Không dùng được khi đang ở chế độ ĐANG DIỄN">Chiếu lên màn LED</button><button id="calClear" class="tbtn nav" title="Tắt hết các lớp và Soi vùng">Tắt hết lớp</button></div>
+      <div id="calInfo" role="status" aria-live="polite"></div>
+      <h2>OUTPUT</h2>
+      <div id="outInfo" role="status" aria-live="polite"></div>
+      <div class="btns" id="fitBtns" role="group" aria-label="Cách chiếu canvas lên màn LED">
+        <button id="fitPixel" class="tbtn nav" aria-pressed="true" title="Đúng điểm ảnh 1:1: 1 điểm ảnh canvas = 1 điểm LED, đặt sát góc trên-trái (khuyên dùng khi canvas đúng cỡ màn LED)">Đúng điểm ảnh 1:1</button>
+        <button id="fitFill" class="tbtn nav" aria-pressed="false" title="Lấp đầy: co giãn X/Y cho canvas đầy cả màn LED. Không giữ tỉ lệ: canvas khác tỉ lệ màn thì hình bị méo; lệch X/Y không còn tác dụng">Lấp đầy (co giãn X/Y)</button>
+      </div>
+      <div id="fitInfo" role="status" aria-live="polite"></div>
+      <details id="tv2Box"><summary title="Chọn TV 2 chiếu gì và ra màn hình nào (nút «TV 2» ở Bàn LED để mở/đóng)">TV 2 (màn hình thứ hai)</summary>
+        <div class="form">
+          <label class="full">Nguồn TV 2<select id="tv2Src" class="inp nav" title="Program = nhân bản màn LED chính; hoặc chiếu Program theo vùng của một Map"></select></label>
+          <label class="full">Màn hình TV 2<select id="tv2Disp" class="inp nav" title="Màn hình ra TV 2 (không gồm màn điều khiển và màn LED chính)"></select></label>
+        </div>
+        <div id="tv2Info" role="status" aria-live="polite"></div>
+      </details>
+      <h2>KIỂM TRA TRƯỚC KHI CHIẾU</h2>
+      <div id="pfSum" role="status" aria-live="polite"></div>
+      <ul id="pfList" aria-label="Kết quả kiểm tra trước khi chiếu"></ul>
+      <h2>NỘI DUNG CHIẾU</h2>
+      <div class="btns" id="cmBtns" role="group" aria-label="Chế độ nội dung chiếu">
+        <button id="cmZones" class="tbtn nav" aria-pressed="true" title="Theo vùng: mỗi clip chọn một vùng riêng (clip không chọn vùng thì chiếu toàn khung) — cách làm như trước">Theo vùng</button>
+        <button id="cmSpan" class="tbtn nav" aria-pressed="false" title="Trải dài: một hình chạy qua cả canvas, chỉ hiện trong các vùng (khe hở giữa các vùng để đen)">Trải dài</button>
+      </div>
+      <div id="cmInfo" role="status" aria-live="polite"></div>
+      <h2>XUẤT / NHẬP SƠ ĐỒ</h2>
+      <div class="btns" id="xpBtns">
+        <button id="xpPng" class="tbtn nav" title="Xuất ảnh PNG đúng cỡ canvas (từng điểm ảnh), vẽ các vùng đúng hình + bảng vùng X / Y / Rộng / Cao ở góc trên trái. Xuất đúng bản đang soạn, kể cả chưa lưu">Xuất PNG</button>
+        <button id="xpJson" class="tbtn nav" title="Xuất cấu hình đang soạn ra file JSON (*.ledmap.json) để sao lưu hoặc mang sang máy khác">Xuất JSON</button>
+        <button id="xpImp" class="tbtn nav" title="Nhập file JSON thành một BẢN NHÁP mới (không đè cấu hình nào, chưa lưu cho tới khi bấm Lưu). Vùng hỏng bị bỏ, cỡ canvas ngoài giới hạn bị ép về giới hạn">Nhập JSON…</button>
+      </div>
+      <h2 id="zHead">VÙNG ĐANG CHỌN</h2>
       <div class="form" id="zform">
         <label class="full">Tên<input id="zName" class="inp nav" type="text" maxlength="30"></label>
+        <label class="full">Hình vùng<select id="zShape" class="inp nav" title="Hình cắt nội dung trong vùng (hình luôn nằm gọn trong khung chữ nhật của vùng). Chọn nhiều vùng: đặt cùng lúc"></select></label>
         <label>X<input id="zX" class="inp nav" type="number" step="1"></label>
         <label>Y<input id="zY" class="inp nav" type="number" step="1"></label>
         <label>Rộng<input id="zW" class="inp nav" type="number" step="1"></label>
         <label>Cao<input id="zH" class="inp nav" type="number" step="1"></label>
       </div>
-      <div class="btns"><button id="zFull" class="tbtn nav" title="Cho vùng này phủ kín canvas">Phủ kín canvas</button><button id="zDel" class="tbtn danger nav" title="Xoá vùng đang chọn (Delete)">Xoá vùng</button></div>
-      <div id="hint">Kéo vùng để dời, kéo chấm trắng để đổi cỡ (tự hít vào mép canvas và mép vùng khác; giữ <b>Alt</b> để tắt hít). Phím <b>mũi tên</b> dời 1 điểm ảnh (<b>Shift</b> = 10), <b>Alt + mũi tên</b> đổi cỡ, <b>Delete</b> xoá vùng, <b>Esc</b> huỷ khi đang kéo.</div>
+      <div class="btns" id="zBtns"><button id="zLock" class="tbtn nav" aria-pressed="false" title="Khoá vùng đang chọn để khỏi lỡ tay dời/đổi cỡ/xoá (phím L). Chỉ khoá trong lúc soạn, không lưu vào cấu hình">🔒 Khoá vùng</button><button id="zFull" class="tbtn nav" title="Cho vùng này phủ kín canvas">Phủ kín canvas</button><button id="zDel" class="tbtn danger nav" title="Xoá vùng đang chọn (Delete)">Xoá vùng</button></div>
+      <div id="hint">Kéo vùng để dời, kéo chấm trắng để đổi cỡ (tự hít vào mép canvas và mép vùng khác; giữ <b>Alt</b> để tắt hít). Phím <b>mũi tên</b> dời 1 điểm ảnh (<b>Shift</b> = 10), <b>Alt + mũi tên</b> đổi cỡ, <b>Delete</b> xoá vùng, <b>Esc</b> huỷ khi đang kéo. <b>Chọn nhiều:</b> <b>Shift</b> + bấm vùng, hoặc <b>Shift</b> + kéo khung trên chỗ trống, hoặc <b>Ctrl+A</b>; kéo/mũi tên sẽ dời cả nhóm. <b>L</b> khoá/mở khoá. <b>Ctrl+Z</b> hoàn tác, <b>Ctrl+Y</b> làm lại.</div>
     </aside>
   </div>
-  <div id="status" role="status"><span id="stMain"></span><span id="stWarn" class="warn"></span></div>
+  <div id="status" role="status"><span id="stMain"></span><span id="stWarn" class="warn"></span>
+    <span id="vtools" role="toolbar" aria-label="Công cụ xem">
+      <button id="vRuler" class="tbtn nav" aria-pressed="false" title="Hiện/ẩn thước điểm ảnh quanh canvas">Thước</button>
+      <select id="vGrid" class="nav" aria-label="Lưới" title="Lưới căn chỉnh: kéo/đổi cỡ vùng sẽ hít vào lưới (giữ Alt để tắt hít)"><option value="0">Lưới: tắt</option><option value="8">Lưới 8 px</option><option value="16">Lưới 16 px</option><option value="32">Lưới 32 px</option></select>
+      <button id="vOut" class="tbtn nav" title="Thu nhỏ (Ctrl + −, hoặc Ctrl + cuộn chuột)" aria-label="Thu nhỏ">−</button>
+      <span id="vPct" aria-live="polite">Vừa</span>
+      <button id="vIn" class="tbtn nav" title="Phóng to (Ctrl + =, hoặc Ctrl + cuộn chuột)" aria-label="Phóng to">+</button>
+      <button id="vFit" class="tbtn nav" aria-pressed="true" title="Vừa khung (Ctrl + 0)">Vừa khung</button>
+      <button id="v11" class="tbtn nav" aria-pressed="false" title="Đúng 1 điểm ảnh = 1 điểm màn hình (Ctrl + 1)">1:1</button>
+    </span></div>
 </div>
+<script src="showmode.js"></script>
+<script src="zoneshape.js"></script>
+<script src="testpat.js"></script>
+<script src="cabin.js"></script>
+<script src="stage3d-core.js"></script>
+<script src="stage3d.js"></script>
+<script src="mapexport.js"></script>
 <script src="mapled-core.js"></script>
 <script src="mapled.js"></script>
 </body>

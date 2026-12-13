@@ -1,0 +1,19 @@
+:root{--bar:#0288d1;--bg:#eef6fc;--card:#fff;--fg:#14212b;--muted:#60758a;--line:#d3e4f2;--accent:#0288d1;--on-accent:#fff;--err:#b3261e}
+@media (prefers-color-scheme: dark){:root{--bg:#0d1b26;--card:#14283a;--fg:#eaf4fb;--muted:#8fa9bd;--line:#22425c;--accent:#4fc3f7;--on-accent:#03283d;--err:#ff8a80}}
+:root[data-theme="light"]{--bg:#eef6fc;--card:#fff;--fg:#14212b;--muted:#60758a;--line:#d3e4f2;--accent:#0288d1;--on-accent:#fff;--err:#b3261e}
+:root[data-theme="dark"]{--bg:#0d1b26;--card:#14283a;--fg:#eaf4fb;--muted:#8fa9bd;--line:#22425c;--accent:#4fc3f7;--on-accent:#03283d;--err:#ff8a80}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:18px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.lg{max-width:420px;margin:0 auto;padding:calc(32px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center}
+.lg-logo{border-radius:16px;background:#0d1b26}
+h1{margin:14px 0 4px;font-size:24px}
+.lg-sub{margin:0 0 20px;color:var(--muted);font-size:16px}
+.lg-box{width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.lg-label{font-weight:600;text-align:left}
+.lg-pin{width:100%;min-height:64px;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--fg);font:600 32px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5em;text-align:center;padding:0 0 0 .5em}
+.lg-pin:focus-visible,.lg-go:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+.lg-go{min-height:56px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;font-size:20px;cursor:pointer}
+.lg-go:disabled{opacity:.45;cursor:default}
+.lg-msg{margin:0;min-height:1.4em;color:var(--err);font-weight:600}
+.lg-qr{margin:18px 0 0;color:var(--muted);font-size:15px}

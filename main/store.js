@@ -139,7 +139,7 @@ class Settings {
   set tvFullscreen(v) { this.s.set('tvFullscreen', v === true); }
   get outputDisplay() { return tvpick.normPick(this.s.get('outputDisplay', null)); }
   set outputDisplay(v) { this.s.set('outputDisplay', tvpick.normPick(v)); }
-  // tải sẵn bài YouTube về máy: thư mục ('' = mặc định <Nhạc>\Youtube Player) và kiểu tải (video = hình + tiếng | audio = chỉ tiếng)
+  // tải sẵn bài YouTube về máy: thư mục ('' = mặc định <Nhạc>\SLED Control Center) và kiểu tải (video = hình + tiếng | audio = chỉ tiếng)
   get dlDir() { const v = this.s.get('dlDir', ''); return typeof v === 'string' ? v : ''; }
   set dlDir(v) { this.s.set('dlDir', typeof v === 'string' ? v.slice(0, 500) : ''); }
   get dlMode() { return this.s.get('dlMode', 'video') === 'audio' ? 'audio' : 'video'; }
@@ -160,6 +160,12 @@ class Settings {
   // Thanh trạng thái dưới đáy (U3.2): { KARAOKE, FULL, SMIX } bật/tắt theo chế độ (mặc định tắt ở KARAOKE, bật ở FULL/SMIX). Tuỳ chọn hiển thị của máy: KHÔNG nằm trong \"Về mặc định\" (xem KEPT ở settingsreset.js) và không đi theo file Dự án.
   get statusBar() { return require('./statusbarconf').normalize(this.s.get('statusBar', undefined)); }
   set statusBar(v) { this.s.set('statusBar', require('./statusbarconf').normalize(v)); }
+  // Phím tắt tuỳ chỉnh (U17.2): [{ id, action, arg, accel }] ≤ 60 (main/hotkeys.js chuẩn hoá). Tuỳ chọn của MÁY NÀY: KHÔNG đi theo file Dự án, KHÔNG nằm trong "Về mặc định" (KEPT ở settingsreset.js). Mặc định rỗng = app y như cũ.
+  get hotkeys() { return require('./hotkeys').normList(this.s.get('hotkeys', undefined)); }
+  set hotkeys(v) { this.s.set('hotkeys', require('./hotkeys').normList(v)); }
+  // Phím tắt TOÀN CỤC (U17.3a): true = đăng ký globalShortcut khi app không được chọn (main/hotkeysglobal.js). Mặc định TẮT để khỏi cướp phím của app khác. Tuỳ chọn của MÁY NÀY (KEPT ở settingsreset.js).
+  get hotkeysGlobal() { return this.s.get('hotkeysGlobal', false) === true; }
+  set hotkeysGlobal(v) { this.s.set('hotkeysGlobal', v === true); }
   // Đoạn của buổi tiệc & gợi ý nút (UX.2c): { on, sections:[{id,name,hints}] }. Tuỳ chọn của máy: KHÔNG đi theo file Dự án, KHÔNG nằm trong "Về mặc định" (KEPT ở settingsreset.js).
   get sectionsConf() { return require('../renderer/sections').normalize(this.s.get('sectionsConf', undefined)); }
   set sectionsConf(v) { this.s.set('sectionsConf', require('../renderer/sections').normalize(v)); }
@@ -221,7 +227,7 @@ class Settings {
   // Ghi hình (GĐ21G.3): { mbps, cutMin, dir } (xem main/recconf.js). Đọc không tự ghi; giá trị lạ ép về mặc định từng trường. Thư mục do người dùng chọn nên KHÔNG nằm trong "Về mặc định".
   get rec() { return recconf.normRec(this.s.get('rec', null)); }
   set rec(v) { this.s.set('rec', recconf.normRec(v)); }
-  // Phát trực tiếp (GĐ21P.1): { kbps, fps, ffmpeg, keyEnc } (xem main/liveconf.js). keyEnc là khoá luồng ĐÃ MÃ HOÁ bằng safeStorage, không bao giờ lưu chữ rõ; không nằm trong "Về mặc định" và không đi theo file Dự án.
+  // Phát trực tiếp (GĐ21P.1, U14.1a): { kbps, fps, ffmpeg, target, customUrl, keys:{youtube,facebook,custom} } (xem main/liveconf.js). keys.* là khoá luồng ĐÃ MÃ HOÁ bằng safeStorage (mỗi đích một khoá), không bao giờ lưu chữ rõ; không nằm trong "Về mặc định" và không đi theo file Dự án.
   get live() { return liveconf.normLive(this.s.get('live', null)); }
   set live(v) { this.s.set('live', liveconf.normLive(v)); }
   // Phát lại (GĐ21R.3): số giây bộ đệm (10–60, mặc định 30) và tốc độ phát lại (0,25/0,5/0,75/1, mặc định 0,5), xem main/replayconf.js. Đọc không tự ghi; giá trị lạ ép về mặc định. Là tuỳ chọn nên KHÔNG nằm trong "Về mặc định" (xem KEPT ở settingsreset.js).
@@ -237,6 +243,17 @@ class Settings {
     return t;
   }
   set token(v) { this.s.set('token', v); }
+  // U16.1/16.2: PIN điện thoại 2 vai trò { operator, admin } (6 số, khác nhau). Thiếu/hỏng thì sinh mới và lưu ngay (như token). KHÔNG nằm trong «Về mặc định» (KEPT ở settingsreset.js) và không vào gói dự án.
+  get pins() {
+    const remoteauth = require('./remoteauth');
+    let p = remoteauth.normPins(this.s.get('pins', null));
+    if (!p) { p = remoteauth.newPins(); this.s.set('pins', p); }
+    return p;
+  }
+  set pins(v) { const p = require('./remoteauth').normPins(v); if (p) this.s.set('pins', p); }
+  // U16.3a: cấu hình Remote { enabled, host, port } (xem main/remotecfg.js). Đọc không tự ghi; giá trị lạ ép về mặc định (bật, tự chọn địa chỉ, tự chọn cổng). Tuỳ chọn của máy: KHÔNG nằm trong «Về mặc định» (KEPT ở settingsreset.js), không vào gói dự án.
+  get remote() { return require('./remotecfg').normCfg(this.s.get('remote', null)); }
+  set remote(v) { this.s.set('remote', require('./remotecfg').normCfg(v)); }
 }
 
 module.exports = { Store, Settings, SINK_DEFAULT, normSink, UI_MODES, normMode, QUICK_FX, normQuickFx, normSec, normStinger, normStingers, STINGER_CUT_DEF, STINGER_CUT_MAX, TBAR_FX, TBAR_DIRS, TBAR_DEFAULTS, TBAR_MS_DEF, TBAR_MS_MIN, TBAR_MS_MAX, normTbarSlot, normTbarSlots, normTbarActive, tbarIndex };

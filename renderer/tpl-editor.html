@@ -28,6 +28,8 @@ button:focus-visible,#hit:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cya
 .item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 10px;border-radius:9px;background:var(--panel2);border:2px solid transparent;margin-bottom:5px;white-space:nowrap}
 .item span{overflow:hidden;text-overflow:ellipsis;min-width:0}.item i{font-style:normal;width:18px;flex:none;text-align:center;color:var(--muted);font-weight:700}
 .item:hover{border-color:#44445a}.item.sel,.item[aria-pressed=true]{border-color:var(--cyan)}
+#lfilter{position:sticky;top:-10px;z-index:2;margin:-10px -10px 8px;padding:10px;background:var(--panel);border-bottom:1px solid var(--border)}
+#grpSel{width:100%;padding:6px 8px;border-radius:8px;background:var(--panel2);color:var(--fg);border:1px solid var(--border);font:inherit;font-size:13px}#grpSel:focus{outline:none;border-color:var(--cyan)}
 .empty{color:var(--dim);font-size:12px;padding:4px 2px}
 #ltools{position:sticky;top:-10px;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:-10px -10px 8px;padding:10px;background:var(--panel);border-bottom:1px solid var(--border)}
 .lbtn{padding:6px 4px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:13px;white-space:nowrap}
@@ -68,6 +70,15 @@ body.playing #hit{cursor:pointer}
 #tedit[hidden]{display:none}
 #status{height:30px;flex:none;padding:6px 14px;color:var(--txt2);font-size:13px;border-top:1px solid var(--border);background:var(--panel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #status.bad{color:var(--bad)}
+#paintBox[hidden],#fontBox[hidden],#propBox[hidden],#imgBox[hidden]{display:none!important}
+#khoBox{position:fixed;z-index:20;width:340px;max-height:60vh;overflow-y:auto;scrollbar-width:thin;padding:10px;border-radius:10px;background:var(--panel);border:1px solid var(--cyan);box-shadow:0 8px 28px #000c}
+#khoBox[hidden]{display:none!important}
+#khoBox .kh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--txt2)}#khoBox .kh span{color:var(--dim);font-size:12px}
+#khoBox .kr{display:flex;gap:6px;margin-bottom:8px}#khoName{flex:1;min-width:0;padding:5px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--fg);font:inherit}
+#khoName:focus{outline:0;border-color:var(--cyan);box-shadow:0 0 0 3px #29b6f655}
+#khoBox .ki{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--border)}#khoBox .kn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#khoBox .lbtn{padding:5px 8px}#khoBox .kd.armed{border-color:var(--bad);color:var(--bad);background:#2a1214}#khoBox .kd:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+body.playing #sKho{pointer-events:none;opacity:.45}
 </style>
 </head>
 <body>
@@ -87,7 +98,7 @@ body.playing #hit{cursor:pointer}
     <button id="viewFilled" class="tbtn" type="button" aria-pressed="false" title="Xem chữ đã điền theo Thông tin lễ cưới (chỉ để xem, không đổi mẫu)">Xem chữ đã điền</button>
   </div>
   <div id="main">
-    <nav id="list" class="side" aria-label="Danh sách mẫu"></nav>
+    <nav id="list" class="side" aria-label="Danh sách mẫu"><div id="lfilter"><select id="grpSel" aria-label="Lọc mẫu theo nhóm" title="Chọn một nhóm để chỉ xem các mẫu của nhóm đó. Số trong ngoặc là số mẫu."></select></div><div id="litems"></div></nav>
     <section id="center">
       <div id="scenes" role="tablist" aria-label="Các cảnh của mẫu"></div>
       <div id="stools" role="toolbar" aria-label="Chuỗi cảnh: thêm, nhân bản, xoá, dời cảnh, thời gian mỗi cảnh">
@@ -132,6 +143,8 @@ body.playing #hit{cursor:pointer}
     </section>
     <aside id="layers" class="side" aria-label="Các lớp trong cảnh">
       <div id="ltools" role="toolbar" aria-label="Thứ tự, nhân bản và xoá lớp">
+        <button id="lAdd" class="lbtn" type="button" disabled title="Thêm một lớp chữ mới">+ Chữ</button>
+        <button id="lNest" class="lbtn" type="button" disabled title="Thêm chữ lồng (2 lớp chồng lệch)">+ Chữ lồng</button>
         <button id="lUp" class="lbtn" type="button" disabled title="Đưa lớp lên trên một nấc (phím ]  ·  Ctrl+] = lên trên cùng)">▲ Lên</button>
         <button id="lDown" class="lbtn" type="button" disabled title="Đưa lớp xuống dưới một nấc (phím [  ·  Ctrl+[ = xuống dưới cùng)">▼ Xuống</button>
         <button id="lDup" class="lbtn" type="button" disabled title="Nhân bản lớp (Ctrl+D)">Nhân bản</button>
@@ -141,8 +154,26 @@ body.playing #hit{cursor:pointer}
     </aside>
   </div>
 </div>
+<script src="fx-gen.js"></script>
+<script src="fx-particles.js"></script>
+<script src="fx-lot-cuoi.js"></script>
+<script src="fx-lot-letet.js"></script>
+<script src="fx-lot-sankhau.js"></script>
+<script src="fx-lot-anhsang.js"></script>
+<script src="fx-lot-thiennhien.js"></script>
+<script src="fx-lot-vuinhon.js"></script>
+<script src="fx-lot-congnghe.js"></script>
 <script src="tpl.js"></script>
 <script src="tpl-edit.js"></script>
+<script src="tpl-filter.js"></script>
 <script src="tpl-editor.js"></script>
+<script src="tpl-font.js"></script>
+<script src="tpl-paint.js"></script>
+<script src="tpl-props.js"></script>
+<script src="tpl-image.js"></script>
+<script src="tpl-imgprops.js"></script>
+<script src="tpl-anim.js"></script>
+<script src="tpl-hover.js"></script>
+<script src="tpl-kho.js"></script>
 </body>
 </html>

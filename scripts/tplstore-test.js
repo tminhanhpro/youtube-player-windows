@@ -1,0 +1,20 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
+const S = require('../main/tplstore'), { sign } = require('./sign-manifest');
+const k = crypto.generateKeyPairSync('ed25519', { publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+const ok = { id: 'cuoi-1', name: 'Cưới', ext: 'mp4', url: 'https://a.example/1.mp4', size: 3, sha256: crypto.createHash('sha256').update('abc').digest('hex') };
+const body = JSON.stringify({ items: [ok, ok, { ...ok, id: '../x' }, { ...ok, id: 'b', ext: 'exe' }, { ...ok, id: 'c', url: 'http://a.example/c' }] });
+const net = files => async url => ({ ok: true, url, body: (async function* () { yield Buffer.from(files[url]); })() });
+(async () => {
+  const u = 'https://a.example/templates.json', fetchFn = net({ [u]: body, [u + '.sig']: sign(body, k.privateKey), [ok.url]: 'abc' });
+  const r = await S.list({ url: u, publicKey: k.publicKey, fetchFn });
+  assert.strictEqual(r.state, 'OK'); assert.deepStrictEqual(r.items.map(x => x.id), ['cuoi-1']);
+  assert.strictEqual((await S.list({ url: u, publicKey: k.publicKey, fetchFn: net({ [u]: body, [u + '.sig']: 'AAAA' }) })).state, 'BAD_SIG');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-'));
+  assert.strictEqual(S.have(dir, r.items[0]), false);
+  assert.strictEqual((await S.get({ dir, it: r.items[0], fetchFn })).ok, true);
+  assert.strictEqual(S.have(dir, r.items[0]), true);
+  assert.strictEqual((await S.get({ dir, it: { ...ok, id: 'd' }, fetchFn: net({ [ok.url]: 'abd' }) })).why, 'BAD_HASH');
+  assert.deepStrictEqual(fs.readdirSync(dir), ['m-cuoi-1.mp4']);
+  console.log('tplstore-test: OK');
+})().catch(e => { console.error(e); process.exit(1); });

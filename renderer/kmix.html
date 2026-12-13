@@ -53,6 +53,7 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 .cellbtn.on{background:var(--on);border-color:var(--onb)}.cellbtn.on::after{content:"▶";position:absolute;right:6px;top:3px;font-size:11px;color:#fff}
 .cellbtn.lost{border-color:#7a3a3a;color:var(--bad)}
 .cellbtn.dimrow{opacity:.6}
+.cellbtn.drop{border-color:var(--cyan);background:var(--panel);box-shadow:inset 0 0 0 2px var(--cyan)}
 #status{flex:none;min-height:30px;padding:6px 14px;border-top:1px solid var(--border);background:var(--panel);font-size:12.5px;color:var(--txt2);display:flex;gap:16px;flex-wrap:wrap}
 #status .bad{color:var(--bad)}#stRun{color:var(--muted)}#stWarn{color:var(--warn)}#stWarn:empty{display:none}
 .lh.skip{border-color:var(--warn)}
@@ -93,6 +94,8 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 .lh .l5{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}.lh .apl{font-size:11.5px;color:var(--muted)}
 .lh .l5 select{padding:2px 4px;font-size:12px;border-radius:7px;max-width:112px}.lh .l5 select:disabled{opacity:.35}.lh.ap-on .apl{color:var(--cyan)}
 .lh .l4{display:flex;align-items:center;gap:7px}
+.lh .lw{font-size:11.5px;color:var(--onb);padding:1px 2px;line-height:1.35}.lh .lw[hidden]{display:none}.lh .lw.fol{color:var(--muted,#9aa)}
+.lh.wing-fol .l3,.lh.wing-fol .l4{display:none}
 .lh .l4 input[type=range]:disabled{opacity:.35}
 .lh .tm{flex:none;min-width:84px;text-align:right;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #bLayerAdd,#bColAdd{border-color:var(--cyan);color:var(--cyan)}
@@ -108,6 +111,38 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 #dlg .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
 #dlg input{padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border)}
 #dlg footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);justify-content:flex-end}
+.lh .sm.vfx{min-width:26px;font-weight:700;letter-spacing:.2px}.lh .sm.vfx.has{border-color:var(--cyan);color:var(--cyan)}.lh .sm.vfx.has:not(.on){border-style:dashed}.lh .sm.vfx.on{background:#0f2330}
+#fxWrap,#cpWrap{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:25}#fxWrap[hidden],#cpWrap[hidden]{display:none}
+#fx,#cp{width:min(560px,94vw);max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px #000c}
+#fx header,#cp header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}#fx h2,#cp h2{margin:0;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fxCount,#cpCount{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+#fx .body,#cp .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;overflow:auto;scrollbar-width:thin}
+#fxNote,#cpNote{color:var(--dim);font-size:12px;line-height:1.45}#fxNote:empty{display:none}#cpBudget{font-size:12px;line-height:1.45;color:var(--muted)}#cpBudget:empty{display:none}#cpBudget.near{color:var(--warn,#e6b450)}#cpBudget.over{color:var(--bad)}
+#fxList,#cpList{display:flex;flex-direction:column;gap:8px}
+.fxe{border:1px solid var(--border);border-radius:10px;background:var(--panel2);padding:7px 9px;display:flex;flex-direction:column;gap:6px}.fxe.off{opacity:.6}.fxe.unk{border-style:dashed;color:var(--bad)}
+.fxh{display:flex;align-items:center;gap:6px}.fxh input[type=checkbox]{width:16px;height:16px;accent-color:var(--cyan)}.fxn{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxa{color:var(--muted);font-weight:400}
+.fxe .sm,.fxp .sm{padding:2px 8px;border-radius:7px;background:var(--panel);border:1px solid var(--border);font-size:12px}.fxe .sm:hover:not(:disabled){border-color:var(--cyan)}.fxe .sm:disabled{opacity:.35;cursor:default}.fxe .sm.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+.fxps{display:flex;flex-direction:column;gap:4px}.fxp{display:grid;grid-template-columns:minmax(120px,40%) 1fr 52px auto;align-items:center;gap:7px;font-size:12.5px}.fxp label{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxp input[type=range]{width:100%;accent-color:var(--cyan)}.fxv{text-align:right;font-variant-numeric:tabular-nums;color:var(--txt2)}
+.fxadd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fxadd label{color:var(--muted);font-size:12.5px}.fxadd select{flex:1;min-width:160px}
+#fx footer,#cp footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);align-items:center}#fxClear.arm,#cpClear.arm{border-color:var(--bad);color:var(--bad);background:#2a1214}
+#mid{flex:1;min-height:0;display:flex}#mid>#scroll{flex:1;min-width:0}
+#bComp.has{border-color:var(--cyan);color:var(--cyan)}#bComp.has:not(.on){border-style:dashed}#bComp.on{background:#0f2330}
+#bBrowser[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#0f2330}
+#brw{flex:none;width:280px;display:flex;flex-direction:column;border-left:1px solid var(--border);background:var(--panel);min-height:0}#brw[hidden]{display:none}
+#brw .bt{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--border)}#brw .bt button{padding:6px 10px;border-radius:8px 8px 0 0;font-size:13px;color:var(--muted);border:1px solid transparent;border-bottom:0}#brw .bt button[aria-selected=true]{color:var(--fg);background:var(--panel2);border-color:var(--border)}
+#brw .bb{padding:8px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+#brwQ{padding:6px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);width:100%}
+#brw .bto{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}#brwTo{flex:1;min-width:0}
+#brwList{flex:1;min-height:0;overflow:auto;padding:6px 10px 10px;scrollbar-width:thin}
+#brwList h3{margin:10px 0 4px;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+#brwList .bi{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:6px 9px;margin:2px 0;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:13px;cursor:grab}
+#brwList .bi:hover,#brwList .bi:focus-visible{border-color:var(--cyan)}#brwList .bi small{margin-left:auto;color:var(--muted);font-size:11px}
+#brwSrcList{flex:1;min-height:0;overflow:auto;padding:6px 10px 10px;scrollbar-width:thin}#brwSrcList h3{margin:10px 0 4px;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+#brwSrcList .bi{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:6px 9px;margin:2px 0;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:13px;cursor:grab}#brwSrcList .bi:hover,#brwSrcList .bi:focus-visible{border-color:var(--cyan)}
+#brwSrcList .bi i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #fff4}#brwColRow{gap:8px}#brwColRow[hidden],#brwCamRow[hidden],#brwFileRow[hidden]{display:none}#brwCamScan,#brwFileAdd,#brwFolderAdd{padding:5px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:12.5px}#brwFileRow{gap:6px;flex-wrap:wrap}#brwSrcList .bi.lost{opacity:.5;cursor:not-allowed}#brwSrc.dropfile #brwSrcList{outline:2px dashed var(--cyan);outline-offset:-4px}#brwColPick{width:40px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:none}#brwColAdd{padding:5px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-size:12.5px}
+#brwSrcHint{color:var(--dim);font-size:11.5px;line-height:1.4;padding:8px 10px;border-top:1px solid var(--border)}
+#brwEmpty{color:var(--dim);font-size:12.5px;padding:10px 2px}#brwHint{color:var(--dim);font-size:11.5px;line-height:1.4;padding:8px 10px;border-top:1px solid var(--border)}
+.lh.dropok{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan) inset}.lh.dropno{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad) inset}
 </style>
 </head>
 <body>
@@ -119,6 +154,8 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <button id="bDeckAdd" class="tbtn nav" title="Thêm một bộ mới (tối đa 6 bộ)">＋ Bộ</button>
     <button id="bColAdd" class="tbtn nav" title="Thêm một cột vào bộ đang chọn (mặc định 6 cột, tối đa 16 cột). Cột mới nằm bên phải, trống.">＋ Cột</button>
     <button id="bLayerAdd" class="tbtn nav" title="Thêm một lớp mới lên trên cùng (tối đa 8 lớp). Chuột phải vào tên lớp để đổi tên, nhân bản, đưa ra trước/sau, khoá hoặc xoá.">＋ Thêm Layer</button>
+    <button id="bMapOpen" class="tbtn nav" title="Mở hộp Mapping: vị trí, kích thước, xoay, 4 góc, cắt mép, bo góc, viền màu của từng lớp. Mở sẵn lớp đang có Mapping (nếu không có thì lớp trên cùng). Chọn lớp khác ngay trong hộp.">▭ Mapping</button>
+    <button id="bLibOpen" class="tbtn nav" title="Mở Thư viện Video &amp; Nhóm: kho video, hình ảnh, chia nhóm, tìm theo tên không dấu.">▤ Thư viện</button>
     <span class="gap"></span>
     <button id="bStopAll" class="tbtn danger nav" title="Xoá hết (Clear all): dừng mọi lớp đang chạy trong SMIX và huỷ lệnh đang chờ nhịp">■ Dừng hết</button>
     <span class="gap"></span>
@@ -129,6 +166,8 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <div id="fpsBox" title="Số hình mỗi giây mà màn LED đang vẽ thật. Chỉ đo khi có video đang chạy; chưa đo được thì hiện —.">
       <b>FPS</b><span id="fpsVal">—</span>
     </div>
+    <button id="bComp" class="tbtn nav" aria-haspopup="dialog" title="Composition effects: chưa có hiệu ứng – bấm để thêm (áp lên hình đã trộn của mọi lớp)"><span id="bCompT">✦ FX tổng 0/8</span></button>
+    <button id="bBrowser" class="tbtn nav" aria-pressed="false" aria-controls="brw" title="Mở/đóng bảng Browser bên phải: thư viện hiệu ứng video (Effects). Kéo hiệu ứng thả vào tên lớp để thêm.">▦ Browser</button>
     <button id="bSettings" class="tbtn nav" title="Mở cửa sổ Cài đặt: kích thước đầu ra, cánh gà, Mapping, phím tắt, giao diện, thông tin...">⚙ Cài đặt</button>
     <span class="grow"></span>
     <span id="hintbar">Bấm ô = chạy trên lớp · bấm tên cột = chạy cả cột · chuột phải hoặc F2 = đổi clip · Delete = xoá ô · chuột phải tên lớp = menu lớp</span>
@@ -165,7 +204,31 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <span id="masterPc" class="unit">100%</span>
     <span id="beatTxt" role="status"></span>
   </div>
+  <div id="mid">
   <div id="scroll"><div id="mx" role="grid" aria-label="Ma trận lớp và cột"></div></div>
+  <aside id="brw" aria-label="Browser" hidden>
+    <div class="bt" role="tablist" aria-label="Thư viện"><button type="button" id="brwTabFx" class="nav" role="tab" aria-selected="true" aria-controls="brwFx">Effects</button><button type="button" id="brwTabGen" class="nav" role="tab" aria-selected="false" aria-controls="brwSrc">Generators</button><button type="button" id="brwTabSrc" class="nav" role="tab" aria-selected="false" aria-controls="brwSrc">Sources</button><button type="button" id="brwTabCol" class="nav" role="tab" aria-selected="false" aria-controls="brwSrc">Colors</button><button type="button" id="brwTabFile" class="nav" role="tab" aria-selected="false" aria-controls="brwSrc">Files</button></div>
+    <div id="brwFx" role="tabpanel" aria-labelledby="brwTabFx" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="bb">
+        <input id="brwQ" class="nav" type="search" placeholder="Tìm hiệu ứng (gõ không dấu cũng được)" aria-label="Tìm hiệu ứng" autocomplete="off">
+        <div class="bto"><label for="brwTo">Enter / nhấp đúp thêm vào</label><select id="brwTo" class="nav" title="Lớp nhận hiệu ứng khi nhấn Enter hoặc nhấp đúp vào một hiệu ứng"></select></div>
+      </div>
+      <div id="brwList" role="list" aria-label="Danh sách hiệu ứng"></div>
+      <div id="brwHint">Kéo hiệu ứng thả vào <b>tên lớp</b> bên trái để thêm vào cuối chuỗi (tối đa 4/lớp). Bấm nút <b>V</b> của lớp để chỉnh tham số.</div>
+    </div>
+    <div id="brwSrc" role="tabpanel" aria-labelledby="brwTabGen" style="display:none;flex-direction:column;flex:1;min-height:0">
+      <div class="bb">
+        <input id="brwSrcQ" class="nav" type="search" placeholder="Tìm nền động (gõ không dấu cũng được)" aria-label="Tìm trong tab" autocomplete="off">
+        <div id="brwCamRow" class="bto" hidden><button type="button" id="brwCamScan" class="nav" title="Liệt kê camera đang cắm (có thể hiện hộp xin quyền camera một lần)">Quét camera</button></div>
+        <div id="brwFileRow" class="bto" hidden><button type="button" id="brwFileAdd" class="nav" title="Chọn video / hình từ máy, thêm vào Thư viện Video &amp; Nhóm">＋ Nạp video/ảnh…</button><button type="button" id="brwFolderAdd" class="nav" title="Chọn một thư mục (dò cả thư mục con)">＋ Thư mục…</button></div>
+        <div id="brwColRow" class="bto" hidden><input id="brwColPick" class="nav" type="color" value="#ff00aa" aria-label="Chọn màu"><button type="button" id="brwColAdd" class="nav" title="Đưa màu đang chọn vào lớp chọn ở ô «Đưa vào lớp»">Thêm màu này</button></div>
+        <div class="bto"><label for="brwSrcTo">Nhấp đúp / Enter đưa vào lớp</label><select id="brwSrcTo" class="nav" title="Lớp nhận nguồn khi nhấn Enter hoặc nhấp đúp: vào ô TRỐNG đầu tiên của lớp"></select></div>
+      </div>
+      <div id="brwSrcList" role="list" aria-label="Danh sách nguồn"></div>
+      <div id="brwSrcHint">Kéo mục thả vào <b>một ô</b> của ma trận, hoặc nhấp đúp để đưa vào ô trống đầu tiên của lớp đã chọn. Clip mới nằm trong lưới clip (dùng lại nếu đã có). Tab <b>Files</b>: thả file từ Explorer vào đây để nạp.</div>
+    </div>
+  </aside>
+  </div>
   <div id="status" role="status"><span id="stMain"></span><span id="stRun"></span><span id="stFps"></span><span id="stWarn" class="warnx"></span></div>
 </div>
 <div id="lpWrap" hidden>
@@ -187,7 +250,7 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
         <select id="lpZone" class="nav" title="Lớp này chỉ chiếu trong vùng đã chọn của Map LED"></select>
         <div class="hint" id="lpZoneHint"></div></div>
     </div>
-    <footer><button id="lpClose" class="tbtn nav" title="Đóng (Escape)">Đóng</button></footer>
+    <footer><button id="lpMapWin" class="tbtn nav" title="Mở hộp Mapping của lớp: vị trí, kích thước, xoay, căn trong khung LED">▭ Mapping chi tiết…</button><span style="flex:1"></span><button id="lpClose" class="tbtn nav" title="Đóng (Escape)">Đóng</button></footer>
   </div>
 </div>
 <div id="pickWrap" hidden>
@@ -207,9 +270,9 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
 </div>
 <div id="lmenu" role="menu" aria-label="Menu lớp" hidden>
   <div class="mh" id="lmTitle"></div>
-  <button type="button" class="mi nav" role="menuitem" id="lmMap" data-act="map" title="Mở ⚙ của lớp: chế độ trộn, bus A/B, vùng LED (hộp Mapping đầy đủ sẽ có ở U6)">▭ Mapping layer này…</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmMap" data-act="map" title="Mở hộp Mapping của lớp này: vị trí, kích thước, xoay, 4 góc, cắt mép, bo góc, viền màu, vùng nguồn">▭ Mapping layer này…</button>
   <button type="button" class="mi nav" role="menuitem" id="lmHide" data-act="hide" title="Ẩn lớp khỏi màn LED (clip vẫn giữ)">◌ Ẩn trên Output</button>
-  <button type="button" class="mi nav" role="menuitem" id="lmWing" data-act="wing" disabled title="Chế độ cánh gà làm ở bước U5 — chưa dùng được">▤ Là cánh gà (sắp có)</button>
+  <button type="button" class="mi nav" role="menuitem" id="lmWing" data-act="wing" title="Đánh dấu lớp là «cánh gà» (hiện hình lên một vùng LED của cánh). Cách các cánh dùng hình chọn ở Cài đặt → Chế độ cánh gà.">▤ Là cánh gà</button>
   <div class="sep" role="separator"></div>
   <button type="button" class="mi nav" role="menuitem" id="lmRename" data-act="rename" title="Đổi tên lớp (tối đa 16 ký tự)">✎ Đổi tên…</button>
   <button type="button" class="mi nav" role="menuitem" id="lmDup" data-act="dup" title="Tạo lớp mới ngay trên lớp này, sao cả clip ở các ô (mọi bộ)">⧉ Nhân bản thành lớp mới</button>
@@ -226,6 +289,41 @@ select{padding:5px 9px;border-radius:8px;background:var(--panel2);border:1px sol
     <footer><button id="dlgNo" class="tbtn nav" title="Huỷ (Escape)">Huỷ</button><button id="dlgOk" class="tbtn nav" title="Đồng ý (Enter)">OK</button></footer>
   </div>
 </div>
+<div id="fxWrap" hidden>
+  <div id="fx" role="dialog" aria-modal="true" aria-labelledby="fxTitle">
+    <header><h2 id="fxTitle">Video FX</h2><span id="fxCount"></span></header>
+    <div class="body">
+      <div id="fxNote" role="status"></div>
+      <div id="fxList" aria-label="Hiệu ứng của lớp (chạy từ trên xuống)"></div>
+      <div class="fxadd"><label for="fxAddSel">Thêm hiệu ứng</label><select id="fxAddSel" class="nav" title="Chọn hiệu ứng để thêm vào cuối chuỗi của lớp"></select><button id="fxAdd" type="button" class="tbtn nav">＋ Thêm</button></div>
+      <div class="hint" style="color:var(--dim);font-size:12px">Clip đang bật Tách phông thì ưu tiên tách phông, không áp Video FX. Hiệu ứng tự lưu vào SMIX và dự án.</div>
+    </div>
+    <footer><button id="fxClear" type="button" class="tbtn danger nav" title="Gỡ mọi hiệu ứng của lớp (bấm hai lần)">Xoá hết</button><span style="flex:1"></span><button id="fxClose" type="button" class="tbtn nav" title="Đóng (Escape)">Xong</button></footer>
+  </div>
+</div>
+<div id="cpWrap" hidden>
+  <div id="cp" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+    <header><h2 id="cpTitle">Composition effects</h2><span id="cpCount"></span></header>
+    <div class="body">
+      <div id="cpNote" role="status"></div>
+      <div id="cpBudget" role="status"></div>
+      <div id="cpList" aria-label="Hiệu ứng toàn composition (chạy từ trên xuống)"></div>
+      <div class="fxadd"><label for="cpAddSel">Thêm hiệu ứng</label><select id="cpAddSel" class="nav" title="Chọn hiệu ứng Màu để thêm vào cuối chuỗi"></select><button id="cpAdd" type="button" class="tbtn nav">＋ Thêm</button></div>
+      <div class="hint" style="color:var(--dim);font-size:12px">Áp lên hình đã trộn của TẤT CẢ lớp (sau độ mờ, chế độ trộn và Master), ngoài Video FX riêng từng lớp. Chỉ nhóm Màu; hiệu ứng Biến dạng dùng cho từng lớp (nút V). Tự lưu vào SMIX và dự án.</div>
+    </div>
+    <footer><button id="cpClear" type="button" class="tbtn danger nav" title="Gỡ mọi hiệu ứng toàn composition (bấm hai lần)">Xoá hết</button><span style="flex:1"></span><button id="cpClose" type="button" class="tbtn nav" title="Đóng (Escape)">Xong</button></footer>
+  </div>
+</div>
 <script src="kmix.js"></script>
+<script src="vfx.js"></script>
+<script src="vfx-color.js"></script>
+<script src="vfx-distort-a.js"></script>
+<script src="vfx-distort-b.js"></script>
+<script src="vfx-comp.js"></script>
+ <script src="vfx-budget.js"></script>
+<script src="vfxpanel-core.js"></script>
+<script src="kmixfx.js"></script>
+<script src="kmixbrowser.js"></script>
+<script src="kmixcomp.js"></script>
 </body>
 </html>

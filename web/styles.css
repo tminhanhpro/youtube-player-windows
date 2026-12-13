@@ -416,3 +416,19 @@ body.m-karaoke :is(.led-only,.full-only,.kmix-only),body.m-full .kmix-only,body.
 .lslot.sent{animation:rpop .4s ease-out}
 @media (prefers-reduced-motion: reduce){.lslot.sent{animation:none}}
 #sheet-led .lk{min-height:64px;font-size:20px}
+
+/* U13.2c — «Đã hát» (điện thoại: chỉ xem + thêm lại; .led-only nên ẩn ở KARAOKE) */
+.sung-open{display:block;width:100%;margin:14px 0 8px;min-height:50px;border:0;border-radius:12px;background:var(--line);color:var(--fg);font-weight:700;font-size:calc(16px * var(--fs))}
+.sung-open[aria-expanded=true]{outline:2px solid var(--accent)}
+.sung-row{cursor:pointer}
+.sung-row .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* U19.2d — Chat trên điện thoại (chỉ FULL/SMIX) */
+.chatfab{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));min-width:52px;height:52px;border-radius:26px;border:0;background:var(--accent);color:#fff;font-size:20px;z-index:60}
+.chatbox{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.chatbox[hidden]{display:none}
+.chatlist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.chatmsg{max-width:82%;padding:6px 10px;border-radius:12px;background:var(--card);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.chatmsg.phone{align-self:flex-end;border:1px solid var(--accent)}
+.chatrow{display:flex;gap:8px}
+.chatrow input{flex:1;min-width:0;font-size:16px;padding:10px}

@@ -29,10 +29,25 @@ bridge.on('kmix-fps-watch', on => fpsWatch(on === true));
 bridge.on('kmix-transport', c => kx.command(c));
 let tpT = null;
 bridge.on('kmix-tp-watch', on => { if (on === true) { if (!tpT) tpT = setInterval(() => bridge.send('kmix-tp', kx.transportInfo()), 500); } else { clearInterval(tpT); tpT = null; } });
+// U11.1: lớp phủ LED FX trên Program (main giữ trạng thái, đây chỉ vẽ ≤ 30 khung/giây). Blackout/Màn chờ/Test che và tạm dừng vẽ; FTB nằm trên nên tự che.
+const fxov = window.createFxOverlay($('fxovbox'), { fx: window.ytpFx, fpsCap: 30 });
+const fxbd = window.createFxOverlay($('fxbdbox'), { fx: window.ytpFx, fpsCap: 30 });   // U11.9: lớp phủ VIỀN riêng (gói 'fxbd'), cùng cách vẽ, trên LED Effect
+bridge.on('fxov', st => fxov.apply(st));
+bridge.on('fxbd', st => fxbd.apply(st));
+const fxsc = window.createFxOverlay($('fxscbox'), { fx: window.ytpFx, fpsCap: 30 });   // U11.10: lớp «Hiệu ứng màn»
+bridge.on('fxsc', st => fxsc.apply(st));
+bridge.on('player', c => { if (c && c.type === 'screen') fxov.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });
+bridge.on('player', c => { if (c && c.type === 'screen') fxbd.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });   // U11.9: viền cũng bị che
+bridge.call('fxovGet').then(st => fxov.apply(st), () => {});   // cửa sổ vừa mở: phủ lại hiệu ứng đang chạy
+bridge.call('fxbdGet').then(st => fxbd.apply(st), () => {});
+bridge.call('fxscGet').then(st => fxsc.apply(st), () => {});
+bridge.on('player', c => { if (c && c.type === 'screen') fxsc.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });
 bridge.on('player', c => { if (c && c.type === 'screen') kx.setScreenHidden(c.mode === 'BLACK' || c.mode === 'STANDBY' || c.mode === 'TEST'); });   // như hộp clip: màn đen/chờ/TEST che các lớp, clip vẫn chạy bên dưới   // GĐ17.5: màn TEST sạch, không có hiệu ứng cổ vũ/chữ chạy đè lên mẫu
 // Khung LED (GĐ17.3): canvas Tự động (cả cửa sổ) hoặc đúng W×H điểm ảnh sát góc trên-trái; main gửi 'led-output' khi đổi cài đặt và khi cửa sổ vừa mở. Chỉ đổi kích thước #stage.
-const stage = window.createStage($('stage'), () => window.devicePixelRatio);
-bridge.on('led-output', i => { stage.apply(i && i.effective); led.mixer().setZones(i && i.effective); kx.setZones(i && i.effective); });   // 17.4: vùng cho các lớp clip
+const stage = window.createStage($('stage'), () => window.devicePixelRatio, () => ({ w: window.innerWidth, h: window.innerHeight }));
+// U6.3: lưới căn chỉnh do hộp Mapping bật/tắt (bật/tắt trực tiếp qua 'layermap-grid'; lúc cửa sổ vừa mở thì lấy từ gói 'led-output' — TV không gọi thêm lệnh nào). Chỉ là lớp vẽ phủ, tự tắt khi đóng hộp Mapping.
+bridge.on('layermap-grid', on => { $('lmgrid').hidden = !on; });
+bridge.on('led-output', i => { $('lmgrid').hidden = !(i && i.lmGrid); stage.apply(i && i.effective); led.mixer().setZones(i && i.effective); kx.setZones(i && i.effective); });   // 17.4: vùng cho các lớp clip
 
 // hiệu ứng cổ vũ + tin nhắn chạy phủ lên video
 const fx = window.createFx($('fx'));

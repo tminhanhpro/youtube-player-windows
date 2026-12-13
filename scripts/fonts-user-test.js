@@ -1,0 +1,18 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { createFontStore } = require('../main/fontstore');
+const T = require('../main/templates');
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'font-'));
+const src = path.join(__dirname, '..', 'renderer', 'fonts');
+const woff = path.join(src, fs.readdirSync(src).find(f => f.endsWith('.woff')));
+const s = createFontStore(path.join(d, 'fonts'));
+const r = s.add(woff);
+assert(r.ok && /^U_[0-9a-f]{10}$/.test(r.font.id));
+assert(s.add(woff).ok && s.list().length === 1, 'trùng thì không thêm');
+assert(fs.readFileSync(path.join(d, 'fonts', 'user.css'), 'utf8').includes(r.font.id));
+fs.writeFileSync(path.join(d, 'bad.ttf'), 'khong phai font');
+assert(!s.add(path.join(d, 'bad.ttf')).ok);
+assert(!s.add(path.join(d, 'none.ttf')).ok);
+assert(T.isFont(r.font.id) && T.isFont('Lobster') && !T.isFont('U_../x'));
+fs.rmSync(d, { recursive: true, force: true });
+console.log('fonts-user-test OK');

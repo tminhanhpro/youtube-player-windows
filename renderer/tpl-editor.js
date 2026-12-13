@@ -14,7 +14,7 @@ const bridge = window.ytp;
 const $ = id => document.getElementById(id);
 const E = window.TplEdit;
 
-const S = { list: null, id: null, draft: null, scene: 0, sel: null, filled: false, tok: 0, dirty: false, drag: null, edit: null, pending: null, base: '', hist: window.TplEdit.createHistory(50), play: null, timeScale: 1, baseName: '', delPending: null, saving: false, exporting: false, staging: false, ledArm: null, standby: false };
+const S = { list: null, grp: 'all', id: null, draft: null, scene: 0, sel: null, filled: false, tok: 0, dirty: false, drag: null, edit: null, pending: null, base: '', baseAmb: 'null', hist: window.TplEdit.createHistory(50), play: null, timeScale: 1, baseName: '', delPending: null, saving: false, exporting: false, staging: false, ledArm: null, standby: false };
 const tp = window.createTpl($('stage'), { loop: false, animate: false });   // loop:false: soạn thì đứng yên ở cảnh đang chọn
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -58,11 +58,11 @@ function syncSel() {
 const nodeOf = id => { const sc = tp.stage.children[S.scene]; return sc ? [...sc.children].find(n => n.dataset.id === id) || null : null; };
 function markDirty() { S.dirty = true; drawStatus(); }
 /** Có khác bản đã mở/đã lưu không (cảnh hoặc tên). Hoàn tác hết về bản gốc thì hết nhãn "đã sửa". */
-function recomputeDirty() { S.dirty = JSON.stringify(S.draft.scenes) !== S.base || S.draft.name !== S.baseName; }
+function recomputeDirty() { S.dirty = JSON.stringify(S.draft.scenes) !== S.base || S.draft.name !== S.baseName || JSON.stringify(S.draft.ambient || null) !== S.baseAmb; }   // U12.4b.c: + nền động
 
 // ---------------------------------------------------------------- hoàn tác / làm lại (16.7d)
 // Mỗi bước = ảnh chụp các cảnh + cảnh đang xem + lớp đang chọn, chụp NGAY TRƯỚC khi sửa. Mẫu ≤ 40 lớp nên 50 ảnh chụp chỉ vài trăm KB.
-const snap = () => JSON.stringify({ scenes: S.draft.scenes, scene: S.scene, sel: S.sel });
+const snap = () => JSON.stringify({ scenes: S.draft.scenes, scene: S.scene, sel: S.sel, amb: S.draft.ambient || null });   // U12.4b.c: nền động cũng hoàn tác được
 function rec(label, key) { if (!S.draft) return; S.hist.record(snap(), label, key, Date.now()); drawHist(); }
 function drawHist() {
   $('hUndo').disabled = !S.hist.canUndo(); $('hRedo').disabled = !S.hist.canRedo();
@@ -76,6 +76,7 @@ async function travel(dir) {
   if (!e) { say(dir < 0 ? 'Không còn gì để hoàn tác.' : 'Không còn gì để làm lại.'); drawHist(); return; }
   const o = JSON.parse(e.state);
   S.draft.scenes = o.scenes; S.scene = Math.max(0, Math.min(o.scene, o.scenes.length - 1));
+  if (o.amb) S.draft.ambient = o.amb; else delete S.draft.ambient;
   S.sel = curLayers().some(l => l.id === o.sel) ? o.sel : null;
   recomputeDirty();
   drawHist(); drawScenes(); drawLayers();
@@ -206,6 +207,15 @@ function duplicateSel() {
   L.splice(i + 1, 0, c); S.sel = c.id; markDirty(); drawLayers();
   redraw().then(() => say('Đã nhân bản: ' + layerName(c) + ' (bản sao nằm ngay trên lớp gốc, dời xuống-phải một chút).'));
 }
+function addText(nested) {
+  if (S.play || !S.draft) return;
+  const L = curLayers(), add = E.textLayers(nested, L.map(l => l.id));
+  if (E.countLayers(S.draft) + add.length > maxLayers()) { say('Mẫu chỉ chứa tối đa ' + maxLayers() + ' lớp (tính cả các cảnh). Xoá bớt rồi thử lại.', true); return; }
+  endEdit(true);
+  rec(nested ? 'thêm chữ lồng' : 'thêm chữ');
+  L.push(...add); S.sel = add[add.length - 1].id; markDirty(); drawLayers();
+  redraw().then(() => say(nested ? 'Đã thêm chữ lồng (2 lớp). Sửa chữ ở từng lớp bằng nhấp đúp.' : 'Đã thêm chữ. Nhấp đúp để sửa.'));
+}
 function removeSel() {
   if (S.play) return;
   const lay = curLayers().find(l => l.id === S.sel); if (!lay) return;
@@ -218,10 +228,12 @@ const keepFocus = () => $('hit').focus({ preventScroll: true });
 $('lUp').onclick = () => { reorderSel('up'); keepFocus(); };
 $('lDown').onclick = () => { reorderSel('down'); keepFocus(); };
 $('lDup').onclick = () => { duplicateSel(); keepFocus(); };
+$('lAdd').onclick = () => { addText(false); keepFocus(); };
+$('lNest').onclick = () => { addText(true); keepFocus(); };
 $('lDel').onclick = () => { removeSel(); keepFocus(); };
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || S.drag || S.edit || S.play || e.altKey) return;
-  const t = e.target; if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
+  const t = e.target; if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); travel(e.shiftKey ? 1 : -1); return; }
   if (mod && !e.shiftKey && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); travel(1); return; }
@@ -371,7 +383,7 @@ async function saveCmd(asNew) {
   if (!name) { say('Tên mẫu không được để trống.', true); return; }
   S.saving = true; drawSaveBar();
   let r = null;
-  try { r = await bridge.call('tplUserSave', [{ id: copy ? 'moi' : d.id, name, group: d.builtin || asNew ? 'Của tôi' : d.group, bg: d.bg, scenes: d.scenes }]); } catch (e) { r = null; }
+  try { r = await bridge.call('tplUserSave', [{ id: copy ? 'moi' : d.id, name, group: d.builtin || asNew ? 'Của tôi' : d.group, bg: d.bg, ...(d.ambient ? { ambient: d.ambient } : {}), scenes: d.scenes }]); } catch (e) { r = null; }
   S.saving = false;
   if (!r || !r.template) {
     drawSaveBar();
@@ -380,7 +392,7 @@ async function saveCmd(asNew) {
   }
   const t = r.template;
   try { S.list = await bridge.call('tplList'); } catch (e) { /* giữ danh sách cũ */ }
-  S.id = t.id; S.draft = t; S.base = JSON.stringify(t.scenes); S.baseName = t.name; S.dirty = false; S.delPending = null; disarmLed();
+  S.id = t.id; S.draft = t; S.base = JSON.stringify(t.scenes); S.baseAmb = JSON.stringify(t.ambient || null); S.baseName = t.name; S.dirty = false; S.delPending = null; disarmLed();
   S.scene = Math.max(0, Math.min(S.scene, t.scenes.length - 1)); if (!curLayers().some(l => l.id === S.sel)) S.sel = null;
   drawList(); drawScenes(); drawLayers(); drawSaveBar(); await redraw();
   say('Đã lưu "' + t.name + '" vào Mẫu của tôi' + (copy ? ' (bản mới' + (d.builtin ? '; mẫu có sẵn vẫn nguyên' : '') + ')' : '') + '. Mẫu này đã có trong danh sách bên trái.');
@@ -409,7 +421,7 @@ async function exportPng() {
   S.exporting = true; $('sPng').disabled = true; const idx = S.scene, d = S.draft;
   say('Đang chọn nơi lưu ảnh cảnh ' + (idx + 1) + '…');
   let r = null;
-  try { r = await bridge.call('tplExportPng', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, scenes: d.scenes }, idx]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
+  try { r = await bridge.call('tplExportPng', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, ...(d.ambient ? { ambient: d.ambient } : {}), scenes: d.scenes }, idx]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
   S.exporting = false; $('sPng').disabled = false;
   if (r && r.ok) { say('Đã xuất ảnh ' + r.w + '×' + r.h + ' (cảnh ' + (idx + 1) + ', chữ đã điền theo Thông tin lễ cưới): ' + r.path); return; }
   const why = r && r.reason;
@@ -428,7 +440,7 @@ async function toPreview() {
   endEdit(true);
   S.staging = true; $('sPrev').disabled = true; const d = S.draft;
   let r = null;
-  try { r = await bridge.call('tplToPreview', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
+  try { r = await bridge.call('tplToPreview', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, ...(d.ambient ? { ambient: d.ambient } : {}), scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
   S.staging = false; $('sPrev').disabled = false;
   if (r && r.ok) { say('Đã đưa \"' + (r.name || d.name) + '\" lên Preview của Bàn LED (' + d.scenes.length + ' cảnh, tự lặp). Chưa lên màn hình LED: bấm CUT hoặc FADE ở Bàn LED khi cần.'); return; }
   const why = r && r.reason;
@@ -451,7 +463,7 @@ async function toLed() {
   disarmLed(); endEdit(true);
   S.staging = true; $('sLed').disabled = true; $('sPrev').disabled = true; const d = S.draft;
   let r = null;
-  try { r = await bridge.call('tplToLed', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
+  try { r = await bridge.call('tplToLed', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, ...(d.ambient ? { ambient: d.ambient } : {}), scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
   S.staging = false; $('sLed').disabled = false; $('sPrev').disabled = false;
   if (r && r.ok) {
     const warn = r.screen === 'BLACK' ? ' Lưu ý: màn hình đang ở chế độ TỐI ĐEN nên chưa thấy gì.' : r.screen === 'STANDBY' ? ' Lưu ý: màn hình đang ở chế độ MÀN CHỜ nên chưa thấy mẫu.' : r.ftb ? ' Lưu ý: Fade To Black đang bật nên màn LED đang tối.' : '';
@@ -471,7 +483,7 @@ async function toStandby() {
   endEdit(true); disarmLed();
   S.staging = true; $('sStandby').disabled = true; const d = S.draft;
   let r = null;
-  try { r = await bridge.call('tplToStandby', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
+  try { r = await bridge.call('tplToStandby', [{ id: d.id, name: d.name, group: d.group, bg: d.bg, ...(d.ambient ? { ambient: d.ambient } : {}), scenes: d.scenes }]); } catch (e) { r = { ok: false, reason: 'ERR' }; }
   S.staging = false; $('sStandby').disabled = false;
   if (r && r.ok) {
     say('Đã đặt \"' + (r.name || d.name) + '\" làm màn chờ' + (r.screen === 'STANDBY' ? ': màn hình đang ở chế độ màn chờ nên đã đổi ngay.' : '. Bấm nút Màn chờ ở điều khiển màn hình để hiện; bỏ bằng \"Bỏ video/hình chờ\".')); return;
@@ -514,23 +526,32 @@ $('tedit').addEventListener('blur', () => endEdit(true));
 
 // ---------------------------------------------------------------- các bảng
 function drawList() {
-  const box = $('list'); box.textContent = '';
+  const box = $('litems'), sel = $('grpSel'); box.textContent = '';
   const L = S.list;
-  if (!L) { box.appendChild(el('div', 'empty', 'Đang nạp danh sách mẫu…')); return; }
+  if (!L) { sel.textContent = ''; sel.disabled = true; box.appendChild(el('div', 'empty', 'Đang nạp danh sách mẫu…')); return; }
+  // U12.13a: ô chọn nhóm «Tất cả (n)» + từng nhóm + «Mẫu của tôi»; nhóm biến mất (xoá hết mẫu của tôi…) thì về Tất cả
+  S.grp = TplFilter.valid(L, S.grp);
+  sel.textContent = ''; sel.disabled = false;
+  for (const o of TplFilter.options(L)) { const op = el('option', '', o.label); op.value = o.key; sel.appendChild(op); }
+  sel.value = S.grp;
   const add = (t, builtin) => {
     const b = el('button', 'item' + (t.id === S.id ? ' sel' : '')); b.type = 'button'; b.dataset.id = t.id; b.dataset.builtin = builtin ? '1' : '';
     b.title = t.name + ' · ' + t.scenes + ' cảnh, ' + t.layers + ' lớp'; b.setAttribute('aria-current', t.id === S.id ? 'true' : 'false');
     b.appendChild(el('span', '', t.name)); b.onclick = () => openGuarded(t.id); return b;
   };
-  const groups = [];
-  for (const t of L.builtin) { let g = groups.find(x => x.name === t.group); if (!g) groups.push(g = { name: t.group, items: [] }); g.items.push(t); }
-  box.appendChild(el('h2', '', 'MẪU CÓ SẴN'));
-  for (const g of groups) { box.appendChild(el('h2', '', g.name.toUpperCase())); for (const t of g.items) box.appendChild(add(t, true)); }
-  if (!groups.length) box.appendChild(el('div', 'empty', 'Chưa có mẫu có sẵn.'));
-  box.appendChild(el('h2', '', 'MẪU CỦA TÔI'));
-  for (const t of L.user) box.appendChild(add(t, false));
-  if (!L.user.length) box.appendChild(el('div', 'empty', 'Chưa có mẫu của bạn.'));
+  const v = TplFilter.apply(L, S.grp);
+  if (v.showBuiltin) {
+    if (S.grp === TplFilter.ALL) box.appendChild(el('h2', '', 'MẪU CÓ SẴN'));
+    for (const g of v.groups) { box.appendChild(el('h2', '', g.name.toUpperCase())); for (const t of g.items) box.appendChild(add(t, true)); }
+    if (!v.groups.length) box.appendChild(el('div', 'empty', 'Chưa có mẫu có sẵn.'));
+  }
+  if (v.showUser) {
+    box.appendChild(el('h2', '', 'MẪU CỦA TÔI'));
+    for (const t of v.user) box.appendChild(add(t, false));
+    if (!v.user.length) box.appendChild(el('div', 'empty', 'Chưa có mẫu của bạn.'));
+  }
 }
+$('grpSel').addEventListener('change', () => { S.grp = $('grpSel').value; drawList(); const on = $('litems').querySelector('.item.sel'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' }); });
 
 function drawScenes() {
   const box = $('scenes'); box.textContent = '';
@@ -568,7 +589,7 @@ function drawLayers() {
 /** Nút Lên/Xuống/Nhân bản/Xoá: chỉ bấm được khi có lớp đang chọn (Lên tắt ở lớp trên cùng, Xuống tắt ở lớp dưới cùng). */
 function drawTools() {
   const L = curLayers(), i = S.sel ? L.findIndex(l => l.id === S.sel) : -1;
-  $('lUp').disabled = i < 0 || i >= L.length - 1; $('lDown').disabled = i <= 0; $('lDup').disabled = i < 0; $('lDel').disabled = i < 0;
+  $('lUp').disabled = i < 0 || i >= L.length - 1; $('lDown').disabled = i <= 0; $('lDup').disabled = i < 0; $('lDel').disabled = i < 0; $('lAdd').disabled = $('lNest').disabled = !S.draft || !!S.play;
 }
 
 function drawStatus() {
@@ -591,7 +612,7 @@ async function loadTemplate(id) {
   let t = null;
   try { t = await bridge.call('tplGet', [id]); } catch (e) { t = null; }
   if (!t) { say('Không mở được mẫu này.', true); return; }
-  S.id = t.id; S.draft = t; S.scene = 0; S.sel = null; S.dirty = false; S.base = JSON.stringify(t.scenes); S.baseName = t.name; S.delPending = null; disarmLed(); S.hist.clear(); drawHist(); drawSaveBar();
+  S.id = t.id; S.draft = t; S.scene = 0; S.sel = null; S.dirty = false; S.base = JSON.stringify(t.scenes); S.baseAmb = JSON.stringify(t.ambient || null); S.baseName = t.name; S.delPending = null; disarmLed(); S.hist.clear(); drawHist(); drawSaveBar();
   drawList(); drawScenes(); drawLayers();
   await redraw();
 }

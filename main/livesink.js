@@ -1,7 +1,7 @@
 'use strict';
 /**
  * GĐ21P.3 — BỘ PHÁT TRỰC TIẾP (phía main). Chạy MỘT tiến trình ffmpeg (dòng lệnh do `livecmd.prepare` dựng), nhận từng mảnh WebM từ bảng điều khiển
- * và đẩy thẳng vào stdin của ffmpeg; ffmpeg mã hoá H.264/AAC rồi phát lên YouTube. Không giữ video trong RAM (chỉ mảnh đang đẩy).
+ * và đẩy thẳng vào stdin của ffmpeg; ffmpeg mã hoá H.264/AAC rồi phát lên đích đã chọn (YouTube / Facebook / RTMP khác). Không giữ video trong RAM (chỉ mảnh đang đẩy).
  *
  * Không dùng Electron/child_process trực tiếp: mọi thứ ngoài truyền vào `env` nên test bằng node.
  *   const live = createLiveSink(env)
@@ -15,7 +15,7 @@
  *     now() · setTimeout/clearTimeout · idleMs · stopWaitMs · backoffMs[]   (tuỳ chọn; test dùng đồng hồ giả / rút ngắn)
  *   }
  *   live.start({audio}) -> { ok:true, id, gen, audio } | { ok:false, why }     audio: 'input' (có tiếng trong luồng) | 'silent' (thêm tiếng im lặng)
- *       why: running · nokey · none · usermissing · run · noh264 · noaac · spawn
+ *       why: running · nokey · noserver · none · usermissing · run · noh264 · noaac · spawn
  *   live.chunk(id, gen, data) -> Promise<{ ok:true, gen, bytes?, wait?, stale? } | { ok:false, why:'noid'|'ended'|'data'|'toobig', end? }>
  *       `gen` tăng mỗi lần ffmpeg được nối lại: ffmpeg mới cần đầu WebM MỚI, nên bảng điều khiển thấy gen tăng thì tạo MediaRecorder mới (mảnh đầu có tiêu đề).
  *       wait = ffmpeg đang chờ nối lại (mảnh bị bỏ) · stale = mảnh của đời cũ (bị bỏ).
@@ -26,7 +26,7 @@
  *
  * Nối lại (chỉ sau khi ĐÃ từng lên sóng): ffmpeg thoát bất ngờ → thử lại tối đa 5 lần (chờ 2·4·8·15·30 giây), nối được ≥ 30 giây thì đếm lại từ đầu.
  * Chưa từng lên sóng mà hỏng (khoá sai, không có mạng, thiếu H.264...) thì DỪNG NGAY và báo lý do, không thử lại mù quáng.
- * `noh264` / `badin` không bao giờ thử lại. Dừng: đóng stdin cho ffmpeg tự kết thúc (YouTube nhận đóng luồng sạch), quá 4 giây thì dừng cứng.
+ * `noh264` / `badin` không bao giờ thử lại. Dừng: đóng stdin cho ffmpeg tự kết thúc (máy chủ nhận đóng luồng sạch), quá 4 giây thì dừng cứng.
  * Lý do kết thúc (why): user · lost · recorder · idle · quit · overflow · noh264 · badin · net · drop · refused · exit · spawn
  */
 const crypto = require('crypto');
@@ -87,7 +87,7 @@ function createLiveSink(env) {
         continue;
       }
       c.tail.push(line); if (c.tail.length > TAIL_MAX) c.tail.shift();
-      const k = classify(line);
+      const k = classify(line, c.name);
       if (k && k.fatal) c.lastError = { code: k.code, msg: k.msg };
       else if (k && !c.lastError) c.warn = { code: k.code, msg: k.msg };
     }
@@ -158,7 +158,7 @@ function createLiveSink(env) {
       try { p = await env.prepare({ audio }); } catch (e) { p = null; }
       if (!p || p.ok !== true) return { ok: false, why: (p && typeof p.why === 'string' && p.why) || 'run' };
       const t = now();
-      const c = { id: crypto.randomBytes(12).toString('hex'), audio, file: p.file, args: p.args, gen: 1, p: null, status: 'connecting', startedAt: t, lastAt: t, liveSince: 0, bytesIn: 0, backlog: 0, retries: 0, retryAt: 0, everLive: false,
+      const c = { id: crypto.randomBytes(12).toString('hex'), audio, file: p.file, args: p.args, name: typeof p.name === 'string' ? p.name : '', gen: 1, p: null, status: 'connecting', startedAt: t, lastAt: t, liveSince: 0, bytesIn: 0, backlog: 0, retries: 0, retryAt: 0, everLive: false,
         stats: { frame: 0, fps: 0, kbps: 0, speed: 0 }, lastError: null, warn: null, tail: [], retryTimer: null, ending: null };
       if (!spawnProc(c)) return { ok: false, why: 'spawn' };
       cur = c; lastEnd = null;

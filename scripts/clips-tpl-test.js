@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const { Clips } = require('../main/clips');
 const { Mixer, tplClip, fxClip } = require('../main/mixer');
 const { Templates } = require('../main/templates');
+const CFX = require('../main/clipfx');   // U8.1: gridLedClip (main.js) gắn cài đặt nguồn qua CFX.render; eval bên dưới cần thấy biến này
 const src = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
 
 // 1) mã nguồn main.js: đúng chữ ký

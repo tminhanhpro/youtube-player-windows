@@ -125,7 +125,7 @@ assert.ok(/filterTransportReport\(d, kmix\.get\(\)\.layers\.map\(l => l\.id\)\)/
 assert.ok(/function kmixTpWatchPush\(\)[\s\S]*?settings\.uiMode === 'SMIX'[\s\S]*?broadcast\('kmix-tp-watch', on\)/.test(main) && /function kmixFpsWatchPush\(\) \{\s*kmixTpWatchPush\(\);/.test(main), 'chỉ đo khi cửa sổ SMIX mở ở chế độ SMIX; bật/tắt cùng chỗ với đồng hồ FPS');
 assert.ok(/if \(kmixTpOn\) \{ try \{ e\.sender\.send\('kmix-tp-watch', true\)/.test(main), 'cửa sổ TV vừa mở khi đang xem thì báo ngay');
 assert.ok(/bridge\.on\('kmix-transport', c => kx\.command\(c\)\)/.test(tvj) && /setInterval\(\(\) => bridge\.send\('kmix-tp', kx\.transportInfo\(\)\), 500\)/.test(tvj) && /clearInterval\(tpT\)/.test(tvj), 'TV: nhận lệnh + báo ngược mỗi 500 ms, tắt thì dừng hẹn giờ');
-assert.deepEqual([...new Set([...tvj.matchAll(/bridge\.call\('(\w+)'/g)].map(m => m[1]))], ['kmixRender'], 'TV vẫn chỉ gọi một lệnh: kmixRender');
+assert.deepEqual([...new Set([...tvj.matchAll(/bridge\.call\('(\w+)'/g)].map(m => m[1]))], ['kmixRender', 'fxovGet', 'fxbdGet', 'fxscGet'], 'TV vẫn chỉ gọi một lệnh: kmixRender (+ fxovGet, fxbdGet chỉ đọc, U11.1/U11.9)');
 assert.ok(/L\.mx\.setPaused\(p\.state === 'pause' \|\| L\.userPaused\)/.test(kxs) && /applyLoop\(L, p\)/.test(kxs), 'bộ vẽ lớp áp paused/loop theo kế hoạch');
 assert.ok(/bridge\.on\('kmix-tp', setTp\)/.test(kmj), 'cửa sổ SMIX nhận kênh kmix-tp');
 

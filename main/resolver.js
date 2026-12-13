@@ -8,7 +8,7 @@ class UnavailableError extends Error {}
 
 let logFile = null;
 function setLogDir(d) {
-  logFile = path.join(d, 'youtube-player.log');
+  logFile = require('./names').logPath(d);
   try { if (fs.existsSync(logFile) && fs.statSync(logFile).size > 512 * 1024) { // giữ ~200KB cuối
     const t = fs.readFileSync(logFile, 'utf8'); fs.writeFileSync(logFile, t.slice(-200 * 1024)); } } catch (e) { /* ignore */ }
 }

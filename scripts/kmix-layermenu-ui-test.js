@@ -15,7 +15,7 @@ const { createKmixClock } = require('../main/kmixclock');
   const slot = (id, name) => ({ id, name, type: 'local', missing: false });
   const grid = { tabs: [{ id: 'tA', name: 'Nền', color: '#e53935', count: 3, slots: [slot('kA1', 'Sóng biển'), slot('kA2', 'Pháo hoa'), slot('kA3', 'Logo')] }], max: { tabs: 8, slots: 12 } };
   const km = new Kmix(store, { clipHas: id => grid.tabs.some(t => t.slots.some(c => c && c.id === id)) });
-  let flight = [], mode = 'SMIX', cancelled = 0;
+  let flight = [], mode = 'SMIX', cancelled = 0; const mapOpened = [];   // U6.7: ghi lại các lần mở hộp Mapping
   const push = () => page.evaluate(v => window.__emit('kmix', v), km.view());
   const clk = createKmixClock({ kmix: km, active: () => mode === 'SMIX', onKmix: () => { flight.push(push()); }, onBeat: () => {} });
   const settle = async r => { await Promise.all(flight.splice(0)); return r; };
@@ -37,6 +37,7 @@ const { createKmixClock } = require('../main/kmixclock');
       case 'kmixLayerDuplicate': return struct(km.layerDuplicate(a[0]));
       case 'kmixRunCell': return settle(clk.runCell(a[0], a[1]));
       case 'kmixStopLayer': { const r = km.stopLayer(a[0]); if (!r.reason) await push(); return r; }
+      case 'layerMapOpen': mapOpened.push(a[0]); return true;   // U6.7
     }
     throw new Error('lệnh không được gọi từ cửa sổ SMIX trong test này: ' + m);
   });
@@ -74,7 +75,7 @@ const { createKmixClock } = require('../main/kmixclock');
   await rclick(1);   // Lớp 3
   assert.ok((await page.$eval('#lmTitle', e => e.textContent)).includes('Lớp 3'));
   assert.deepEqual(await page.$$eval('#lmenu .mi', b => b.map(x => x.id)), ['lmMap', 'lmHide', 'lmWing', 'lmRename', 'lmDup', 'lmFront', 'lmBack', 'lmLock', 'lmDel']);
-  assert.equal(await dis('lmWing'), true, 'Là cánh gà: chờ U5'); assert.ok((await txt('lmMap')).includes('Mapping layer này')); assert.ok((await txt('lmFront')).includes('vẽ đè'));
+  assert.equal(await dis('lmWing'), false, 'U5.3: Là cánh gà dùng được'); assert.ok((await txt('lmWing')).includes('Là cánh gà')); assert.ok((await txt('lmMap')).includes('Mapping layer này')); assert.ok((await txt('lmFront')).includes('vẽ đè'));
   assert.equal(await dis('lmFront'), false); assert.equal(await dis('lmBack'), false);
   assert.ok(await page.$eval('#lmenu', m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), 'menu nằm trong cửa sổ');
   await page.keyboard.press('Escape'); assert.equal(await menuHidden(), true, 'Escape đóng menu');
@@ -162,12 +163,15 @@ const { createKmixClock } = require('../main/kmixclock');
   await page.keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.id), first, 'mũi tên xuống đổi mục');
   await page.keyboard.press('Escape'); assert.equal(await menuHidden(), true);
   assert.equal(await hdr(0).locator('.sm.gear').evaluate(e => e === document.activeElement), true, 'Escape trả con trỏ về nút ⚙');
-  // ⚙ đã có từ trước vẫn mở được (Mapping layer này… = mở ⚙)
-  await rclick(0); await pick('lmMap'); assert.equal(await page.$eval('#lpWrap', e => e.hidden), false, 'Mapping layer này… mở ⚙ của lớp'); await page.keyboard.press('Escape');
+  // U6.7: «Mapping layer này…» mở thẳng hộp Mapping của đúng lớp (không còn mở ⚙); ⚙ vẫn mở được riêng
+  await rclick(0); await pick('lmMap'); await idle(page);
+  assert.equal(mapOpened.length, 1, 'Mapping layer này… gọi layerMapOpen một lần'); assert.equal(mapOpened[0], km.get().layers[0].id, 'đúng lớp được bấm'); assert.equal(await page.$eval('#lpWrap', e => e.hidden), true, 'không mở ⚙ của lớp nữa');
+  await page.click('#bMapOpen'); await idle(page); assert.equal(mapOpened.length, 2, 'nút ▭ Mapping trên thanh SMIX gọi layerMapOpen'); assert.ok(km.get().layers.some(l => l.id === mapOpened[1]), 'mở đúng một lớp có thật');
+  await hdr(0).locator('.sm.gear').click(); assert.equal(await page.$eval('#lpWrap', e => e.hidden), false, '⚙ của lớp vẫn mở được'); await page.keyboard.press('Escape');
 
   // ---- 10) cấu trúc đổi thì lệnh đang chờ nhịp bị huỷ (main làm; ở đây kiểm mô phỏng đã được gọi) + chỉ gọi lệnh SMIX (R11)
   assert.ok(cancelled >= 0);
-  const allowed = new Set(['getMode', 'clipsList', 'kmixGet', 'getLedOutput', 'kmixBeatGet', 'kmixFpsGet', 'kmixRender', 'kmixLayerSet', 'kmixCellSet', 'kmixLayerAdd', 'kmixLayerRemove', 'kmixLayerMove', 'kmixLayerDuplicate', 'kmixRunCell', 'kmixStopLayer', 'kmixStopAll']);
+  const allowed = new Set(['getMode', 'clipsList', 'kmixGet', 'getLedOutput', 'kmixBeatGet', 'kmixFpsGet', 'kmixRender', 'kmixLayerSet', 'kmixCellSet', 'kmixLayerAdd', 'kmixLayerRemove', 'kmixLayerMove', 'kmixLayerDuplicate', 'kmixRunCell', 'kmixStopLayer', 'layerMapOpen', 'kmixStopAll']);
   for (const c of calls) assert.ok(allowed.has(c), 'lệnh lạ: ' + c);
   for (const c of ['kmixLayerAdd', 'kmixLayerRemove', 'kmixLayerMove', 'kmixLayerDuplicate']) assert.ok(calls.includes(c), 'đã gọi ' + c);
   assert.deepEqual(errors, [], 'không lỗi JS trong trang: ' + errors.join(' | '));

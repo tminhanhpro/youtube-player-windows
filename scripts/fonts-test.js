@@ -63,3 +63,33 @@ assert.ok(merged.includes('/* BEGIN Montserrat */') && F.hasBlock(merged, 'Pacif
 assert.equal(F.upsertBlock(merged, 'Pacifico', block), merged, 'thay lại cùng khối → không nhân đôi');
 assert.equal((F.upsertBlock(merged, 'Pacifico', block).match(/BEGIN Pacifico/g) || []).length, 1);
 console.log('16.4 bộ đọc CSS Google Fonts + thay/thêm khối (không nhân đôi, không mất khối khác): đạt');
+
+// 5) U12.3 — mỗi font nhúng thật sự có ĐỦ chữ tiếng Việt (đọc bảng cmap trong file .woff), có giấy phép OFL, và số họ nằm trong 40–60
+const zlib = require('zlib');
+function woffCmap(file) {
+  const b = fs.readFileSync(file); assert.equal(b.toString('latin1', 0, 4), 'wOFF', file + ': không phải WOFF');
+  const n = b.readUInt16BE(12); let ent = null;
+  for (let i = 0; i < n; i++) { const o = 44 + i * 20; if (b.toString('latin1', o, o + 4) === 'cmap') ent = { off: b.readUInt32BE(o + 4), cl: b.readUInt32BE(o + 8), ol: b.readUInt32BE(o + 12) }; }
+  assert.ok(ent, file + ': thiếu bảng cmap');
+  const raw = b.slice(ent.off, ent.off + ent.cl), t = ent.cl < ent.ol ? zlib.inflateSync(raw) : raw;
+  const set = new Set(), cnt = t.readUInt16BE(2);
+  for (let i = 0; i < cnt; i++) {
+    const pid = t.readUInt16BE(4 + i * 8), eid = t.readUInt16BE(6 + i * 8), o = t.readUInt32BE(8 + i * 8), fmt = t.readUInt16BE(o);
+    if (!((pid === 3 && (eid === 1 || eid === 10)) || pid === 0)) continue;
+    if (fmt === 4) { const sc = t.readUInt16BE(o + 6) / 2, ends = o + 14, starts = ends + sc * 2 + 2; for (let s = 0; s < sc; s++) { const e = t.readUInt16BE(ends + s * 2), st = t.readUInt16BE(starts + s * 2); if (st !== 0xFFFF) for (let c = st; c <= e; c++) set.add(c); } }
+    else if (fmt === 12) { const g = t.readUInt32BE(o + 12); for (let k = 0; k < g; k++) { const st = t.readUInt32BE(o + 16 + k * 12), e = t.readUInt32BE(o + 20 + k * 12); for (let c = st; c <= Math.min(e, st + 70000); c++) set.add(c); } }
+  }
+  return set;
+}
+const VI = []; for (let c = 0x1EA0; c <= 0x1EF9; c++) VI.push(c); for (const ch of 'ĂăÂâĐđÊêÔôƠơƯư') VI.push(ch.codePointAt(0));
+assert.ok(T.FONTS.length >= 40 && T.FONTS.length <= 60, 'U12.3: số họ font 40–60, đang có ' + T.FONTS.length);
+let checked = 0;
+for (const id of T.FONTS) {
+  const b = new RegExp('/\\* BEGIN ' + id + ' \\*/([\\s\\S]*?)/\\* END ' + id + ' \\*/').exec(css);
+  if (!b) continue;
+  assert.ok(fs.existsSync(path.join(DIR, 'OFL-' + id + '.txt')) && /SIL OPEN FONT LICENSE/i.test(fs.readFileSync(path.join(DIR, 'OFL-' + id + '.txt'), 'utf8')), id + ': có OFL-' + id + '.txt đúng giấy phép OFL');
+  const files = [...b[1].matchAll(/url\("([^"]+)"\)/g)].map(m => m[1]); assert.ok(files.length >= 1, id + ': có file');
+  for (const f of files.filter(x => x.endsWith('.woff'))) { const cm = woffCmap(path.join(DIR, f)); const miss = VI.filter(c => !cm.has(c)); assert.equal(miss.length, 0, f + ': thiếu chữ tiếng Việt ' + miss.slice(0, 5).map(c => c.toString(16))); checked++; }
+}
+assert.ok(checked >= 40, 'đã kiểm dấu tiếng Việt ' + checked + ' file font');
+console.log('U12.3 ' + T.FONTS.length + ' họ font, ' + checked + ' file .woff đủ dấu tiếng Việt (cmap) + giấy phép OFL: đạt');

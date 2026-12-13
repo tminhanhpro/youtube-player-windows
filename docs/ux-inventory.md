@@ -5,7 +5,7 @@
 
 ## Cửa sổ chính (renderer/dashboard.html)
 
-Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
+Tổng: 153 dòng — Tầng 1: 76 · Tầng 2: 63 · Tầng 3: 6 · phụ: 8
 
 | id | Tên hiện tại | Nơi đang đặt | Chế độ | Tầng | Mã lệnh | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -37,6 +37,8 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 | `prepDl` | Tải Sẵn Về Máy… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `download` | UX.5a; cùng lệnh với t-dl (ở FULL/SMIX nút t-dl trên thanh trên bị ẩn) |
 | `prepTest` | Test pattern… | Ngăn CHUẨN BỊ | FULL | 2 | `prep-test` | UX.5a; mở menu LED ▾ với Test pattern đã bung |
 | `prepCheck` | Kiểm tra trước khi diễn | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `prep-check` | UX.5a chỉ đặt chỗ (nút khoá, chữ "Sắp có"); chạy thật ở UX.7 |
+| `prepSupport` | Hỗ trợ… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `support` | U19.3; mở trang hỗ trợ (https), chỉ hiện khi đã đặt địa chỉ |
+| `prepChat` | Chat với điện thoại… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `chat` | U19.2c; hộp chat với điện thoại đang kết nối remote (chỉ RAM, chữ gắn bằng textContent); số tin chưa đọc hiện cạnh nút CHUẨN BỊ và trong mục; ghim ra ngoài được (UX.9); KARAOKE không có (R15) |
 | `prepSizeLock` | Khoá / mở khoá kích thước bố cục | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `layout-lock` | UX.10b; khoá thanh chia + nút thu gọn Hàng đợi; ĐANG DIỄN tự khoá; KARAOKE không có (R15) |
 | `prepSizeReset` | Về kích thước mặc định | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `layout-reset` | UX.10b; chỉ chế độ đang dùng; không chạy khi đang khoá / ĐANG DIỄN |
 | `prepPresetKaraokeLon` | Bố cục mẫu: Karaoke lớn | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `layout-preset-karaoke-lon` | UX.10c; cột tìm bài rộng, khối phải gọn, Hàng đợi vừa phải; nhớ theo chế độ; không chạy khi khoá / ĐANG DIỄN; KARAOKE không có (R15) |
@@ -65,7 +67,9 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 | `chipClear` | Bỏ lọc karaoke | Khối Karaoke (tìm bài) (dải chip) | cả 3 | 1 | `chip-clear` |  |
 | `moreBtn` | Xem thêm kết quả | Khối Karaoke (tìm bài) | cả 3 | 1 | `search-more` |  |
 | `addSong` | Dán Link | Khối Karaoke (tìm bài) (hàng đợi) | cả 3 | 1 | `add-link` |  |
+| `sungBtn` | Đã hát | Khối Karaoke (tìm bài) (hàng đợi) | FULL+SMIX | 1 |  |  |
 | `fsBtn` | Phóng to khung phát (F) | Khung phát | cả 3 | 1 | `fullscreen-player` |  |
+| `zoomProg` | Phóng to khung Program (kính lúp) | Khung phát | FULL+SMIX | 1 |  | U19.1; Esc thu nhỏ |
 | `b-back` | Lùi 10 giây | Khung phát | cả 3 | 1 | `back10` |  |
 | `b-play` | Phát / Dừng | Khung phát | cả 3 | 1 | `play` |  |
 | `b-next` | Bài tiếp | Khung phát | cả 3 | 1 | `next` |  |
@@ -84,6 +88,7 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 | `scrFx` | HIỆU ỨNG (cổ vũ) | Khung phải (màn hình TV/LED) | cả 3 | 1 | `cheer` |  |
 | `ledToggle` | Mở / đóng Bàn LED | Bàn LED | FULL | 1 | `led-drawer` |  |
 | `ledPick` | CHỌN CLIP… | Bàn LED | FULL | 1 | `led-pick` |  |
+| `zoomPrev` | Phóng to khung Preview (kính lúp) | Bàn LED | FULL | 2 |  | U19.1; Esc thu nhỏ |
 | `ledCut` | CUT | Bàn LED | FULL | 1 | `cut` |  |
 | `ledFade` | FADE | Bàn LED | FULL | 1 | `fade` |  |
 | `ledFadeMore` | Kiểu & thời gian chuyển cảnh | Bàn LED | FULL | 1 | `fade-opts` |  |
@@ -92,9 +97,11 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 | `ledTbar` | T-Bar chuyển cảnh | Bàn LED | FULL | 1 | `tbar` |  |
 | `ledFtb` | FTB (Fade To Black) | Bàn LED | FULL | 1 | `ftb` |  |
 | `ledK` | KARAOKE ↔ LED | Bàn LED | FULL | 1 | `karaoke-led` |  |
+| `ledTv2` | TV 2 (mở / đóng) | Bàn LED | FULL | 1 |  |  |
 | `ledSys` | Menu LED ▾ | Bàn LED | FULL | 2 | `menu-led` | Vỏ menu; các mục bên trong được rải ra tầng theo từng dòng dưới đây |
 | `ledSysMap` | Mở Map LED… | Menu LED ▾ | FULL | 1 | `map-led` | Bạn chọn đưa ra Tầng 1; được Khóa show bảo vệ (U7.8/UX.6) |
 | `ledSysSettings` | Cài đặt… (mục trong menu LED ▾) | Menu LED ▾ | FULL | 3 | `settings-win` | Trùng với ledSettings (⚙ Bàn LED) |
+| `ledSysLib` | Thư viện Video & Nhóm… (mục trong menu LED ▾) | Menu LED ▾ | FULL | 2 | `media-lib` | U10.2b: kho video/hình/nhóm; cũng mở từ nút «Thư viện» của cửa sổ SMIX |
 | `ledSysTest` | Test pattern ▸ | Menu LED ▾ | FULL | 2 | `testpattern` | Giả định: Tầng 2 |
 | `ledSysAuto` | Tự chạy… | Menu LED ▾ | FULL | 1 | `autorun` | Hộp cấu hình Tự chạy (chuột phải vào công tắc TỰ CHẠY ngoài mặt cũng mở); công tắc ▶/⏸ là sbAuto (UX.4b) |
 | `ledSysRec` | Ghi hình… | Menu LED ▾ | FULL | 2 | `record` | Nút Bắt đầu ở Chuẩn bị; đèn ● GHI hiện ngoài khi đang chạy (UX.4) |
@@ -124,6 +131,7 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 | `clipMAudio` | Tiếng (clip) | Lưới clip → menu ô | FULL | 2 | `clip-audio` |  |
 | `clipMTpl` | Đổi mẫu… | Lưới clip → menu ô | FULL | 2 | `clip-tpl` |  |
 | `clipMFx` | Đổi hiệu ứng… | Lưới clip → menu ô | FULL | 2 | `clip-fx` |  |
+| `clipMCam` | Đổi camera… | Lưới clip → menu ô | FULL | 2 | `clip-cam` |  |
 | `clipMFxOpt` | ⚙ Tuỳ chọn nền động… | Lưới clip → menu ô | FULL | 2 | `clip-fxopt` |  |
 | `clipMFxColor` | Màu chủ đạo nền động | Lưới clip → menu ô → Tuỳ chọn | FULL | 2 | `clip-fxopt` |  |
 | `clipMFxReset` | ↺ Mặc định nền động | Lưới clip → menu ô → Tuỳ chọn | FULL | 2 | `clip-fxopt` |  |
@@ -167,7 +175,7 @@ Tổng: 146 dòng — Tầng 1: 73 · Tầng 2: 59 · Tầng 3: 6 · phụ: 8
 
 ## Điện thoại (web/index.html)
 
-Tổng: 58 dòng — Tầng 1: 32 · Tầng 2: 9 · Tầng 3: 8 · phụ: 9
+Tổng: 60 dòng — Tầng 1: 33 · Tầng 2: 10 · Tầng 3: 8 · phụ: 9
 
 | id | Tên hiện tại | Nơi đang đặt | Chế độ | Tầng | Mã lệnh | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -178,6 +186,7 @@ Tổng: 58 dòng — Tầng 1: 32 · Tầng 2: 9 · Tầng 3: 8 · phụ: 9
 | `btn-yt` | Nguồn tìm (YT) | Remote điện thoại | cả 3 | 2 | `r-source` |  |
 | `tab-search` | Tab Tìm | Remote điện thoại | cả 3 | 1 | `r-tab` |  |
 | `tab-queue` | Tab Hàng đợi | Remote điện thoại | cả 3 | 1 | `r-tab` |  |
+| `sung-open` | Đã hát | Remote điện thoại (tab Danh sách) | FULL+SMIX | 1 |  |  |
 | `tab-favs` | Tab Yêu thích | Remote điện thoại | cả 3 | 1 | `r-tab` |  |
 | `recent-toggle` | Lịch sử tìm | Remote điện thoại | cả 3 | 2 | `r-recent` |  |
 | `filter-line` | Dòng bộ lọc karaoke | Remote điện thoại | cả 3 | 1 | `r-filter` |  |
@@ -204,6 +213,7 @@ Tổng: 58 dòng — Tầng 1: 32 · Tầng 2: 9 · Tầng 3: 8 · phụ: 9
 | `d-res` | Chất lượng video | Remote điện thoại (hộp thoại) | cả 3 | 3 |  |  |
 | `d-hc` | Tương phản cao | Remote điện thoại (hộp thoại) | cả 3 | 3 |  |  |
 | `d-cats` | Danh mục thể loại | Remote điện thoại (hộp thoại) | cả 3 | 2 |  |  |
+| `d-admin` | Admin (PIN Admin) | Remote điện thoại (hộp thoại) | FULL+SMIX | 2 |  |  |
 | `d-reset` | Về mặc định (điện thoại) | Remote điện thoại (hộp thoại) | cả 3 | 3 |  |  |
 | `d-close` | Đóng Cài đặt | Remote điện thoại (hộp thoại) | cả 3 | phụ |  |  |
 | `y-karaoke` | Lọc karaoke (hộp YT) | Remote điện thoại (hộp thoại) | cả 3 | 2 |  |  |

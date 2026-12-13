@@ -22,7 +22,7 @@
 (function () {
   function createLedOut(o) {
     const mixbox = o.mixbox;
-    const mx = window.createMixer(mixbox, { role: o.role === 'preview' ? 'preview' : 'program', muted: !!o.muted, onEnded: typeof o.onEnded === 'function' ? o.onEnded : undefined });
+    const mx = window.createMixer(mixbox, { role: o.role === 'preview' ? 'preview' : 'program', muted: !!o.muted, onEnded: typeof o.onEnded === 'function' ? o.onEnded : undefined, onCam: typeof o.onCam === 'function' ? o.onCam : undefined });
     let vol = 100, gain = 1;          // âm lượng chính (0..100) và hệ số mềm (0..1) theo lệnh player gần nhất (của controller)
     let ftbMul = 1, ftbAnim = null;   // 0 khi FTB đang bật
     const level = () => Math.round(vol * gain * ftbMul);
