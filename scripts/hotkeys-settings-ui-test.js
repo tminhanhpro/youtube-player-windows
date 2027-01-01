@@ -63,7 +63,7 @@ function mkMain() {
     assert.equal(await page.getAttribute('#tab-hotkeys', 'aria-selected'), 'true');
     assert.deepEqual(M.st.calls.map(c => c[0]), ['hotkeysGet'], 'mở mục chỉ đọc danh sách');
     assert.ok((await page.textContent('#hkIntro')).startsWith('Không có phím gán sẵn'), 'câu hướng dẫn');
-    assert.deepEqual(await page.$$eval('#hkAction option', os => os.map(o => o.value)), H.ACTION_IDS, 'đủ 16 hành động, đúng thứ tự');
+    assert.deepEqual(await page.$$eval('#hkAction option', os => os.map(o => o.value)), H.ACTION_IDS, 'đủ 18 hành động, đúng thứ tự');
     const opt = await page.$$eval('#hkAction option', os => os.map(o => o.textContent));
     assert.ok(opt[H.ACTION_IDS.indexOf('cut')].includes('FULL') && opt[H.ACTION_IDS.indexOf('blackout')].includes('mọi chế độ') && opt[H.ACTION_IDS.indexOf('smix-cell')].includes('SMIX'), 'mỗi hành động ghi chế độ dùng được');
     assert.equal(await page.textContent('#hkCount'), '0 / ' + H.MAX + ' phím — chưa có phím nào.'); assert.equal(await page.locator('#hkList .hkrow').count(), 0);
@@ -87,7 +87,7 @@ function mkMain() {
   {
     const M = mkMain(), page = await open(M);
     await page.selectOption('#hkAction', 'clip-play');
-    for (const bad of ['', '0', '13', 'abc', '1.5']) {
+    for (const bad of ['', '0', '17', 'abc', '1.5']) {
       await page.fill('#hkArg-n', bad); await page.click('#hkCapture');
       assert.equal(await page.textContent('#hkMsg'), 'Số clip phải là số từ 1 đến ' + H.MAX_CLIP + '.', 'báo số sai: «' + bad + '»');
       assert.equal(await page.getAttribute('#hkCapture', 'aria-pressed'), null, 'số sai thì không vào chế độ bắt phím'); assert.equal(await page.evaluate(() => document.getElementById('hkCapHint').hidden), true);
@@ -145,10 +145,10 @@ function mkMain() {
     const M = mkMain(), page = await open(M);
     const arg = { 'clip-play': { n: 7 }, 'smix-cell': { layer: 2, col: 4 }, 'smix-col': { col: 9 }, 'layer-hide': { layer: 3 }, 'layer-play': { layer: 5 }, 'master-up': { step: 10 }, 'master-down': { step: 2 } };
     const raw = H.ACTION_IDS.map((a, i) => ({ id: 'hk' + (i + 1), action: a, arg: arg[a] || null, accel: 'Ctrl+F' + (i + 1) }));
-    const v = H.view(raw); assert.equal(v.list.length, 16);
+    const v = H.view(raw); assert.equal(v.list.length, 18);
     await page.evaluate(v => window.__push('hotkeys-conf', Object.assign(v, { global: { enabled: false, focused: false, active: false, registered: [], failed: [], skipped: [] } })), v);
     assert.deepEqual(await names(page), v.list.map(e => H.describe(e)), 'tên khớp describe của main'); assert.deepEqual(await keys(page), v.list.map(e => e.accel));
-    assert.equal(await page.textContent('#hkCount'), '16 / ' + H.MAX + ' phím');
+    assert.equal(await page.textContent('#hkCount'), '18 / ' + H.MAX + ' phím');
     const labels = await page.$$eval('#hkList .hkdel', es => es.map(e => e.getAttribute('aria-label'))); assert.ok(labels.every(l => l.startsWith('Xoá phím Ctrl+F')), 'nút Xoá có nhãn đọc được');
     await page.close();
   }
@@ -215,7 +215,7 @@ function mkMain() {
     const raw = H.ACTION_IDS.map((a, i) => ({ id: 'hk' + (i + 1), action: a, arg: a === 'smix-cell' ? { layer: 8, col: 16 } : a === 'clip-play' ? { n: 12 } : a === 'master-up' || a === 'master-down' ? { step: 25 } : a === 'smix-col' ? { col: 16 } : a === 'layer-hide' || a === 'layer-play' ? { layer: 8 } : null, accel: 'Ctrl+Alt+Shift+F' + (i + 1) }));
     await page.evaluate(v => window.__push('hotkeys-conf', Object.assign(v, { global: { enabled: false, focused: false, active: false, registered: [], failed: [], skipped: [] } })), H.view(raw));
     const over = await page.evaluate(() => { const p = document.getElementById('pane'); return p.scrollWidth - p.clientWidth; });
-    assert.ok(over <= 1, 'không tràn ngang ở ' + w + 'px (lệch ' + over + ')'); assert.equal(await page.locator('#hkList .hkrow').count(), 16);
+    assert.ok(over <= 1, 'không tràn ngang ở ' + w + 'px (lệch ' + over + ')'); assert.equal(await page.locator('#hkList .hkrow').count(), H.ACTION_IDS.length);
     await page.close();
   }
   {

@@ -40,6 +40,7 @@ class ClipDownloads {
     if (!this.pending.has(id) && this.pending.size >= MAX_PENDING) return { ok: false, state: null, reason: 'BUSY' };
     let r;
     try { r = this.start({ videoId: id, title }); } catch (e) { return { ok: false, state: null, reason: 'ERROR' }; }
+    if (r && r.blocked) return { ok: false, state: null, reason: 'FREE', message: r.message };
     if (!r || r.bad) return { ok: false, state: null, reason: 'BAD' };
     const was = this.pending.has(id);
     this.pending.set(id, { tabId: String(tabId == null ? '' : tabId), title });

@@ -56,7 +56,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
   const src = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
   assert.ok(/getMode:\s*\(\)\s*=>\s*modeApi\.get\(\)/.test(src), 'methods.getMode');
   assert.ok(/setMode:\s*m\s*=>\s*modeApi\.set\(m\)/.test(src), 'methods.setMode');
-  assert.ok(/createModeApi\(settings,\s*m\s*=>\s*broadcast\('mode',\s*m\)\)/.test(src), "broadcast('mode', m)");
+  assert.ok(/createModeApi\(settings,\s*m\s*=>\s*\{\s*broadcast\('mode',\s*m\);\s*settingsSkinPush\(\);\s*\}\)/.test(src), "broadcast('mode', m)");
   console.log('11.2 getMode/setMode + broadcast: đạt');
 }
 // 11.4 — applyMode chỉ đổi class trên <body>; CSS lo việc ẩn/hiện (R6)
@@ -68,8 +68,8 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ytp-mode-'));
   const css = fs.readFileSync(path.join(root, 'dashboard.css'), 'utf8');
   assert.ok(/<body class="m-karaoke">/.test(html), 'mặc định KARAOKE ngay từ HTML (không chớp khi mở app)');
   assert.ok(/function applyMode\(m\)\s*\{[^}]*classList/.test(js), 'applyMode đổi classList');
-  assert.ok((js.match(/uiMode/g) || []).length <= 8, 'R6: "uiMode" chỉ xuất hiện vài chỗ trong dashboard.js');
-  assert.ok(!/if\s*\(\s*uiMode\s*[=!]==/.test(js), 'R6: không rải if (uiMode === ...)');
+  assert.ok((js.match(/uiMode/g) || []).length <= 14, 'R6: "uiMode" chỉ xuất hiện vài chỗ trong dashboard.js');
+  assert.ok((js.match(/if\s*\(\s*uiMode\s*[=!]==/g) || []).length <= 2, 'R6: không rải if (uiMode === ...) — chỉ kéo thả Playlist và trạng thái trống của Tìm bài');
   for (const rule of ['.led-only', '.full-only', '.kmix-only', 'body.m-karaoke', 'body.m-full', 'body.m-kmix']) assert.ok(src.includes(rule), 'CSS nguồn có ' + rule);
   // dashboard.css phải đúng là kết quả của px2rem.py (không ai sửa tay): chạy script trên bản sao trong thư mục tạm rồi so sánh
   const cp = require('child_process'), t = tmp();

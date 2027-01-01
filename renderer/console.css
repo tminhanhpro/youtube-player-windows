@@ -1,0 +1,293 @@
+/* S3.1 — khung Console (tỉ lệ theo mục 1 của plan) */
+#transCol{display:contents}
+body.console #dash{display:grid;padding:8px 10px;gap:12px;align-content:stretch;
+  grid-template-columns:minmax(0,392fr) minmax(0,695fr) 118px minmax(0,658fr);
+  grid-template-rows:auto minmax(0,505fr) minmax(0,373fr)}
+body.console #dash>*{grid-column:1/-1;margin:0;min-width:0}
+body.console #dash>.top{grid-row:1}
+body.console #dash>.body,body.console #ledDrawer,body.console #ledPanel{display:contents}
+body.console #ledToggle,body.console #laySepR{display:none}
+body.console #cardSearch{grid-area:2/1/4/2;min-height:0}
+body.console #ledPrev{grid-area:2/2;width:auto;height:auto;min-width:0;min-height:0}
+body.console #transCol{grid-area:2/3;display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
+body.console .right{grid-area:2/4;width:auto;min-height:0}
+body.console #clipBox{grid-area:3/2/4/5;min-height:0;overflow:auto}
+body.console #clipBox[hidden]{display:none}
+/* gọn nội dung cũ trong card hẹp (đến khi làm S3.2–S3.7) */
+body.console #cardSearch .cbody{flex-direction:column;min-height:0}
+body.console #cardSearch .cbody>*{width:auto;min-width:0;min-height:0;flex:1 1 0;overflow:auto}
+body.console .right .slot{flex:none;width:55%;margin:0 auto}
+body.console .right .ctl .cb em,body.console .right .volrow .cb em{display:none}
+body.console #transCol{overflow-x:hidden}
+body.console #transCol *{max-width:100%;min-width:0;box-sizing:border-box}
+body.console #transCol .ledb{font-size:13px;padding-left:4px;padding-right:4px}
+/* S3.2 — card Tìm bài YouTube */
+#quickCats{display:none}
+body.console #cardSearch{background:var(--panel);border:2px solid var(--border);border-radius:16px;padding:10px;gap:8px}
+body.console #cardSearch::before{content:"TÌM BÀI YOUTUBE";font-weight:800;font-size:15px}
+body.console #cardSearch .sbar{display:flex;flex-wrap:wrap;height:auto;gap:6px}
+body.console #cardSearch .sfield{order:-1;flex:1 1 100%;height:auto;flex-wrap:wrap;padding:6px 8px;border-radius:14px;border-width:2px;gap:6px}
+body.console #cardSearch .sfield>.ic{font-size:18px}
+body.console #cardSearch .sfield input{flex:1 1 70%;font-size:16px;height:34px}
+body.console #cardSearch .sfield .gobtn.nav{height:34px;font-size:14px}
+body.console #cardSearch .catwrap{margin-left:auto}
+body.console #cardSearch .catbtn{height:34px;font-size:13px;padding:0 10px}
+body.console #cardSearch .karaoke{height:36px;font-size:15px;padding:0 14px;flex:1}
+body.console #cardSearch .micbtn{width:36px;height:36px}body.console #cardSearch .micbtn .ic{font-size:18px}
+body.console #cardSearch .chipbar{height:auto;margin:0;flex-wrap:wrap}
+body.console #cardSearch .chips{flex-wrap:wrap;gap:6px}
+body.console #cardSearch .fchip{font-size:13px;height:28px;padding:0 10px}
+body.console #cardSearch #status:empty::before{content:"Gõ tên bài hoặc ca sĩ rồi bấm Enter…";color:var(--ph);font-size:13px}
+body.console #quickCats{display:flex;gap:6px;overflow-x:auto;flex:none;padding:4px 0;scrollbar-width:none}
+body.console #quickCats button{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--border);background:var(--panel2);color:var(--txt2);font-size:13px}
+body.console #quickCats button.sel{border-color:#ff8a1f;color:#ffa852}
+body.console #cardSearch .results{display:flex;flex-direction:column;min-height:0}
+/* S3.3 — kết quả tìm: danh sách gọn ngay trong card */
+body.console #cardSearch .cbody>.results{flex:3 1 0;overflow:hidden}
+body.console #cardSearch .cbody>.queue{flex:2 1 0;min-height:196px}
+body.console #cardSearch #grid.grid{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+body.console #cardSearch #grid .cardv{display:flex;flex:none;align-items:center;gap:8px;padding:4px;min-height:0;height:auto;border-radius:10px}
+body.console #cardSearch #grid .cardv .th{width:96px;flex:none;aspect-ratio:16/9;height:auto}
+body.console #cardSearch #grid .cardv .th img{width:100%;height:100%;object-fit:cover}
+body.console #cardSearch #grid .cardv .tx{flex:1;min-width:0;padding:0}
+body.console #cardSearch #grid .cardv .ct{font-size:13px;line-height:1.3;max-height:2.6em;overflow:hidden}
+body.console #cardSearch #grid .cardv .cc{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.console #cardSearch #grid .cardv::after{content:"Thêm";flex:none;padding:5px 10px;border-radius:14px;background:#ff8a1f;color:#1b1003;font-size:12px;font-weight:800}
+body.console #cardSearch #grid .cardv .qa{flex:none}
+body.console #cardSearch #laySepQ{display:none}
+body.console #cardSearch #grid .cardv .dlnow{width:24px;height:24px;font-size:12px}
+body.console #cardSearch #grid .cardv .dur{font-size:10px}
+/* S3.4 — thu gọn cột trái */
+#cardFold,#cardRail{display:none}
+body.console #cardFold{display:block;position:absolute;top:8px;right:10px;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--border);background:var(--panel2);color:var(--txt2);font-size:12px}
+body.console #cardSearch{position:relative}
+body.console.rail #dash{grid-template-columns:44px minmax(0,695fr) 118px minmax(0,658fr)}
+body.console.rail #cardSearch{padding:0;gap:0}
+body.console.rail #cardSearch::before{display:none}
+body.console.rail #cardSearch>:not(#cardRail){display:none}
+body.console.rail #cardRail{display:block;flex:1;writing-mode:vertical-rl;transform:rotate(180deg);border:0;border-radius:14px;background:transparent;color:var(--txt2);font-weight:800;font-size:13px;letter-spacing:.08em}
+/* S3.5 — card Playlist */
+#plPaste,#plLoop{display:none}
+body.console #cardSearch .queue{padding:8px;border-radius:12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+body.console #cardSearch .queue .qh b{font-size:0}
+body.console #cardSearch .queue .qh b::after{content:"PLAYLIST";font-size:15px}
+body.console #cardSearch #qCollapse,body.console #cardSearch #addSong{display:none}
+body.console #cardSearch #plPaste{display:flex;gap:6px;flex:none}
+body.console #plLink{flex:1;min-width:0;height:30px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:inherit;font-size:13px}
+body.console #plAdd{height:30px;padding:0 12px;border:0;border-radius:15px;background:#ff8a1f;color:#1b1003;font-size:12px;font-weight:800}
+body.console #cardSearch #qlist{flex:1;min-height:0;overflow-y:auto}
+body.console #cardSearch .qf{flex:none;font-size:13px}
+body.console #cardSearch .cbody>.queue{flex:3 1 0}
+body.console #cardSearch #qlist>*{zoom:.75}
+/* S3.6 — card Preview */
+#pvBar{display:none}
+body.console #ledPrev{position:relative;border:2px solid #ff8a1f;border-radius:14px;overflow:hidden}
+body.console #ledPrev::before{content:"PREVIEW (16:9)";position:absolute;top:8px;left:12px;z-index:5;font-weight:800;font-size:14px;color:#ffa852;text-shadow:0 1px 3px #000}
+body.console #pvBar{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:5;align-items:center;gap:8px;padding:6px 10px;background:#000c;color:#fff;font-size:12px}
+body.console #pvSeek{flex:1;min-width:0;accent-color:#ff8a1f}
+body.console #pvBar button{height:28px;padding:0 10px;border-radius:14px;border:1px solid #ffffff55;background:#222;color:#fff;font-size:12px}
+body.console #pvBar :disabled{opacity:.4}
+body.console #ledPrevName{bottom:46px;z-index:5}
+/* S3.7 — card Program (phần VIDEO CHỜ và thiết bị cuộn xuống dưới) */
+#pgVol{display:none}
+body.console .right .card.now{border:2px solid var(--red);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+body.console .right .card.now>*{flex:none;margin-top:0;margin-bottom:0}
+body.console .right .nhead b{font-size:0}
+body.console .right .nhead b::after{content:"PROGRAM (LED/TV) · LIVE";font-size:14px}
+body.console .right .slot{width:66%}
+body.console .right .title{font-size:16px}
+body.console .right .sub:empty{display:none}
+body.console .right .ctl{gap:6px;justify-content:center;border:1px solid var(--border);border-radius:12px;padding:4px}
+body.console .right .ctl .cb{width:44px;height:36px;border-radius:12px;flex:none}
+body.console .right .volrow .cb{width:32px;height:28px;border-radius:10px;flex:none}
+body.console #pgVol{display:inline-block;min-width:42px;text-align:right;font-size:13px}
+/* S3.8 — cột chuyển cảnh */
+#transCol>.tcFull,#transCol>.tcGrid,#tcName{display:none}
+body.console #transCol{gap:4px;overflow-y:auto}
+body.console #transCol>*{flex:none;margin:0}
+body.console #transCol .ledb{height:30px;min-height:0}
+body.console #transCol>.tcFull{display:block;height:30px;border:0;border-radius:10px;background:#1769e0;color:#fff;font-weight:800;font-size:12px}
+body.console #transCol>.tcGrid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+body.console #transCol .tcGrid button{height:26px;padding:0;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--txt2);font-size:11px;font-weight:700}
+body.console #transCol .tcGrid button:disabled{opacity:.4}
+body.console #transCol .ledtbw{display:flex;flex-direction:column;align-items:center;gap:2px}
+body.console #transCol #ledTbar{writing-mode:vertical-lr;direction:rtl;width:28px;height:90px}
+body.console #tcName{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffa852}
+body.console #transCol{gap:3px}
+body.console #transCol .ledb,body.console #transCol>.tcFull{height:26px;flex:none;font-size:11px}
+body.console #transCol .ledfw{height:26px}
+body.console #transCol .tcGrid button{height:22px}
+body.console #transCol #ledTbar{height:64px}
+body.console #transCol #ledSys{height:24px}
+/* nút ít dùng xếp cuối (cuộn xuống), không bỏ chức năng */
+body.console #transCol>#ledK,body.console #transCol>#ledTv2,body.console #transCol>.ledsw,body.console #transCol>.ledgw{order:2}
+body.console #transCol .tcGrid button{font-size:10px;letter-spacing:-.02em;overflow:hidden}
+/* S3.9 — Master thường trực ở mép phải hàng dưới */
+body.console #clipBox{margin-right:152px}
+body.console #masterPop.docked{position:static;grid-area:3/4;justify-self:end;width:140px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;box-shadow:none;z-index:auto}
+#masterPop.docked .mphead{justify-content:center;margin:0;font-size:12px}
+#masterPop.docked #mpClose,#masterPop.docked .mphint{display:none}
+#masterPop.docked .mpbody{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+#masterPop.docked .mpfader{width:auto;gap:2px}
+#masterPop.docked .mprange,#masterPop.docked .mpmeter canvas{height:clamp(70px,13vh,170px);width:24px}
+#masterPop.docked .mpmeter{padding-top:18px;justify-content:center}
+#masterPop.docked .mpbtns{grid-column:1/-1;gap:4px}
+#masterPop.docked .mpquick{gap:3px}
+#masterPop.docked .mpq,#masterPop.docked .mpb{height:26px;border-radius:8px;font-size:12px;padding:0}
+#masterPop.docked .mpread{display:flex;flex-direction:column;font-size:11px;text-align:center}
+/* S3.10 — dải cũ không còn chiếm hàng; cảnh báo thành thông báo nổi */
+body.console:not(.strips) :is(#stateBar,#showBar,#goBar,#pinBar){display:none!important}
+body.console.strips #dash{overflow-y:auto}
+body.console #alertBar:not([hidden]){position:fixed;right:162px;bottom:36px;z-index:90;width:min(460px,90vw);max-height:40vh;overflow:auto;box-shadow:0 12px 40px var(--shd)}
+/* S11.7i — hộp nổi không che cột Master (Mute/Dim/Fade); FULL: nằm trên cột Playlist để không che pad */
+body.console.m-full #alertBar:not([hidden]){right:auto;left:10px;width:clamp(280px,21vw,392px)}
+/* hộp hẹp: chữ một hàng trọn bề ngang, nút xuống hàng dưới; dòng không bị ép, quá cao thì cuộn */
+body.console #alertBar .arow{flex:none;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+body.console #alertBar .atxt{flex:1 1 calc(100% - 40px)}
+/* S3.11 — co giãn theo chiều cao: hình Program luôn 16:9, cuộn trong card chứ không cuộn trang */
+body.console .right{container-type:size;overflow:hidden}
+body.console .right .card.now{height:100%;box-sizing:border-box;min-height:0;overflow-y:auto}
+body.console .right .card.now>.slot{width:clamp(160px,calc((100cqh - 235px) * 16 / 9),100%);height:auto;aspect-ratio:16/9;margin:0 auto}
+@media (min-height:1000px){body.console .right .card.now>.slot{width:clamp(160px,calc((100cqh - 362px) * 16 / 9),100%)}}
+@media (max-height:800px){body.console .right .card.now{gap:3px;padding:5px 8px}
+  body.console .right .card.now>:is(.sub,.rowlbl){display:none}
+  body.console .right .ctl .cb{height:30px}}
+/* S4.1 — 16 ô: 6 cột, màn rộng 8 cột; thiếu chỗ thì cuộn trong khu pad */
+body.console #clipBox .clipgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (min-width:1700px){body.console #clipBox .clipgrid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+body.console #clipBox .clipgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+@media (min-width:1700px){body.console #clipBox .clipgrid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+/* S4.1 — ô hẹp: tên chiếm trọn hàng trên, GO và ⋯ xuống hàng dưới (đến S4.4) */
+body.console #clipBox{--lay-cr:92px}
+body.console #clipBox .ledcell:not(.empty){flex-wrap:wrap}
+body.console #clipBox .ledcell .cface{flex:1 0 100%;min-width:0}
+/* S4.2 — hàng tab tô màu theo tab, số clip cạnh tên */
+.cliptab .tnum{display:none}
+body.console #clipTabs .cliptab{background:color-mix(in srgb,var(--tc) 22%,var(--panel2));border-color:color-mix(in srgb,var(--tc) 55%,transparent)}
+body.console #clipTabs .cliptab[aria-selected=true]{background:color-mix(in srgb,var(--tc) 45%,var(--panel2));border-color:var(--tc)}
+body.console #clipTabs .dot{display:none}
+body.console #clipTabs .tnum{display:inline;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:#ff5a5a33;color:#ffb3b3}
+/* S4.3 — menu nguồn của ô trống */
+#slotMenu{position:fixed;z-index:96;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:220px;max-height:60vh;overflow:auto;background:var(--pop);border:2px solid var(--border);border-radius:12px;box-shadow:0 12px 40px var(--shd)}
+#slotMenu button{text-align:left;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);font-weight:700}
+/* S4.4 — ô có clip: tên + ✕, hình 16:9, hai hàng nút */
+.ledcell .cx,.ledcell .cxbr{display:none}
+body.console #clipBox{--lay-cr:auto}
+body.console #clipBox .clipgrid{grid-auto-rows:minmax(92px,auto)}
+body.console #clipBox .ledcell.full{display:flex;flex-wrap:wrap;align-content:flex-start;gap:3px;padding:4px;height:auto}
+body.console #clipBox .ledcell.full>*{order:3}
+body.console #clipBox .ledcell.full .cface{order:1;flex:1 0 100%;aspect-ratio:16/9;height:auto;min-width:0}
+body.console #clipBox .ledcell.full .cx{display:block;position:static;flex:1 1 0;min-width:0;height:24px;padding:0 2px;border-radius:6px;background:var(--panel2);border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--fg)}
+body.console #clipBox .ledcell.full :is(.cgo,.cmore,.csrc){position:static;flex:1 1 0;min-width:0;width:auto;height:24px;padding:0;font-size:11px}
+body.console #clipBox .ledcell.full :is(.cx-t1,.cx-t2,.cx-t3,.cx-t4){order:2}
+body.console #clipBox .ledcell.full .cxbr{display:block;order:4;flex-basis:100%;height:0}
+body.console #clipBox .ledcell.full :is(.cx-loop,.cx-pause,.cx-audio,.cx-pv,.csrc){order:5}
+body.console #clipBox .ledcell.full .cx-loop[aria-pressed=true]{background:#1f9d4d;color:#fff}
+body.console #clipBox .ledcell.full .cx-audio[aria-pressed=true]{background:#0f8f96;color:#fff}
+body.console #clipBox .ledcell.full .cx-pause[aria-pressed=true]{background:#ff8a1f;color:#111}
+body.console #clipBox .ledcell.full .cx-del{position:absolute;top:6px;right:6px;z-index:2;height:20px;min-width:20px;flex:none}
+body.console #clipBox .ledcell.full .ck{position:absolute;top:6px;left:6px;z-index:2}
+body.console #clipBox .ledcell.full .cgo{flex:1.7 1 0;border-radius:6px;font-size:11px;overflow:visible}
+body.console #clipBox .ledcell.full .cx{white-space:nowrap}
+/* S4.5 — Console: xanh lá = đang LIVE, cam = PREVIEW (ghi đè màu đỏ/xanh dương cũ) */
+body.console #clipBox .ledcell.full.live{border:2px solid #2fbf5b;box-shadow:0 0 0 2px #2fbf5b88}
+body.console #clipBox .ledcell.full.prev{border:2px solid #ff8a1f;box-shadow:0 0 0 2px #ff8a1f88}
+/* S5.1 — hộp «Cài đặt nguồn»: neo phải-dưới đè lên Program, không che/không làm tối Preview */
+.clipsrc .cs-x{margin-left:auto;width:32px;height:32px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:inherit;font-size:15px}
+body.console #modal:has(> .dlg.clipsrc){justify-content:flex-end;align-items:flex-end;padding:8px;background:transparent;backdrop-filter:none}
+body.console #modal > .dlg.clipsrc{display:flex;flex-direction:column;box-sizing:border-box;min-width:0;width:min(640px,34vw);max-width:none;max-height:calc(100vh - 56px);margin:0;padding:14px 16px;overflow:hidden}
+body.console .clipsrc .cs-h{font-size:18px}
+body.console .clipsrc .cs-type{font-size:12px}
+body.console .clipsrc .cs-title{flex:none;font-size:13px;line-height:1.4;margin-bottom:8px}
+body.console .clipsrc .cs-tabs{flex:none;flex-wrap:wrap;gap:2px;padding:3px;margin-bottom:8px;border:1px solid var(--border);border-radius:10px}
+body.console .clipsrc .cs-tab{flex:1 1 auto;padding:5px 8px;border-radius:8px;font-size:12px;white-space:nowrap}
+body.console .clipsrc .cs-tab[aria-selected=true]{box-shadow:none}
+body.console .clipsrc .cs-body{flex:1 1 auto;min-height:0;overflow:auto}
+body.console .clipsrc .cs-row{flex-wrap:wrap;gap:8px;margin:7px 0}
+body.console .clipsrc .cs-l{width:100%;font-size:13px}
+body.console .clipsrc :is(.cs-r,.cs-chk){font-size:13px;padding:5px 10px}
+body.console .clipsrc :is(.cs-hint,.cs-info,.cs-empty,.cs-warn){margin-left:0;font-size:12px}
+body.console .clipsrc :is(.cs-sub,.cs-vo,.cs-in){font-size:14px}
+body.console .clipsrc .cs-tag{width:28px;height:28px}
+body.console .clipsrc .dbtns{flex:none;margin-top:10px}
+body.console .clipsrc #csDone{flex:1;padding:8px;font-size:15px;border-radius:10px;background:#ff8a1f;border-color:#ff8a1f;color:#111}
+
+/* S9.3 — SMIX (Ảnh 25, mục 1c): hàng trên thấp (~370 px ở cao 981), rail trái 48 px; hàng dưới dành cho ma trận (S9.4) */
+body.m-kmix.console #dash{grid-template-rows:auto clamp(250px,37.7vh,370px) minmax(0,1fr)}
+body.m-kmix.console.rail #dash{grid-template-columns:48px minmax(0,872fr) 120px minmax(0,840fr)}
+body.m-kmix.console #ledDrawer{display:contents!important}
+body.m-kmix.console #transCol{opacity:.45}
+body.m-kmix.console .right{overflow-y:auto}
+body.m-kmix.console #clipBox{display:none!important}   /* clip của Bàn LED FULL; chỗ này là của ma trận SMIX (S9.4) */
+/* S9.4 — ma trận SMIX nhúng; chừa chỗ cho Master ở mép phải */
+#smixDock[hidden]{display:none}
+body.m-kmix.console #smixDock{grid-area:3/2/4/5;min-width:0;min-height:0;width:calc(100% - 152px);height:100%;border:2px solid var(--border);border-radius:14px;background:var(--panel)}
+/* S11.1b — chừa dải cho thanh trạng thái (hàng dưới hết bị che); Master xếp gọn để không phải cuộn */
+body.console:has(#statusBar:not([hidden])) #dash{padding-bottom:30px}
+body.console #masterPop.docked .mprange,body.console #masterPop.docked .mpmeter canvas{height:clamp(56px,8vh,170px)}
+body.console #masterPop.docked .mpbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.console #masterPop.docked{overflow-x:hidden}
+body.console #masterPop.docked .mpbtns>*,body.console #masterPop.docked .mpquick>*{min-width:0;font-size:11px;overflow:hidden;white-space:nowrap}
+body.console #masterPop.docked .mpbtns>.mpquick{grid-column:1/-1}
+body.console #status{white-space:normal;overflow:visible;height:auto}
+/* S3.5b */
+body.console #cardSearch #plLoop{display:block;flex:none;align-self:flex-start;height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--border);background:var(--panel2);color:inherit;font-size:12px}
+body.console #cardSearch #plLoop[aria-pressed="true"]{background:#ff8a1f;border-color:#ff8a1f;color:#1b1003;font-weight:800}
+/* S3.7b — chỉ ở khung Console; KARAOKE giữ nguyên (R15) */
+body:not(.console) #b-prev,body:not(.console) #b-halt,body:not(.console) #b-clear{display:none!important}
+/* S11.5b: Tìm bài và Playlist là hai card riêng (mục 1 của plan) */
+body.console:not(.rail) #cardSearch{background:none;border:0;padding:0;gap:0}
+body.console:not(.rail) #cardSearch::before{background:var(--panel);border:solid var(--border);border-width:2px 2px 0;border-radius:16px 16px 0 0;padding:10px 10px 8px}
+body.console:not(.rail) #cardSearch>.sbar{background:var(--panel);border:solid var(--border);border-width:0 2px;margin:0;padding:0 10px 8px}
+body.console:not(.rail) #cardSearch .cbody{gap:12px}
+body.console:not(.rail) #cardSearch .cbody>.results{background:var(--panel);border:solid var(--border);border-width:0 2px 2px;border-radius:0 0 16px 16px;margin:0;padding:0 10px 8px}
+body.console:not(.rail) #cardSearch .cbody>.queue{background:var(--panel);border:2px solid var(--border);border-radius:16px;margin:0}
+body.console .right #idle{font-size:13px;box-sizing:border-box;padding-inline:44px}
+/* S3.2b: menu Danh Mục không lòi ra ngoài mép trái ở card Tìm bài hẹp */
+body.console #cardSearch .catmenu{position:fixed;left:12px;right:auto;top:auto;max-width:calc(100vw - 24px);max-height:calc(100vh - 270px);overflow-y:auto}
+
+/* S11.1c — trạng thái trống của Preview và lưới ô */
+body.console #ledPrev.nothing::after{content:"Chưa có clip ở Preview. Bấm «Xem» trên một ô bên dưới.";position:absolute;left:12px;right:12px;top:42%;text-align:center;color:var(--ph);font-size:13px;pointer-events:none}
+body.console #clipBox.allempty::after{content:"Các ô còn trống. Bấm ô «+» để thêm video, camera, Template hoặc LED FX.";display:block;padding:6px 8px;text-align:center;color:var(--ph);font-size:13px}
+/* S11.7a — canvas LED tuỳ chỉnh: card Preview giữ đủ ô (không co theo tỉ lệ như Bàn LED cũ), chỉ khung hình bên trong theo tỉ lệ canvas, canh giữa */
+body.console:not(.m-karaoke) #ledPrev.ar:not(.zoomed){width:auto;height:auto;aspect-ratio:auto;container-type:size}
+body.console:not(.m-karaoke) #ledPrev.ar:not(.zoomed) > :is(.mx-base,.mx-layer){position:absolute;inset:0;margin:auto;width:min(100cqw,calc(100cqh * var(--prev-ar)));height:min(100cqh,calc(100cqw / var(--prev-ar)))}
+/* S11.7c — nút ⚙ trên ô clip không hẹp hơn 24 px (các nút cạnh nó co bớt) */
+body.console #clipBox .ledcell.full .csrc{min-width:24px}
+/* S11.7k — bố cục mẫu (UX.10c) ở khung Console FULL: lưới cố định không đọc --lay-rw/--lay-cr/--lay-pw nên đặt riêng theo mẫu.
+   Karaoke lớn: cột tìm bài rộng. Cưới: hàng ô clip cao, ô to. Sân khấu: Preview rộng, ô clip to. Cưới / Sân khấu: Playlist nhỏ lại (không ẩn). */
+body.console.m-full[data-preset="karaoke-lon"]:not(.rail) #dash{grid-template-columns:minmax(0,540fr) minmax(0,621fr) 118px minmax(0,584fr)}
+body.console.m-full[data-preset="cuoi"] #dash{grid-template-rows:auto minmax(0,425fr) minmax(0,453fr)}
+body.console.m-full[data-preset="san-khau"]:not(.rail) #dash{grid-template-columns:minmax(0,392fr) minmax(0,800fr) 118px minmax(0,553fr)}
+body.console.m-full[data-preset="san-khau"].rail #dash{grid-template-columns:44px minmax(0,800fr) 118px minmax(0,553fr)}
+body.console.m-full[data-preset="cuoi"] #clipBox .clipgrid,body.console.m-full[data-preset="san-khau"] #clipBox .clipgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));grid-auto-rows:minmax(124px,auto)}
+@media (min-width:1700px){body.console.m-full[data-preset="cuoi"] #clipBox .clipgrid,body.console.m-full[data-preset="san-khau"] #clipBox .clipgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+body.console.m-full[data-preset="cuoi"] #cardSearch .cbody>.results,body.console.m-full[data-preset="san-khau"] #cardSearch .cbody>.results{flex:5 1 0}
+body.console.m-full[data-preset="cuoi"] #cardSearch .cbody>.queue,body.console.m-full[data-preset="san-khau"] #cardSearch .cbody>.queue{flex:2 1 0;min-height:196px}
+@media (max-height:800px){body.console.m-full[data-preset="cuoi"] #dash{grid-template-rows:auto minmax(0,460fr) minmax(0,418fr)}}
+/* S11.7l — menu của cột chuyển cảnh (FADE, T-Bar, LED, ⚙) bị cột hẹp cắt mất: cho nổi theo cửa sổ, sát bên trái cột (console.js đặt --trans-left) */
+body.console #transCol .ledmenu{position:fixed;left:auto;right:calc(100vw - var(--trans-left,60vw) + 8px);top:76px;bottom:auto;max-width:calc(var(--trans-left,60vw) - 16px);max-height:calc(100vh - 110px);overflow:auto;box-sizing:border-box;z-index:95}
+
+/* S11.8m — ĐANG DIỄN ở khung Console: nút phát/tua và nút chuyển LED cao ≥ 40 px để bấm không trượt. Cột chuyển cảnh tự cuộn khi thiếu chỗ. */
+body.console.m-live .right .ctl .cb{min-height:40px}
+body.console.m-live #transCol>#ledCut,body.console.m-live #transCol>#ledFade,body.console.m-live #transCol>#ledQuick,body.console.m-live #transCol>#ledFtb,body.console.m-live #transCol>#ledK,
+body.console.m-live #transCol .ledb#ledQuick{height:40px;min-height:40px}
+body.console.m-live #transCol .ledfw,body.console.m-live #transCol #ledFade{height:40px;min-height:40px}
+/* S11.8m — màn thấp: «KARAOKE ↔ LED» luôn nằm ở đáy cột chuyển cảnh, không phải cuộn mới thấy */
+body.console #transCol>#ledK{position:sticky;bottom:0;z-index:3}
+body.console #transCol>#ledK:not([aria-pressed=true]){background:var(--panel2)}
+body.console.m-live #transCol>#ledFtb{position:sticky;bottom:43px;z-index:3}
+body.console.m-live #transCol>#ledFtb:not([aria-pressed=true]){background:var(--panel2)}
+@media (min-width:1600px) and (min-height:900px){body.console #transCol>#ledCut,body.console #transCol #ledFade,body.console #transCol #ledQuick,body.console #transCol>#ledFtb,body.console #transCol>#ledK{font-size:14px}}
+body.console #transCol>#ledK:disabled,body.console.m-live #transCol>#ledFtb:disabled{opacity:1;color:var(--muted)}
+#b-clear:disabled{opacity:.4;cursor:default}
+/* K72 — SMIX: thẻ Program thấp (~290–370 px) nên khung video kẹt ở 160×90, chữ chồng nhau. Video đứng bên trái, tên bài + thanh tua + âm lượng bên phải;
+   ẩn nhãn mục. Hàng «MỞ TV/LED» giữ nguyên (cuộn cột phải để tới, S9.3). */
+body.m-kmix.console .right .card.now{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-content:start}
+body.m-kmix.console .right .card.now>*{grid-column:1/-1;min-width:0}
+body.m-kmix.console .right .card.now>.rowlbl{display:none}
+body.m-kmix.console .right .card.now>.slot{grid-column:1;grid-row:2/span 3;align-self:center;margin:0;width:clamp(160px,calc((100cqh - 185px) * 16 / 9),340px)}
+body.m-kmix.console .right .card.now>.title{grid-column:2;grid-row:2;align-self:end}
+body.m-kmix.console .right .card.now>.prog{grid-column:2;grid-row:3}
+body.m-kmix.console .right .card.now>.volrow{grid-column:2;grid-row:4;align-self:start}
+@media (max-height:999px){body.m-kmix.console .right .card.now>.slot{width:clamp(160px,calc((100cqh - 140px) * 16 / 9),300px)}}

@@ -3,6 +3,7 @@
 // máy cũ được HỎI (Xem hướng dẫn / Để sau) · KARAOKE không dựng gì và không gọi IPC (R15) · ĐANG DIỄN không tự hiện · Enter không lọt xuống nút GO ·
 // «Xem lại» bằng tay (ytpOnboardUI.start('replay')) không ghi «đã hiện» · đổi sang KARAOKE khi đang mở thì tự đóng · bước có nút bị ẩn thì bỏ qua.
 // Chạy: node scripts/onboarding-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
@@ -51,9 +52,9 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   });
   const rectOf = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, sel);
   const obCalls = page => page.evaluate(() => window.__ob);
-  const nonOb = page => page.evaluate(() => window.__calls.filter(m => !/^(onboarding|sysmon|kmixFpsGet|projectState)/.test(m)).length);
+  const nonOb = page => page.evaluate(() => window.__calls.filter(m => !/^(onboarding|sysmon|kmixFpsGet|projectState|tv2State)/.test(m)).length);
   const inside = (inner, outer, tol) => inner.l >= outer.l - tol && inner.t >= outer.t - tol && inner.r <= outer.r + tol && inner.b <= outer.b + tol;
-  const TARGETS = ['#modeBtn', '#showBar', '#goBar', '#prepBtn', null];
+  const TARGETS = ['#modeBtn', '#cmdBar', '#cmdMore', '#prepBtn', null];   // S11.7e: khung Console chỉ vào chỗ thay thế của dải đã ẩn
 
   // ---- KARAOKE: không dựng node, không gọi IPC onboarding (R15) — kể cả máy mới
   {
@@ -79,7 +80,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
       assert.equal(v.focus, 'obNext', 'tiêu điểm ở nút Tiếp');
       if (TARGETS[i]) {
         assert.equal(v.holeShown, true, 'bước ' + (i + 1) + ': có khung sáng');
-        const t = await rectOf(page, TARGETS[i]);
+        const t = await rectOf(page, TARGETS[i] === '#prepBtn' ? '#cmdMore' : TARGETS[i]);   // S2.6: CHUẨN BỊ nằm trong «Thêm»
         assert.ok(inside(t, v.hole, 2), 'bước ' + (i + 1) + ': khung sáng bao trọn ' + TARGETS[i] + ' ' + JSON.stringify([t, v.hole]));
         const overlap = !(v.card.r <= v.hole.l || v.card.l >= v.hole.r || v.card.b <= v.hole.t || v.card.t >= v.hole.b);
         assert.equal(overlap, false, 'bước ' + (i + 1) + ': thẻ chữ không che nút đang chỉ');
@@ -179,9 +180,9 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   // ---- Bước có nút bị ẩn thì bỏ qua (kế hoạch theo phần tử đang hiện)
   {
     const page = await dash('FULL', { v: 1, status: 'finished', step: 4, at: null });
-    await page.evaluate(() => { document.getElementById('goBar').hidden = true; });
+    await page.evaluate(() => { document.getElementById('modeBtn').style.display = 'none'; });   // S11.7e: dải GO có chỗ thay thế nên thử bỏ qua bằng nút không có chỗ thay thế
     assert.equal(await page.evaluate(() => window.ytpOnboardUI.start('replay')), true);
-    assert.deepEqual(await st(page), { kind: 'tour', i: 0, n: 4, id: 'mode' }, 'ẩn GO → còn 4 bước, đánh số lại 1/4…');
+    assert.deepEqual(await st(page), { kind: 'tour', i: 0, n: 4, id: 'show' }, 'ẩn nút chế độ → còn 4 bước, đánh số lại 1/4…');
     assert.equal((await info(page)).count, 'Bước 1/4');
     await page.close();
   }

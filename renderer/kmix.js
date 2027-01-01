@@ -9,7 +9,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 const S = { v: null, tabs: [], byId: new Map(), sig: '', pick: null, cells: [], cols: [], heads: [], drag: 0, skipped: [], maxVideos: 6, lp: null, abDrag: 0, zones: [], zoneInfo: null, beat: null, wait: [], fps: null, fpsAt: 0, tp: {}, tpAt: 0, seek: {} };
 const REASON = {
-  RANGE: 'Ô không hợp lệ.', EMPTY: 'Ô này chưa có clip.', NOCLIP: 'Clip đó đã bị xoá khỏi lưới clip.', NOTFOUND: 'Không tìm thấy.',
+  LICENSE: 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.', RANGE: 'Ô không hợp lệ.', EMPTY: 'Ô này chưa có clip.', NOCLIP: 'Clip đó đã bị xoá khỏi lưới clip.', NOTFOUND: 'Không tìm thấy.',
   INVALID: 'Giá trị không hợp lệ.', LOCKED: 'Lớp đang khoá. Chuột phải vào tên lớp → Mở khoá lớp rồi mới sửa được.', NOZONE: 'Vùng đó không còn trong Map LED đang dùng.', MAX: 'Đã đủ số lượng tối đa.', MIN: 'Phải còn ít nhất một.', NOTRUNNING: 'Lớp này chưa chạy clip nào.'
 };
 

@@ -42,7 +42,8 @@
   function createSinkApplier(targets, o) {
     o = o || {};
     const md = o.mediaDevices || (typeof navigator !== 'undefined' ? navigator.mediaDevices : null);
-    let pref = 'default', applied = null, seq = 0;
+    let pref = 'default', applied = null, seq = 0, lost = null, reported = false;
+    const hold = on => { for (const t of targets) { try { if (t && t.setHold) t.setHold(on); } catch (e) { /* target lỗi: bỏ qua */ } } };
     async function apply(p) {
       if (p !== undefined) pref = typeof p === 'string' ? p : 'default';
       const my = ++seq;
@@ -51,13 +52,23 @@
       if (my !== seq) return applied;   // có lần gọi mới hơn: bỏ kết quả cũ
       const r = resolve(pref, devices, { allowHdmi: !!o.allowHdmi });
       applied = r;
+      // T1: loa chọn tay biến mất -> im lặng + tạm dừng NGAY (không chuyển sang loa khác); main quyết định tiếp rồi mới release()
+      if (o.holdOnMissing && r.missing) {
+        lost = pref;
+        if (!reported) { reported = true; hold(true); if (typeof o.onMissing === 'function') { try { o.onMissing(pref); } catch (e) { /* ignore */ } } }
+        return r;
+      }
+      if (lost && outputs(devices).some(d => d.id === lost)) {
+        const back = lost; lost = null; reported = false;
+        if (typeof o.onBack === 'function') { try { o.onBack(back); } catch (e) { /* ignore */ } }
+      }
       for (const t of targets) { try { const p2 = t && t.setSink ? t.setSink(r.id === 'default' ? '' : r.id) : null; if (p2 && p2.catch) p2.catch(() => {}); } catch (e) { /* target lỗi: bỏ qua */ } }
       if (r.missing && typeof o.onMissing === 'function') { try { o.onMissing(pref); } catch (e) { /* ignore */ } }
       if (typeof o.onApplied === 'function') { try { o.onApplied(r); } catch (e) { /* ignore */ } }
       return r;
     }
     if (md && typeof md.addEventListener === 'function') md.addEventListener('devicechange', () => { apply(); });
-    return { apply, pref: () => pref, applied: () => applied };
+    return { apply, pref: () => pref, applied: () => applied, release: () => { reported = false; hold(false); } };
   }
 
   /**

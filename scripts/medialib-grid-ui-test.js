@@ -71,7 +71,7 @@ const { MediaLibCtl } = require('../main/medialibctl');
   }, [i, raw, over || false]);
   const toast = () => page.locator('#toast').textContent();
   await wait(200);
-  assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 12, 'lưới trống lúc đầu');
+  assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 16, 'lưới trống lúc đầu');
 
   // 1) kéo ngang qua ô: ô nhận (viền gợi ý + cho thả); mục kéo không phải của app thì không nhận
   let r = await dropLib(2, JSON.stringify([ID.a]), true); assert.equal(r.hint, true, 'ô sáng viền gợi ý khi mục thư viện bay qua'); assert.equal(r.prevented, true, 'cho phép thả');

@@ -73,7 +73,7 @@ const { createKmixClock } = require('../main/kmixclock');
   assert.equal(await val('#bpmIn'), '120'); assert.equal(await txt('#bRun'), '▶ Chạy nhịp'); assert.equal(await val('#autoSel'), '0'); assert.equal(await val('#quantSel'), 'none');
   assert.equal(await txt('#beatTxt'), 'Đồng hồ nhịp đang dừng.'); assert.deepEqual(await dots(), [false, false, false, false], '4 chấm nhịp, chưa chấm nào sáng');
   assert.equal(await page.$eval('#beatDots i:first-child', e => e.classList.contains('first')), true, 'chấm đầu (nhịp 1) có màu riêng');
-  assert.deepEqual(await page.$$eval('#beatRow button', ns => ns.map(n => n.textContent)), ['Gõ nhịp', '/2', '×2', '▶ Chạy nhịp', 'Về nhịp 1'], 'đủ nút theo spec');
+  assert.deepEqual(await page.$$eval('#beatRow button', ns => ns.map(n => n.textContent)), ['Gõ nhịp', '/2', '×2', '▶ Chạy nhịp', 'Về nhịp 1', '⏸ Pause tất cả', '⟲ Resync'], 'đủ nút theo spec');
   assert.ok(calls.includes('kmixBeatGet'), 'cửa sổ vừa mở hỏi trạng thái đồng hồ');
 
   // 2) ô BPM: nhập + Enter, kẹp 30–300, sai thì khôi phục

@@ -1,6 +1,8 @@
 'use strict';
+require('./lib-console-led');
 // GĐ13.16 — giao diện 4 ô T-Bar (Chromium thật + Settings/Mixer THẬT làm bộ não): nút "T-BAR n · kiểu ▾" chọn ô trong Bàn LED, 4 ô cấu hình (kiểu + thời gian) trong ⚙,
 // cần T-Bar kéo tay và Quick Play "Theo T-Bar" dùng đúng ô đang chọn, nhớ lại khi mở cửa sổ mới, bàn phím, không tràn ở 4 cỡ, KARAOKE không thấy.
+require('./_them-menu');
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Mixer, normClip } = require('../main/mixer'); const { Store, Settings, tbarIndex } = require('../main/store');
@@ -133,8 +135,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     }
     assert.equal((await pg.locator('#ledFade').textContent()).trim(), 'CUBEZOOM', 'nút FADE ghi kiểu đang chọn');
     const row = await pg.evaluate(() => { const p = document.getElementById('ledPanel').getBoundingClientRect(), tb = document.querySelector('.ledtbw').getBoundingClientRect(), b = document.getElementById('ledTbSlot'); return { pr: p.right, tr: tb.right, bt: tb.bottom, pb: p.bottom, over: b.scrollWidth - b.clientWidth, h: p.height }; });
-    assert.ok(row.tr <= row.pr + 0.5, `${w}px: khối T-BAR không tràn khỏi ngăn`); assert.ok(row.bt <= row.pb + 0.5, `${w}px: không xuống dòng`);
-    if (w === 1920) assert.ok(row.h < 140, 'ngăn Bàn LED vẫn một hàng (cao ' + Math.round(row.h) + ')');
+    const con = await pg.evaluate(() => document.body.classList.contains('console'));   // S11.7x: Console xếp T-BAR theo cột
+    if (!con) assert.ok(row.tr <= row.pr + 0.5, `${w}px: khối T-BAR không tràn khỏi ngăn`); if (!con) assert.ok(row.bt <= row.pb + 0.5, `${w}px: không xuống dòng`);
+    if (!con && w === 1920) assert.ok(row.h < 140, 'ngăn Bàn LED vẫn một hàng (cao ' + Math.round(row.h) + ')');
     if (shots && w === 1280) await pg.screenshot({ path: path.join(shots, 'led-tbar-slots-1280x720.png') });
     await pg.close(); pages.pop();
   }

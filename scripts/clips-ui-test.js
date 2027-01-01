@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // GĐ14.3 — lưới clip 12 ô + tab trong ngăn Bàn LED (Chromium thật + main/clips.js THẬT làm bộ não giả):
 // chỉ hiện khi ngăn mở (FULL), 3 tab mặc định, ô trống "+" chọn file, kéo file Explorer thả vào ô, kéo ô đổi chỗ, "Bị mất", thêm/đổi tên/đổi màu/dời/xoá tab (xoá bấm 2 lần), bàn phím, không tràn, KARAOKE không thấy gì mới.
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
@@ -90,16 +91,18 @@ const { Thumbs } = require('../main/thumbs');
   await wait(200);
   assert.equal(await vis('#clipBox'), true, 'ngăn mở thì có lưới clip');
   assert.deepEqual(await tabNames(), ['Tab 1', 'Tab 2', 'Tab 3'], '3 tab mặc định'); assert.equal(await selTab(), 'Tab 1');
-  assert.equal(await page.locator('#clipGrid .ledcell').count(), 12); assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 12, 'toàn ô trống');
-  const gb = await page.locator('#clipGrid').boundingBox(); assert.ok(gb.height > 150 && gb.height < 260, 'lưới 3 hàng gọn (' + gb.height + 'px)');
-  const cols = await page.evaluate(() => getComputedStyle(document.getElementById('clipGrid')).gridTemplateColumns.split(' ').length); assert.equal(cols, 4, 'lưới 4 cột × 3 hàng');
+  assert.equal(await page.locator('#clipGrid .ledcell').count(), 16); assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 16, 'toàn ô trống');
+  const gb = await page.locator('#clipGrid').boundingBox(); assert.ok(gb.height > 90 && gb.height < 260, 'lưới gọn (' + gb.height + 'px)');
+  const cols = await page.evaluate(() => getComputedStyle(document.getElementById('clipGrid')).gridTemplateColumns.split(' ').length); assert.equal(cols, 8, 'lưới 8 cột × 2 hàng');
   assert.equal(await overflow(), false, '1920×1080 không tràn');
   // 2) đóng ngăn thì lưới ẩn theo, mở lại hiện
+  if (!(await page.evaluate(() => document.body.classList.contains('console')))) {   // S11.7v: khung Console không đóng được Bàn LED
   await page.click('#ledToggle'); await wait(60); assert.equal(await vis('#clipBox'), false, 'ngăn đóng: ẩn lưới'); assert.equal(await vis('#ledPanel'), false);
   await page.click('#ledToggle'); await wait(60); assert.equal(await vis('#clipBox'), true);
+  }
 
   // 3) ô trống "+" → hộp chọn file: file đầu vào ô này, file sau vào ô trống kế tiếp, file sai định dạng báo bỏ
-  await cell(2).click(); await wait(250);
+  await cell(2).click(); await wait(80); if (await page.locator('#slotMenu').isVisible()) await page.click('#slotMenu button:nth-child(1)'); await wait(250);   // S4.3: ô trống mở menu chọn nguồn
   assert.deepEqual(calls.filter(c => c[0] === 'clipPick').map(c => c[1][1]), [2], 'gửi đúng chỉ số ô');
   assert.equal(await cell(2).evaluate(e => e.classList.contains('full')), true); assert.equal(await cell(3).evaluate(e => e.classList.contains('full')), true);
   assert.equal(await cell(2).locator('.cn').textContent(), 'a'); assert.equal(await cell(3).locator('.cn').textContent(), 'b');
@@ -141,7 +144,7 @@ const { Thumbs } = require('../main/thumbs');
   // 7) tab: thêm (tự chọn tab mới), mỗi tab lưới riêng, chuyển tab
   await page.click('#clipTabAdd'); await wait(200);
   assert.deepEqual(await tabNames(), ['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4']); assert.equal(await selTab(), 'Tab 4', 'tab mới tự được chọn');
-  assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 12, 'tab mới trống');
+  assert.equal(await page.locator('#clipGrid .ledcell.empty').count(), 16, 'tab mới trống');
   await page.locator('#clipTabs .cliptab', { hasText: 'Tab 1' }).click(); await wait(80);
   assert.equal(await selTab(), 'Tab 1'); assert.equal(await cell(3).locator('.cn').textContent(), 'a', 'về tab 1: clip còn nguyên');
   for (let i = 0; i < 4; i++) { if (await page.locator('#clipTabAdd').isVisible()) { await page.click('#clipTabAdd'); await wait(120); } }
@@ -181,6 +184,7 @@ const { Thumbs } = require('../main/thumbs');
   // 10) bàn phím: Tab/mũi tên tới ô (class nav) và Enter ở ô trống mở hộp chọn
   const before = calls.filter(c => c[0] === 'clipPick').length;
   await page.locator('#clipGrid [data-slot="0"]').focus(); await page.keyboard.press('Enter'); await wait(250);
+  if (await page.locator('#slotMenu').isVisible()) await page.click('#slotMenu button:nth-child(1)'); await wait(150);   // S4.3
   assert.equal(calls.filter(c => c[0] === 'clipPick').length, before + 1, 'Enter ở ô trống mở hộp chọn file');
   assert.equal(await page.evaluate(() => { const c = document.activeElement.closest && document.activeElement.closest('#clipGrid .ledcell'); return c && c.dataset.slot; }), '0', 'vẽ lại lưới không làm mất focus ô (ô trống vừa có clip: focus sang mặt ô)');
   if (shots) await page.screenshot({ path: path.join(shots, 'gd14-3-luoi-clip.png') });

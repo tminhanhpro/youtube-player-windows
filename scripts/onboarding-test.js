@@ -52,7 +52,9 @@ assert.equal(O.canReplay('KARAOKE'), false); assert.equal(O.canReplay('FULL'), t
 assert.deepEqual(O.STEPS.map(s => s.id), ['mode', 'show', 'go', 'prep', 'palette']);
 {
   const all = O.plan(() => true); assert.equal(all.length, 5); assert.deepEqual(all.map(s => [s.n, s.of]), [[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]);
-  const noGo = O.plan(sel => sel !== '#goBar'); assert.deepEqual(noGo.map(s => s.id), ['mode', 'show', 'prep', 'palette']); assert.deepEqual(noGo.map(s => s.n), [1, 2, 3, 4]); assert.ok(noGo.every(s => s.of === 4));
+  // S11.7e: hàng cũ ẩn mà có chỗ thay thế thì vẫn đủ bước, chỉ vào chỗ thay thế
+  const alt = O.plan(sel => sel !== '#goBar' && sel !== '#showBar'); assert.deepEqual(alt.map(s => [s.id, s.target]), [['mode', '#modeBtn'], ['show', '#cmdBar'], ['go', '#cmdMore'], ['prep', '#prepBtn'], ['palette', null]]);
+  const noGo = O.plan(sel => sel !== '#goBar' && sel !== '#cmdMore'); assert.deepEqual(noGo.map(s => s.id), ['mode', 'show', 'prep', 'palette']); assert.deepEqual(noGo.map(s => s.n), [1, 2, 3, 4]); assert.ok(noGo.every(s => s.of === 4));
   const none = O.plan(() => false); assert.deepEqual(none.map(s => s.id), ['palette'], 'bước không có target luôn còn');
   assert.equal(O.plan().length, 5, 'không truyền hàm = hiện hết');
   for (const s of O.STEPS) { assert.ok(s.title.length > 3 && s.text.length > 20 && s.text.length < 260, s.id + ' có chữ, không quá dài'); assert.ok(s.target === null || /^#[A-Za-z]\w*$/.test(s.target), s.id + ' target là #id hoặc null'); }

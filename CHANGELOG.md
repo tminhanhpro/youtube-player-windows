@@ -1,6 +1,155 @@
 # CHANGELOG
 
+## U21.1c (01/01/2027)
+- Thêm bộ nhận đăng ký dùng thử tools/trial-receiver/Code.gs và hướng dẫn; sửa lỗi gửi lại lặp khi nơi nhận trả 302 (main/trialpost.js). Giữ 7 ngày. Chưa điền nơi nhận nên app vẫn không thu gì; chưa thử với Google thật. Test: scripts/trialpost-test.js.
+
+## Âm thanh (kế hoạch T)
+- T9.1: xong. npm run check đạt; check:ui đạt đủ 297 lượt (chạy theo đợt, trên Linux với Electron 33.2.1 và Chromium; templates-builtin 20 phần, fx-big-all 4 phần, content-sweep tách fx/tpl). Không còn bài đỏ. Chưa thử trên Windows (T9.2).
+- T9.1 (tiếp, chưa tick): check:ui đã đạt 288 lượt, đỏ 0 (content-sweep fx và tpl chạy riêng, đều đạt); còn 9 phần của templates-builtin chưa chạy (TPL_SLICE=11/20…19/20). Không đổi mã app.
+- T9.1 (tiếp, chưa tick): check:ui đã chạy 247/296 lượt: 246 đạt, 1 quá giờ (content-sweep, cần chạy riêng `fx` và `tpl`), 49 lượt chưa chạy. Đã cài Electron nên content-visible, content-live, pgclear, ui-parity đạt. Sửa 2 test cũ theo kế hoạch T: mode-ui (thêm nút Dừng tiếng), led-size-ui (thêm 2 mục âm thanh trong Cài đặt). Không đổi mã app.
+- T9.1 (tiếp, chưa tick): check:ui đã chạy 204/296 lượt: 197 đạt, 7 đỏ (content-visible, content-live, content-sweep: thiếu Electron ở môi trường chạy; ui-parity, pgclear, mode-ui, led-size-ui: đỏ cả trên bản zip nhận vào, trước T8.1, chưa sửa). Còn 92 lượt chưa chạy.
+- T9.1 (một phần): thêm mục âm thanh vào HUONG_DAN_WINDOWS.md; check đạt. check:ui mới chạy 104/296 lượt: 98 đạt, 6 đỏ (content-visible, content-live, content-sweep: môi trường này thiếu Electron; ui-parity, pgclear, mode-ui: đỏ cả trên bản zip nhận vào, trước T8.1, chưa tìm nguyên nhân). Còn 192 lượt chưa chạy.
+- T8.1: ĐANG DIỄN lỡ gõ chữ thì tạm khoá M/O/W/L/Space 1,5 giây (1–9 và phím đã gán không bị khoá); ngoài ĐANG DIỄN không đổi. Test: scripts/typeguard-test.js, typeguard-ui-test.js.
+- T7.2: Hộp «Cắt đoạn cần phát» thêm hai ô «Âm lượng bài (%)» và «Ghi chú»; ghi chú hiện ở dòng hàng đợi và dải dưới khung Program khi đang phát (FULL/SMIX); KARAOKE không đổi. Test: scripts/tracknote-ui-test.js.
+- T7.1: Bài trong máy có âm lượng riêng (vol, 0–99; 100 = mặc định) và ghi chú (note, ≤120 ký tự), đi theo hàng đợi, khôi phục khi mở lại, «Đã hát», bộ bài và file Dự án; âm lượng riêng nhân cùng hệ số cân độ to (áp cả ở KARAOKE, như đoạn cắt). Ghi chú không gửi sang điện thoại. Test: scripts/trackmeta-test.js.
+- T6.4: Cân độ to áp cho hiệu ứng riêng: file hiệu ứng được đo nền, lúc phát nút bị hạ theo hệ số (âm lượng đã lưu không đổi). Test: scripts/loudsfx-test.js.
+- T6.3: Áp hệ số cân độ to vào bộ phát (nhân vào âm lượng, không đổi đường ra loa); công tắc «Cân độ to (file trong máy)» trong Cài đặt FULL/SMIX, mặc định tắt. MC nói, fade giữ nguyên tỉ lệ; đo xong giữa bài thì đổi êm 1,5 giây; KARAOKE không cân. Test: scripts/loudnorm-player-ui-test.js.
+- T6.2: Đo độ to nền ở cửa sổ (bài trong máy đang phát và trong hàng đợi), nhớ theo đường dẫn + dung lượng + ngày sửa; bỏ qua file trên 120 MB; chỉ chạy khi bật «Cân độ to» (loudNorm, mặc định tắt) và không ở KARAOKE. Lõi đo chuyển sang renderer/loudness.js, main/loudness.js trỏ tới. Test: loudcache-test.js, loudscan-ui-test.js.
+- T6.1: Hàm thuần main/loudness.js: mẫu âm thanh → hệ số 0,25–1 (chuẩn -16 dBFS RMS, khối 400 ms, bỏ đoạn lặng); chỉ hạ bài to. Test: scripts/loudness-test.js.
+- T5.1: Giờ hết nhạc dưới tổng thời lượng (FULL/SMIX): còn lại của bài đang phát + hàng đợi; «sau» khi có bài chưa rõ thời lượng; lặp thì ẩn; «Hết bài: Dừng» thì chỉ tính bài đang phát. Hàm thuần renderer/endtime.js. Test: endtime-test.js, endtime-ui-test.js.
+- T4.2: Xoá khỏi hàng đợi ở FULL/SMIX hiện thông báo có nút «Hoàn tác» trong 10 giây; KARAOKE giữ thông báo cũ. Bài do điện thoại xoá không có nút trên máy. Test: scripts/undoremove-ui-test.js.
+- T4.1: Bộ não nhớ bài vừa xoá khỏi hàng đợi 10 giây (undoRemove): trả đúng vị trí, không tạo bài trùng, không tự phát, vẫn theo giới hạn bản Free. Test: scripts/undoremove-test.js.
+- T3.2: Công tắc «Hết bài: Phát tiếp / Dừng» trên đầu Playlist (FULL/SMIX), cùng hàng với «Lặp danh sách»; sang KARAOKE thì tự tắt. Không lưu qua lần mở app. Test: scripts/stopend-ui-test.js; đường chuẩn KARAOKE không đổi.
+- T3.1: Bộ não: «Hết bài: Dừng» (setStopAtEnd). Lặp bài > Dừng > Lặp danh sách; dừng thì không tự phát bài chờ, bài gợi ý hay bài mới thêm; «Bài tiếp», «Phát» và «phát ngay» vẫn chạy.
+- T2.3: Thêm hành động «Dừng mọi âm thanh» vào phím tắt tuỳ chỉnh (không gán sẵn) và bảng lệnh; bổ sung biểu tượng ■ cho nút (T2.2 còn thiếu biểu tượng). hotkeys-test cập nhật số hành động 17 → 18.
+- T2.2: Nút «Dừng tiếng (giữ)» cạnh Fade ở FULL/SMIX, phải giữ 0,5 giây (chuột, chạm hoặc Enter). KARAOKE không đổi.
+- T2.1: Lệnh audioStopAll: nhạc tạm dừng (giữ vị trí), hiệu ứng riêng tắt, video clip/SMIX câm, Tự chạy dừng; hình LED giữ nguyên. Clip câm cho tới khi đưa lên clip khác (hoặc đưa lại đúng clip đó).
+- T1.4: Khi mất loa, video clip/SMIX có tiếng bị tạm dừng và câm (cả clip dựng sau); video không tiếng vẫn chạy hình. Xem trước qua tai nghe không bị ảnh hưởng. Test: scripts/sinklost-clip-ui-test.js (Chromium, video giả).
+- T1.3: Cắm lại đúng loa: chọn lại loa đó, không tự phát; bấm Phát (hoặc nút «Phát» trên dải) thì vào dần 2 giây. Đang phát tạm mà cắm lại thì chuyển về loa đã chọn. Logic gom vào main/speaker.js.
+- T1.2: Dải «Mất loa ra» với nút «Phát tạm ra loa máy»; cài đặt «Khi mất loa» trong Cài đặt (FULL/SMIX). Dải cảnh báo hiện cả ở KARAOKE (chỉ khi mất loa) để người chạy biết vì sao nhạc dừng. Test: scripts/sinklost-ui-test.js.
+- T1.1: Mất loa chọn tay: giữ im lặng, tạm dừng nhạc và dừng hiệu ứng, nhớ vị trí; cài đặt sinkLostMode (pause mặc định / auto). Tiếng clip làm ở T1.4. Test: scripts/sinklost-test.js.
+
 ## Bản nâng cấp U (12/2026)
 - Giao diện theo tầng, SMIX nâng cao, Map LED, Video FX, LED FX, mẫu cưới, TV 2, Remote, phím tắt, cập nhật, bản quyền.
 - Đổi tên SLED Control Center; workflow build kiểm SHA-256.
-- Còn mở: U12.2b, U21.1c.
+- Còn mở: U21.1c.
+
+- K75 (31/12/2026): U22.1c: chạy lại `check:ui` 277 lượt, không còn lượt đỏ; 94 lượt cuối ghi ở docs/u22-check-ui.md (giả định thứ tự xem trong tệp đó). `npm run check` đạt. Chỉ đo trên Linux, vẽ bằng CPU; CHƯA đo FPS «Tia tâm» trên Windows thật nên U22.1 chưa tick. Không đổi mã app.
+
+- K76 (31/12/2026): U23.4: `check_blocking` mặc định bật (check lỗi thì dừng build); workflow-lint-test kiểm thêm điều này; sửa HUONG_DAN, BUILD_GITHUB. Chưa chạy trên runner.
+
+## Giai đoạn S (29/12/2026)
+- Cửa sổ Map LED: bố cục 3 cột, 4 tab (Map LED, Hiệu chuẩn, 3D sân khấu, Output); khung vùng chiếu lên LED, mẫu chuẩn, xuất PNG đang dùng.
+- Popover Map LED mở đúng tab. Khóa show chặn thêm việc đổi cỡ và lệch canvas từ Map LED.
+- FULL/SMIX: câu hướng dẫn khi trống, báo lỗi mạng có nút «Thử lại», vòng focus cam, chữ tương phản hơn; sửa thanh trạng thái che hàng dưới và cột Master bị cắt.
+- Chưa nghiệm thu trên Windows.
+- S11.8a (30/12/2026): fx-lot-sankhau-ui-test chạy lại đạt (Linux, main giả), không đổi mã; lần đỏ trước nhiều khả năng do quá giờ.
+- S11.8b (30/12/2026): fx-border-ui-test đạt khi cho đủ thời gian (khoảng 60 s, máy 1 nhân), không đổi mã.
+- S11.8c (30/12/2026): fx-particles-ui-test đạt khi cho đủ thời gian (khoảng 120 s, máy 1 nhân), không đổi mã.
+- S11.8d (30/12/2026): fx-screen-ui-test đạt khi cho đủ thời gian (khoảng 105 s), không đổi mã.
+- S11.8e (30/12/2026): fx-big-all-ui-test đạt đủ 269 hiệu ứng khi chạy 4 phần (FXALL_SLICE=0/4…3/4), FPS 30, không đổi mã.
+- S11.8f (30/12/2026): layout-split-ui-test nay kiểm bố cục cũ (cửa sổ < 1280) vì khung Console không có thanh chia; đạt (Linux, main giả). Sửa scripts/_layout-ui-helper.js (bật bằng LAYOUT_OLD), ghi chú trong HUONG_DAN; không đổi mã app.
+- S11.8g (30/12/2026): sidebar-collapse-ui-test đạt trên bố cục cũ (< 1280), cùng cách sửa S11.8f; không đổi mã app.
+- S11.8h (30/12/2026): layout-preset-ui-test đạt trên bố cục cũ (< 1280), khung Console đã có console-preset-ui-test riêng; không đổi mã app.
+- S11.8i (30/12/2026): led-aspect-ui-test đạt trên bố cục cũ (thêm scripts/lib-old-layout.js); khung Console đã có led-aspect-console-ui-test, cũng đạt. Không đổi mã app.
+- S11.8j (30/12/2026): statusbar-ui-test so bố cục trong cùng chế độ FULL (thanh trên FULL khác KARAOKE từ S2.6); không tìm thấy lỗi app; đạt (Linux, main giả).
+- S11.8k (30/12/2026): mode-keep-ui-test: hàng Playlist được vẽ lại khi đổi chế độ là cố ý (kéo thả chỉ ở FULL/SMIX), nay so nội dung + thứ tự; video/#vbox/#qlist giữ nguyên; đạt (Linux, main giả), không đổi mã app.
+- S11.8l (30/12/2026): tpl-editor-play-ui-test đo thời lượng cảnh ở vòng lặp thứ 2 (vòng đầu bị hụt do cách bấm giờ); đạt (Linux), không đổi mã app.
+- S11.8m (30/12/2026): SỬA LỖI: khung Console khi ĐANG DIỄN, nút phát/tua 30–36 px và nút LED 26 px nay ≥ 40 px; «KARAOKE ↔ LED» (và FTB khi diễn) luôn ở đáy cột chuyển cảnh; chữ nút LED ≥ 14 px ở màn lớn (console.css). ux-viewport-ui-test đạt 24 ca; test NỚI: bỏ đòi dải GO (đã ẩn từ S3.10), cho «MỞ TV/LED» phải cuộn mới thấy (SMIX mọi cỡ đã đo, FULL ở 125% DPI). Chưa thử Windows.
+- S11.8n (30/12/2026): led-autok-ui-test đạt trên bố cục cũ (scripts/lib-old-layout.js: chỉ console.js thấy cửa sổ < 1280); không đổi mã app. Bố cục Console (≥ 1280) không được bài này kiểm.
+- S11.8o (30/12/2026): led-drawer-ui-test đạt trên bố cục cũ (scripts/lib-old-layout.js: chỉ console.js thấy cửa sổ < 1280); không đổi mã app. Bố cục Console (≥ 1280) không được bài này kiểm.
+- S11.8p (30/12/2026): led-tbar-ui-test đạt trên bố cục cũ (scripts/lib-old-layout.js: chỉ console.js thấy cửa sổ < 1280); không đổi mã app. Bố cục Console (≥ 1280) không được bài này kiểm.
+- S11.8q (30/12/2026): prep-drawer-ui-test đạt trên bố cục cũ (scripts/lib-old-layout.js: chỉ console.js thấy cửa sổ < 1280); không đổi mã app. Bố cục Console (≥ 1280) không được bài này kiểm.
+- S11.8r (30/12/2026): clips-chain-ui-test cập nhật theo S4.6 (Alt+phím mặc định đưa clip lên Preview, GO bằng nút ô); đạt cả chuỗi (Linux, main giả), không đổi mã app.
+- M1 (30/12/2026): cửa sổ Map LED KHÔNG làm công tắc Preview/Program ở giữa (người dùng chốt); chỉ sửa kế hoạch, không đổi mã.
+- M2 (30/12/2026): sửa chữ tên hai vùng đè nhau ở góc trên trái canvas Map LED (nhãn sau lùi xuống, né cả chấm kéo). Test mới mapled-label-ui-test. Chưa thử Windows.
+- K25 (31/12/2026): 5 bài tài liệu (live-doc, u15–u18-doc) đạt lại: tick các bước U14.1, U15–U18 (đã làm, thiếu tick) trong plan_updater_v2.md; không đổi mã app, không đổi test. `check` 333/333 (Linux).
+- K26 (31/12/2026): chạy lại các bài từng bị đóng trang: tpl-png-ui, 16 bài fx-*-ui, templates-builtin (20/20 phần, TPL_SLICE=k/20), fx-big-all (4/4 phần, FXALL_SLICE=k/4) đều đạt (Linux, Chromium). Không đổi mã app và test. Chạy liền một mạch templates-builtin mất khoảng 26 phút: cần giới hạn giờ đủ dài hoặc chạy theo phần.
+- K27 (31/12/2026): content-visible-test và content-live-test đạt trên Electron 33.2.1 (Linux, xvfb): test bắt đầu dùng thử trước khi mở LED FX / soạn mẫu (trước đó đỏ vì máy mới là bản Free). Không đổi mã app.
+- K28 (31/12/2026): content-sweep-test đạt trên Electron (Linux, xvfb): LED FX 269/269 ô, Template 163/163 mẫu đều chuyển động (cùng cách sửa K27: bắt đầu dùng thử). Không đổi mã app.
+- K29 (31/12/2026): ui-parity-test chạy hết và tự thoát (trước đó treo ở hộp hỏi lưu dự án khi đóng app thử). Điểm A–H 59,8/82 = tối đa phần chấm tự động; 22,2 điểm còn lại là mục chấm tay, chưa chấm. --gate đạt. Không đổi mã app.
+- K30 (31/12/2026): HUONG_DAN mục U14.1 bỏ câu «14.1d chưa xong» (ô «Phát lên» đã có; liveui-dlg-ui-test đạt). `check` 333/333. Không đổi mã app.
+- K31 (31/12/2026): chạy lại 261 bài check:ui (Linux, Chromium): 252 đạt ngay; fx-particles-ui, fx-screen-ui đạt khi cho thêm giờ (khoảng 118 s, 103 s). Còn lại: fx-big-all-ui (mới đạt phần 0, 1 trên 4), templates-builtin (quá giờ khi chạy liền), content-visible, content-live, content-sweep, ui-parity, pgclear (thoát lỗi, máy thử chưa cài Electron, chưa đọc log). Không đổi mã app và test. Chưa thử Windows.
+- K32 (31/12/2026): fx-big-all-ui-test đạt đủ 4/4 phần (FXALL_SLICE=k/4), 269 hiệu ứng, FPS 30 (Linux, Chromium). Không đổi mã app và test.
+- K33 (31/12/2026): templates-builtin-test đạt đủ 20/20 phần (TPL_SLICE=k/20, k=1…20) (Linux, Chromium). Có ghi chú chữ chồng nhau ở bộ dữ liệu tên quá dài (test chỉ báo, không tính lỗi). Không đổi mã app và test. Chưa thử Windows.
+- K34 (31/12/2026): content-visible-test, content-live-test đạt; ui-parity-test đo lại được A–H 59,8/82 (A 20, B 10, C 17, D 4,8, E 8, F–H 0) (Electron 33.2.1, Linux, xvfb). Không đổi mã app và test. Chưa thử Windows.
+- K35 (31/12/2026): SỬA TEST: pgclear-test in «đạt» nhưng treo ở hộp hỏi lưu dự án khi đóng app thử; nay thoát thẳng (cùng cách K29). Đạt và tự thoát (Electron, Linux, xvfb). Không đổi mã app. Chưa thử Windows.
+- K36 (31/12/2026): content-sweep-test đạt: LED FX 269/269, Template 163/163 đều chuyển động (Electron, Linux, xvfb). Đến đây đủ 261 bài check:ui đã đạt (một số bài cần cho thêm giờ hoặc chạy theo phần). Chưa thử Windows.
+- K37 (31/12/2026): npm run check đạt toàn bộ (Linux). Không đổi mã app. Chưa thử Windows.
+- K38 (31/12/2026): soát U12.2b (+ Chữ, + Chữ lồng, + Hình…, thuộc tính, Hoàn tác, trần 40 lớp, gói dự án) với mã và test: đủ, đã tick trong plan_updater_v2.md; sửa dòng tài liệu cũ. Không đổi mã app. Chưa thử Windows.
+- K39 (31/12/2026): soát U12.13, bộ lọc mẫu + Kho màn chờ: đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K40 (31/12/2026): soát U13.1, cắt đoạn phát bài trong máy: đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K41 (31/12/2026): soát U13.2, danh sách «Đã hát» (máy tính + điện thoại): đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K42 (31/12/2026): soát U12.2, font: tìm, nhóm, nạp từ máy, đi cùng gói dự án, báo khi thiếu font: đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K43 (31/12/2026): soát U12.6 – U12.12, 7 lô mẫu, tổng 163 mẫu (ảnh xem trước đã xoá khi dọn zip 29/12). Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K44 (31/12/2026): soát U14.2, đổi WebM sang MP4: đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K45 (31/12/2026): soát U14.3, tài liệu cảnh báo bản quyền, yêu cầu máy, mục CHỜ BẠN THỬ: đủ. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K46 (31/12/2026): soát U19.1, kính lúp phóng to Preview/Program: đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K47 (31/12/2026): soát U19.2, chat máy chủ ⇄ điện thoại remote (cả phía điện thoại): đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K48 (31/12/2026): soát U19.3, nút Hỗ trợ (ô địa chỉ để trống thì ẩn): đủ theo plan. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K49 (31/12/2026): soát U19.4, rà phân tầng nút: không nút mồ côi. Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K50 (31/12/2026): soát U20.1, phiên bản 1.N.0 + SHA-256 + latest.json trong workflow (chưa chạy trên runner GitHub). Đã tick trong plan_updater_v2.md; test liên quan đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K51 (31/12/2026): Thư viện Mẫu, ảnh xem trước GĐ1/3 (lõi): templates.json nhận thêm thumb, thumbSha256, thumbSize (JPG/PNG/WebP ≤ 300 KB, tuỳ chọn); lệnh tplStoreThumb tải, kiểm SHA-256, lưu đệm userData/tplthumbs; trần templates.json 100 → 512 KB. `npm run check` đạt (Linux). Giao diện chưa hiện ảnh (GĐ2). Chưa thử Windows.
+- K52 (31/12/2026): Thư viện Mẫu, ảnh xem trước GĐ2/3 (giao diện): thẻ dạng lưới có ảnh 16:9; chỉ tải ảnh của thẻ đang gần khung nhìn, tối đa 4 cùng lúc; không có ảnh hoặc lỗi thì hiện biểu tượng. Tải về chỉ sửa đúng thẻ đó (không nhảy chỗ cuộn, không mất chữ «Đang tải» của thẻ khác). tplstore-ui-test, medialib-std-ui-test, medialib-ui-test, `npm run check` đạt (Linux, main giả). Chưa thử Windows.
+- K53 (31/12/2026): Thư viện Mẫu, ảnh xem trước GĐ3/3: scripts/make-templates-json.js tạo templates.json kèm SHA-256 và ảnh xem trước (ffmpeg, hoặc <tên>.thumb.jpg đặt sẵn); HUONG_DAN mục U20.5 cập nhật. make-templates-json-test và `npm run check` đạt (Linux; đã thử thật với ffmpeg). CHỜ BẠN THỬ: đăng templates.json thật lên mạng, mở trên Windows.
+- K54 (31/12/2026): soát U20.2, chữ ký Ed25519: thử trọn vòng tạo khoá → ký → kiểm đạt; thêm cách ký trên Windows vào HUONG_DAN. CHỜ BẠN: tạo khoá, đặt Secret, dán khoá công khai vào main/updatekey.js (đang trống). Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K55 (31/12/2026): soát U20.3, kiểm tra cập nhật: thiếu địa chỉ mặc định như plan yêu cầu, nay workflow ghi sẵn địa chỉ latest.json của kho vào bản build (ô vẫn sửa được). Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K56 (31/12/2026): soát U20.4, tải & cài: thêm scripts/update-script-test.js chạy THẬT script thay file (PowerShell 7 trên Linux): thay đúng và mở lại; thiếu file mới thì trả bản cũ. Máy không có pwsh và Windows thì tự bỏ qua. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K57 (31/12/2026): soát U20.5, Thư viện Mẫu: lọc danh mục, thẻ (ảnh, tên, thời lượng, độ phân giải, trạng thái), tải kiểm SHA-256 vào Videos/SLED Control Center/Thư viện Mẫu và tự vào Thư viện: đủ. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K58 (31/12/2026): soát U21.0, quyết định đã chốt, bảng Free/Pro đầy đủ ở plan_khoa_kich_hoat.md mục 1, dùng thử 7 ngày; giá bán chưa ghi. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K59 (31/12/2026): soát U21.1, cửa sổ Bản quyền: mã máy, sao chép, ô khoá SLED-, Kích hoạt, Thoát, email liên hệ: đủ. Khác plan cũ (theo thiết kế Free/Pro sau đó): không tự bật khi mở app, chỉ một dạng khoá, «Thoát» đóng cửa sổ này. test license-* đạt. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K60 (31/12/2026): soát U21.1b, chuyển máy: máy cũ huỷ Key và tạo mã SLEDX-, không kích hoạt lại được Key đó; người bán đọc bằng make-key.js doc rồi cấp Key mới. LƯU Ý: mã SLEDX- KHÔNG có chữ ký và không có hạn (khác plan cũ) nên có thể bị làm giả; chỉ coi là lời khai, đối chiếu sổ CSV trước khi cấp. test license-transfer đạt. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K61 (31/12/2026): soát U21.2, Key gắn máy, kiểm offline (đã làm lại ở K1–K8 của plan_khoa_kich_hoat.md): đủ; test license-key, license-codec, make-key, key-maker-ui đạt. Sửa HUONG_DAN: build app không cần file khoá riêng. Không đổi mã app. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K62 (31/12/2026): soát U21.3, dùng thử, chống lùi giờ, cổng Free/Pro, chip «còn N ngày»: đủ. Bổ sung nhãn PRO trên mẫu bị khoá trong hộp «Chọn mẫu đặt vào lưới clip» (chưa gắn ở các chỗ chọn mẫu khác); test mới tpl-pick-pro-ui-test. U21.1c chưa tick: main/trial-endpoint.js còn trống. Đã tick trong plan_updater_v2.md. `npm run check` đạt (Linux). Chưa thử Windows.
+- K63 (31/12/2026): U22.1 test tổng (Linux, Chromium / Electron 33.2.1, máy 1 nhân): `npm run check` 335/335, upd2-all-test 335/335; `check:ui` 285 lượt (bài dài chia phần), đạt 283, ĐỎ 2: fx-lot-sankhau-ui-test và fx-big-all-ui-test phần 0/4 do hiệu ứng nhóm «Tia tâm» (chủ yếu sk_tiatam_cauvong, 20–24,8 FPS; ngưỡng 25). Mã hiệu ứng không đổi từ 10/12, K31–K32 từng đạt: nghi do máy thử vẽ bằng phần mềm, CHƯA chứng minh; không hạ ngưỡng. SỬA TEST: tpl-editor-play-ui-test (đọc cảnh/khung/tab cùng lúc; phát thử ×0,2; dung sai giữ 90 ms), đạt 10/10. Không đổi mã app. U22.1 chưa tick. Chưa thử Windows.
+- K64 (31/12/2026): U22.2 tài liệu: sửa mục tiến độ (U22 chưa xong), bổ sung ảnh 3 chế độ × 2 cỡ vào docs/nghiem-thu/u22/ (scripts/u22-shots.js). Ghi nhận SMIX khung video Program bị bó nhỏ (chưa sửa). Không đổi mã app. Chưa thử Windows.
+- K65 (31/12/2026): U23.1: bảng tên cũ và quyết định tên ở docs/u23-ten-cu.md; rename-leftover-test đạt. Không đổi mã app.
+- K66 (31/12/2026): U23.2: rename-leftover-test, rename-paths-test đạt (Linux). Không đổi mã app. Chưa thử Windows.
+- K67 (31/12/2026): U23.3: icon-test đạt. CHỜ BẠN THỬ: icon trên thanh tác vụ, Alt-Tab, file exe (Windows).
+- K68 (31/12/2026): U23.4: workflow-lint-test đạt; sửa câu cũ trong HUONG_DAN về ffmpeg. CHƯA tick: check_blocking đang mặc định tắt, plan ghi mặc định bật; chờ bạn chốt. Chưa chạy trên runner.
+- K69 (31/12/2026): U23.5: tool-hash-test đạt; workflow có kiểm SHA-256. Chưa kiểm chứng trên runner.
+- K70 (31/12/2026): U23.6: docs/BUILD_GITHUB.md đã có; build-doc-test đạt. Không đổi mã app.
+- K71 (31/12/2026): U23.7: npm run check 335/335 (Linux). Sửa live-doc-test theo quyết định đóng gói ffmpeg. CHỜ BẠN THỬ trên máy thật: U9.6, U14, U15, U18, icon, FPS «Tia tâm», khung Program ở SMIX, Run workflow lần đầu. Còn mở: U21.1c, U22.1, U23.4.
+- K72 (31/12/2026): SỬA GIAO DIỆN: khung video Program ở SMIX từ 160×90 lên khoảng 329×185 (1920×1080) và 267×150 (1366×768), hết chữ chồng nhau; chỉ đổi renderer/console.css cho SMIX. 33 bài giao diện liên quan và npm run check đạt (Linux, Chromium / Electron). Chưa thử Windows.
+- K73 (31/12/2026): U22.1a: công cụ đo scripts/fx-ray-bench.js. Mốc trước khi giảm tải (Linux, vẽ bằng CPU): tia tâm vàng 21–32, đỏ hồng 22, cầu vồng 26–27, nhịp thở 16 ms/khung; mẫu so «Tia sáng trắng» 2,3 ms. Trên máy thử này fx-lot-sankhau-ui-test đang đạt (29,5–30 FPS). Không đổi mã app.
+- K74 (31/12/2026): U22.1b: 4 mẫu «Tia tâm» vẽ trên canvas 480×270 thay vì 960×540 (renderer/fx-lot-sankhau.js, thêm kiểm trong fx-lot-sankhau-test). Đo cùng máy: vàng 21–32 → 5,9; đỏ hồng 22 → 6,1; cầu vồng 27 → 7,1; nhịp thở 16 → 4,7 ms/khung. Ảnh so sánh trước/sau gần như không khác. Ngưỡng FPS 25 giữ nguyên.
+- K77 (31/12/2026): SA.2: content-sweep-test (Electron, Linux, xvfb): LED FX 269/269 ô và Template 163/163 mẫu đều chuyển động; mã không còn MAX_LIVE. CHƯA tick: chưa đo FPS Program/LED khi mở danh sách trên máy thật. Không đổi mã app.
+- K78 (31/12/2026): S3.4: thu gọn / mở cột trái nhớ trạng thái, Preview giãn ra (test mới console-rail-ui-test); phím tắt «rail» đặt trong Cài đặt (hotkeys-*-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K79 (31/12/2026): S3.5: kéo thả, xoá, bấm hàng để phát (queue-drag-ui-test thêm kiểm playNow), «Đã hát (N)» mở danh sách (played-list-ui-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K80 (31/12/2026): S3.9: Master thường trực, âm lượng và khoá chạy (master-dock-ui, master-lock, master-level-e2e đạt, Linux). Không đổi mã app. Chưa thử Windows.
+- K81 (31/12/2026): S3.11: console-size-ui, ux-viewport-ui đạt; điểm nhóm A 20/20 theo lần đo K34. Không đổi mã app. Chưa thử Windows.
+- K82 (31/12/2026): S4.3: menu ô trống đủ 4 nguồn; slot-menu-ui-test thêm kiểm file, Template, LED FX (đã có camera). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K83 (31/12/2026): S4.4: clip-card-ui-test thêm kiểm GO, Cut, Xem, T-bar 2, Tiếng (cùng Lặp, Tạm dừng, ⚙, ✕ đã có); clip-hold-ui đạt. Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K84 (31/12/2026): S4.5: viền LIVE xanh lá, PREVIEW cam, kéo thả đổi chỗ ô (clip-state-ui-test đạt, Linux). Không đổi mã app. Chưa thử Windows.
+- K85 (31/12/2026): S4.6: bấm ô và Alt+1–8 / Alt+Q–I theo lựa chọn từng ô, mặc định Đưa lên Preview (clips-keys-ui, clips-chain-ui đạt, Linux). Không đổi mã app. Chưa thử Windows.
+- K86 (31/12/2026): S4.7: các nút nhỏ trên ô đều có chú thích tiếng Việt khi rê chuột (clip-card-ui-test đạt, Linux). Không đổi mã app. Chưa thử Windows.
+- K87 (31/12/2026): S5.2: tab Chung lưu/đọc đúng (clipsrc-ui-test, clipsrc-console-ui-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K88 (31/12/2026): S5.3: tab Màu sắc đổi Preview ngay, ↺ và «Đặt lại màu» (clipfx-color-ui, clipfx-live-ui). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K89 (31/12/2026): S5.6: hộp mở được cho các loại ô, tab không dùng thì ẩn (clipsrc-console-ui-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K90 (31/12/2026): S6.1: bảng LED FX 4 tab, ô đang hiện chuyển động, kéo thả vào Program (ledfx-console-ui-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K91 (31/12/2026): S6.2: bảng Map LED: trạng thái và 5 nút gọi đúng lệnh (mappop-ui-test). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K92 (31/12/2026): S7.5: mũi tên 1 px, Shift 10 px, Delete (tpl-editor-keys-ui), khung soạn vừa các cỡ (tpl-editor-ui). Đạt trên Linux, main giả. Không đổi mã app. Chưa thử Windows.
+- K93 (31/12/2026): S9.1: SỬA LỖI: FULL/SMIX đang mở menu chế độ thì tên chế độ gần như không đọc được; KARAOKE bố cục mới có nút viền cam 🎤 và menu kèm mô tả («Cổ điển» giữ nguyên, karaoke-baseline đạt). Thanh trên KARAOKE mới và FULL đủ nút theo plan. CHƯA tick: SMIX chỉ có 6 nút, thiếu Tự chạy, Phát trực tiếp, Ghi, Replay, Long View (các mục này đang chỉ mở cho FULL), chờ bạn chốt có mở cho SMIX không. Chưa thử Windows.
+- K94 (31/12/2026): S9.2: bố cục KARAOKE mới và «Cổ điển». Chạy lại karnew-ui-test, karnew-more-ui-test, karnew-hot-ui-test, kar-layout-ui-test, karaoke-baseline-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K95 (31/12/2026): S9.3: khung Console của SMIX. Chạy lại smix-console-ui-test, mode-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K96 (31/12/2026): S9.4: ma trận SMIX nhúng ở hàng dưới. Chạy lại smix-dock-ui-test, kmix-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K97 (31/12/2026): S9.5: khung thuộc tính 4 tab. Chạy lại smix-dock-ui-test, kmix-bypass-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K98 (31/12/2026): S9.6: tab «Kho» (Browser). Chạy lại smix-dock-ui-test, kmix-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K99 (31/12/2026): S9.7: hàng điều khiển nhịp và nút ghi hình. Chạy lại smix-dock-ui-test, recui-test, recui-dlg-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K100 (31/12/2026): S9.8: dải Help và chú thích. Chạy lại smix-dock-ui-test, smix-console-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K101 (31/12/2026): S9.8b: nhãn tiếng Việt của SMIX nhúng. Chạy lại smix-dock-ui-test, kmix-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K102 (31/12/2026): S9.9: SMIX và các bài kmix cũ. Chạy lại smix-console-ui-test, kmix-ui-test, kmix-beat-ui-test, kmix-layermenu-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K103 (31/12/2026): S10.1: khung cửa sổ Map LED. Chạy lại mapled-std-ui-test, mapled-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K104 (31/12/2026): S10.2: cột «Bộ chia vùng». Chạy lại mapled-std-ui-test, mapled-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K105 (31/12/2026): S10.3: thanh công cụ và canvas. Chạy lại mapled-ui-test, mapled-label-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K106 (31/12/2026): S10.4: tab Map LED. Chạy lại mapled-ui-test, mapled-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K107 (31/12/2026): S10.5: tab Hiệu chuẩn. Chạy lại mapled-std-ui-test, mapled-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K108 (31/12/2026): S10.6: tab 3D sân khấu. Chạy lại stage3d-ui-test, stage3d-core-test, mapled-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K109 (31/12/2026): S10.7: tab Output. Chạy lại mapled-std-ui-test, show-lock-test, mapled-output-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K110 (31/12/2026): S10.8: bảng Map LED mở đúng tab. Chạy lại mappop-ui-test, mapled-std-ui-test: đạt (Linux, main giả). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K111 (31/12/2026): S11.1: trạng thái trống/lỗi. Chạy lại states-app-test, states-pad-ui-test: đạt (Linux, xvfb). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K113 (31/12/2026): S11.3: không rò listener khi đổi chế độ; FPS phải đo trên máy thật. Chạy lại leak-app-test: đạt (Linux, xvfb). Không đổi mã app. Chưa đối chiếu ảnh mẫu, chưa thử Windows.
+- K114 (31/12/2026): S11.4: xoá CSS chắc chắn không dùng (.ctl.mcrow, .dlg.cmenu) trong dashboard.src.css, sinh lại dashboard.css. Không xoá phần còn dùng chung với KARAOKE/test; không xoá HTML. Danh mục lệnh không đổi nên ux-inventory giữ nguyên. npm run check, ui-inventory-test, clip-card-ui-test, karaoke-baseline-ui-test đạt (Linux). Chưa thử Windows.
+- K115 (31/12/2026): S11.5: ui-parity-test A–H 59,8/82 (A 20, B 10, C 17, D 4,8, E 8, F–H 0), bằng lần đo K34; content-visible-test đạt. Thêm phiếu chấm tay docs/ui-chuan/cham-tay.md. CHƯA tick: nhóm D (3 mục tay), F, G, H, I cần bạn chấm cạnh ảnh mẫu. Không đổi mã app. Chưa thử Windows.
+- K116 (31/12/2026): S11.6: thêm vào HUONG_DAN danh sách thử trên Windows cho giai đoạn S. Hết các bước S11. Còn chờ bạn: thử Windows, chấm tay (S11.5), chốt nút cho SMIX (S9.1), U21.1c (địa chỉ nhận đăng ký dùng thử), khoá công khai cập nhật (U20.2). CHƯA tick S11.6: zip cuối chỉ chốt sau nghiệm thu. npm run check đạt (Linux).
+- S3.6b (31/12/2026): Preview hiện «SOI PROGRAM» khi đang xem đúng clip đang chiếu trên LED. Chưa thử Windows.

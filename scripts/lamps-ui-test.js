@@ -2,6 +2,7 @@
 // UX.4a (Chromium thật) — đèn GHI / LIVE ngoài mặt: KARAOKE không thấy (R15); FULL: mặc định ẩn, chỉ hiện khi đang ghi / đang phát,
 // đồng hồ chạy, LIVE đổi kiểu theo trạng thái (kết nối / đang phát / nối lại), bấm đèn = HỘP XÁC NHẬN (không window.confirm), nút an toàn lấy tiêu điểm,
 // Esc / «Tiếp tục» không dừng, «Dừng» gọi đúng một lần hàm dừng; không tràn ngang, chữ ≥ 14 px, cao ≥ 40 px; «Tiếp theo» không bị che.
+require('./lib-show-strips');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 (async () => {

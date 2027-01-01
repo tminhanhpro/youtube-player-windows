@@ -121,7 +121,7 @@ const cmdLine = main.split('\n').find(x => /^\s{2}kmixTransportCmd:/.test(x)); a
 assert.ok(!/ctl\.|mixer\.|screenApply|setScreen|tv\./.test(['kmixTransportSet', 'kmixTransportCmd', 'kmixStepClip'].map(n => main.split('\n').find(x => new RegExp('^\\s{2}' + n + ':').test(x))).join('\n')), 'không đụng nhạc/hàng đợi/Bàn LED (R11)');
 assert.ok(!/kmixTransport|kmixStepClip|kmix-transport|kmix-tp/.test(srv), 'điện thoại (server.js) không có đường tới lệnh phát từng lớp (R3)');
 assert.ok(/ipcMain\.on\('kmix-tp', \(e, d\) => \{\s*if \(!kmixTpOn \|\| !kmix \|\| e\.sender\.id !== tv\.masterId\(\)\) return;/.test(main), 'báo ngược chỉ nhận từ cửa sổ chủ và chỉ khi đang xem');
-assert.ok(/filterTransportReport\(d, kmix\.get\(\)\.layers\.map\(l => l\.id\)\)/.test(main) && /kmixWin\.webContents\.send\('kmix-tp', rows\)/.test(main), 'lọc rồi chỉ đẩy cho cửa sổ SMIX');
+assert.ok(/filterTransportReport\(d, kmix\.get\(\)\.layers\.map\(l => l\.id\)\)/.test(main) && /kmixViewSend\('kmix-tp', rows\)/.test(main), 'lọc rồi chỉ đẩy cho cửa sổ SMIX');
 assert.ok(/function kmixTpWatchPush\(\)[\s\S]*?settings\.uiMode === 'SMIX'[\s\S]*?broadcast\('kmix-tp-watch', on\)/.test(main) && /function kmixFpsWatchPush\(\) \{\s*kmixTpWatchPush\(\);/.test(main), 'chỉ đo khi cửa sổ SMIX mở ở chế độ SMIX; bật/tắt cùng chỗ với đồng hồ FPS');
 assert.ok(/if \(kmixTpOn\) \{ try \{ e\.sender\.send\('kmix-tp-watch', true\)/.test(main), 'cửa sổ TV vừa mở khi đang xem thì báo ngay');
 assert.ok(/bridge\.on\('kmix-transport', c => kx\.command\(c\)\)/.test(tvj) && /setInterval\(\(\) => bridge\.send\('kmix-tp', kx\.transportInfo\(\)\), 500\)/.test(tvj) && /clearInterval\(tpT\)/.test(tvj), 'TV: nhận lệnh + báo ngược mỗi 500 ms, tắt thì dừng hẹn giờ');

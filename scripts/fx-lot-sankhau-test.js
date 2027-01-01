@@ -133,4 +133,6 @@ for (const [n, h] of [['tv.html', tvh], ['dashboard.html', dh]]) {
 for (const f of ['main/server.js', 'web/app.js', 'main/preload.js', 'main/project.js', 'main/settingsreset.js', 'main/projectpack.js']) assert.ok(!/fx-lot|fxLot/i.test(rd(f)), f + ': không đụng (điện thoại không có đường vào, không lưu dự án — R3, R9)');
 const lotSrc = rd('renderer/fx-lot-sankhau.js'); assert.ok(!/bridge|ytp\.|fetch\(|XMLHttp|localStorage|kmix-beat/.test(lotSrc.replace(/\/\*[\s\S]*?\*\//, '')), 'lô mẫu là dữ liệu thuần (không nghe nhịp/không gọi ngoài)');
 assert.ok(pkg.check.includes('scripts/fx-lot-sankhau-test.js'), 'fx-lot-sankhau-test trong check'); assert.ok(pkg['check:ui'].includes('scripts/fx-lot-sankhau-ui-test.js'), 'fx-lot-sankhau-ui-test trong check:ui');
+// U22.1b: nhóm «Tia tâm» giữ canvas nhỏ để vẽ nhẹ
+assert.deepEqual(LOTF.LOT.filter(d => /^sk_tiatam_/.test(d.id)).map(d => [d.w, d.h]), Array(4).fill([480, 270]), 'tia tâm vẽ 480×270');
 console.log('fx-lot-sankhau-test (U11.6): OK · 30 mẫu · ' + used.size + ' kiểu sprite');

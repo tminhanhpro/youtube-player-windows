@@ -42,19 +42,19 @@ assert.equal(dupDir.list().tabs.reduce((n, t) => n + t.count, 0), 1);
 const f = clips.findBySrc({ type: 'local', file: C }); assert.ok(f && f.clip.id === e2.items[1].clipId && f.index === 2 && f.tabId === tabs0[0].id, 'findBySrc trả đúng chỗ');
 assert.equal(clips.findBySrc({ type: 'local', file: path.join(dir, 'zzz.mp4') }), null, 'chưa có -> null'); assert.equal(clips.findBySrc(null), null); assert.equal(clips.findBySrc('x'), null);
 // tab đầu đầy -> sang tab kế
-const big = new Clips(mem()); const many = []; for (let i = 0; i < 12; i++) many.push({ type: 'fx', fxId: 'fx' + i });
-const bt = big.list().tabs; const r12 = big.ensureSrcs(many); assert.equal(r12.items.length, 12); assert.ok(r12.items.every(x => x.tabId === bt[0].id), 'tab đầu đủ 12 ô');
+const big = new Clips(mem()); const many = []; for (let i = 0; i < 16; i++) many.push({ type: 'fx', fxId: 'fx' + i });
+const bt = big.list().tabs; const r12 = big.ensureSrcs(many); assert.equal(r12.items.length, 16); assert.ok(r12.items.every(x => x.tabId === bt[0].id), 'tab đầu đủ 16 ô');
 const r13 = big.ensureSrcs([{ type: 'fx', fxId: 'fxNEW' }]); assert.equal(r13.items[0].tabId, bt[1].id, 'tab đầu đầy -> tab thứ hai'); assert.equal(r13.items[0].index, 0);
 // nguồn hỏng -> skipped; mảng rác -> không lỗi; hết chỗ mọi tab -> full
 const bad = big.ensureSrcs([{ type: 'local', file: 'tuongdoi.mp4' }, { type: 'nope' }, null, 7]); assert.equal(bad.items.length, 0); assert.equal(bad.skipped, 4, 'nguồn hỏng/rác -> skipped, không tạo clip');
 assert.deepEqual(big.ensureSrcs('rác').items, []); assert.deepEqual(big.ensureSrcs(undefined).items, []);
-const tiny = new Clips(mem()); tiny.list(); const fill = []; for (let t = 0; t < 36; t++) fill.push({ type: 'fx', fxId: 'a' + t }); // 3 tab × 12 = 36
-for (let k = 0; k < 3; k++) tiny.ensureSrcs(fill.slice(k * 12, k * 12 + 12));
-assert.equal(tiny.list().tabs.reduce((n, t) => n + t.count, 0), 36, 'lưới đầy 36 clip');
+const tiny = new Clips(mem()); tiny.list(); const fill = []; for (let t = 0; t < 48; t++) fill.push({ type: 'fx', fxId: 'a' + t }); // 3 tab × 16 = 48
+for (let k = 0; k < 3; k++) tiny.ensureSrcs(fill.slice(k * 16, k * 16 + 16));
+assert.equal(tiny.list().tabs.reduce((n, t) => n + t.count, 0), 48, 'lưới đầy 48 clip');
 const over = tiny.ensureSrcs([{ type: 'fx', fxId: 'moi' }, { type: 'fx', fxId: 'a3' }]); assert.equal(over.full, 1, 'hết chỗ -> full'); assert.equal(over.items.length, 1, 'nguồn đã có vẫn dùng lại được khi lưới đầy'); assert.equal(over.items[0].created, false);
-assert.equal(tiny.list().tabs.reduce((n, t) => n + t.count, 0), 36, 'lưới đầy: không tạo thêm');
-// tối đa 12 nguồn mỗi lần
-const cap = new Clips(mem()); const x20 = []; for (let i = 0; i < 20; i++) x20.push({ type: 'fx', fxId: 'q' + i }); assert.equal(cap.ensureSrcs(x20).items.length, 12, 'tối đa 12 mỗi lần');
+assert.equal(tiny.list().tabs.reduce((n, t) => n + t.count, 0), 48, 'lưới đầy: không tạo thêm');
+// tối đa 16 nguồn (một tab) mỗi lần
+const cap = new Clips(mem()); const x20 = []; for (let i = 0; i < 20; i++) x20.push({ type: 'fx', fxId: 'q' + i }); assert.equal(cap.ensureSrcs(x20).items.length, 16, 'tối đa 16 mỗi lần');
 // không đổi dữ liệu khi không có gì mới (không ghi)
 let writes = 0; const st = mem(), spy = { get: st.get, set: (k, v) => { writes++; st.set(k, v); } }; const c2 = new Clips(spy); c2.ensureSrcs([{ type: 'fx', fxId: 'k1' }]); const w1 = writes; c2.ensureSrcs([{ type: 'fx', fxId: 'k1' }]); assert.equal(writes, w1, 'chỉ dùng lại clip cũ thì không ghi lại');
 

@@ -1,0 +1,21 @@
+'use strict';
+// K13 — bản Free: tối đa 5 hiệu ứng âm thanh riêng; hiệu ứng đã có vượt giới hạn vẫn giữ và phát được.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { Store } = require('../main/store');
+const { Soundboard } = require('../main/sfx');
+const G = require('../main/licensegate');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfxlim-'));
+const mk = i => { const f = path.join(dir, i + '.mp3'); fs.writeFileSync(f, 'x'); return f; };
+const board = new Soundboard(new Store(dir));
+let free = true; board.limit = () => G.limit({ locked: free }, 'customSfx');
+let r = board.addFiles([0, 1, 2, 3, 4, 5, 6].map(mk));
+assert.deepStrictEqual([r.added.length, r.limited, r.skipped], [5, 2, 0]);
+assert.strictEqual(board.addFiles([mk(7)]).limited, 1);
+free = false; assert.strictEqual(board.addFiles([8, 9].map(mk)).added.length, 2);
+free = true; assert.strictEqual(board.list().length, 7); assert(board.get(board.list()[6].id), 'hiệu ứng cũ vẫn phát được');
+assert.strictEqual(board.addFiles([mk(10)]).added.length, 0);
+for (const s of board.list().slice(0, 3)) board.remove(s.id);
+assert.strictEqual(board.addFiles([mk(11)]).added.length, 1);
+assert(/soundboard\.limit = \(\) => freeLimit\('customSfx'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8')));
+console.log('sfx-limit-test OK');
+process.exit(0);

@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // GĐ13.9 — test giao diện NỐI CẢ CHUỖI bằng Chromium thật: bấm nút ở ngăn "Bàn LED" (dashboard, FULL) → main/mixer.js THẬT → cửa sổ TV (tv.html) thật.
 // Các test 13.4–13.8 kiểm từng đoạn riêng; bài này kiểm đoạn nối: cut → #mixbox hiện, ftb → #ftb tối, về Karaoke → hộp sạch, cửa sổ TV mở sau vẫn đúng cảnh,
 // bài mới tự về Karaoke (bật/tắt), và karaoke đang hát KHÔNG bị đụng (cùng một <video>, không có lệnh nào tới trình phát) — R11.

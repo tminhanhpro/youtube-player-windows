@@ -79,7 +79,9 @@ bridge.on('volume', v => {
 
 // Loa ra (GĐ15.6): 'default' = Tự động (ưu tiên HDMI/Display nếu Windows cho biết tên, không thì thiết bị mặc định); chọn tay (deviceId) thì thắng tự động.
 // Áp cho nhạc (player), hiệu ứng riêng (sfx) và video Bàn LED. Thiết bị chọn tay biến mất (rút tai nghe) -> báo main, main trả về 'default'.
-const sinkApply = window.ytpSinks.createSinkApplier([player, sfx, led], { allowHdmi: true, onMissing: id => bridge.send('audio-sink-missing', { id }) });
+const sinkApply = window.ytpSinks.createSinkApplier([player, sfx, led], { allowHdmi: true, holdOnMissing: true, onBack: id => bridge.send('audio-sink-back', { id }), onMissing: id => bridge.send('audio-sink-missing', { id }) });
+bridge.on('audio-silence', () => led.silence());   // T2.1
+bridge.on('audio-hold', on => { if (on === false) sinkApply.release(); });
 bridge.on('audio-sink', id => sinkApply.apply(id));
 sinkApply.apply('default');
 

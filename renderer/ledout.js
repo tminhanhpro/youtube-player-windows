@@ -89,6 +89,8 @@
       level,
       ftbOn: () => ftbMul === 0,
       setMuted: on => { mx.setMuted(on); extras.forEach(e => { if (e.setMuted) e.setMuted(on); }); },
+      silence: () => { mx.silence(); extras.forEach(e => { if (e.silence) e.silence(); }); },
+      setHold: on => { mx.setHold(on); extras.forEach(e => { if (e.setHold) e.setHold(on); }); },
       setSink: id => { mx.setSink(id); extras.forEach(e => { if (e.setSink) e.setSink(id); }); },
       /** GĐ18.4: gắn bộ vẽ phụ ({ setGain, setMuted?, setSink? }); nhận ngay âm lượng hiện tại. */
       attach(e) { if (e && typeof e.setGain === 'function' && !extras.includes(e)) { extras.push(e); e.setGain(level(), 0); } },   // GĐ15.6: loa ra cho video của Bàn LED
@@ -98,6 +100,7 @@
         if (cmd.type === 'take' && cmd.trans && cmd.trans.type === 'stinger' && cmd.clip && cmd.trans.url && o.role !== 'preview') { stinger(cmd.clip, cmd.trans); return; }
         if (cmd.type !== 'preview') stingerStop();   // lệnh khác (take thường/cut/toK/tbar/sync) thắng stinger đang chạy
         if (cmd.type === 'sync' && cmd.state && (!!cmd.state.ftb) !== (ftbMul === 0)) ftbSet(cmd.state.ftb, 0);   // cửa sổ vừa mở: đúng trạng thái FTB ngay, không nhích
+        if (cmd.type === 'take' && cmd.clip) mx.unsilence(cmd.clip.id);   // T2.1
         mx.apply(cmd);
       },
       /** Gọi cho MỌI lệnh `player` nhận được; trả về lệnh để đưa cho player.command (cùng lệnh, hoặc bản đã nhân FTB). */

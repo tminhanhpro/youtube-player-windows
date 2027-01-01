@@ -1,0 +1,21 @@
+'use strict';
+// K16 — bản Free: chữ chào mừng cỡ mặc định + 3 màu đầu khi HIỆN và khi LƯU MỚI; mẫu đã lưu không bị sửa.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { Store } = require('../main/store');
+const { Banners, COLORS, BASIC_SIZE, basicColors } = require('../main/banner');
+assert.deepStrictEqual(basicColors(), COLORS.slice(0, 3));
+let free = false, told = 0;
+const b = new Banners(new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'bnr-'))));
+b.basic = () => free; b.onBasic = () => told++;
+const fancy = { text: 'Cũ', color: COLORS[5], size: 2, pos: 'bottom', hideSec: 10 };
+b.saveList([fancy]); assert.strictEqual(b.show(fancy).color, COLORS[5]); assert.strictEqual(told, 0);
+free = true;
+let s = b.show(fancy);
+assert.deepStrictEqual([s.color, s.size, s.pos, s.hideSec, told], [COLORS[0], BASIC_SIZE, 'bottom', 10, 1]);
+s = b.show({ text: 'ổn', color: COLORS[1], size: BASIC_SIZE }); assert.deepStrictEqual([s.color, told], [COLORS[1], 1]);
+const out = b.saveList([fancy, { text: 'Mới', color: '#123456', size: 5 }]);
+assert.deepStrictEqual([out[0].color, out[0].size], [COLORS[5], 2], 'mẫu đã lưu giữ nguyên');
+assert.deepStrictEqual([out[1].color, out[1].size], [COLORS[0], BASIC_SIZE]);
+b.hide();
+assert(/banners\.basic = \(\) => freeLimit\('bannerColors'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8')));
+console.log('banner-free-test OK');

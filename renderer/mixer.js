@@ -103,9 +103,12 @@
 
     let audioForce = null;   // U4.6 (SMIX, nút A của lớp): true = lớp có tiếng · false = lớp câm · null = theo cờ `audio` của clip (như cũ). Vẫn tôn trọng tắt tiếng của cửa sổ (muted) và âm lượng.
     const audible = clip => !isMuted() && (audioForce === null ? !!(clip && clip.audio) : audioForce);
+    let holdOn = false;   // T1.4: mất loa -> video có tiếng bị tạm dừng + câm
     const applyAudio = layer => {
       if (layer.el.tagName !== 'VIDEO') return;
-      layer.el.muted = !audible(layer.clip);
+      const wants = audible(layer.clip);
+      layer.el.muted = !wants || holdOn || !!layer.silenced;
+      if (holdOn && wants && !layer.warm) { layer.holdPaused = true; layer.el.autoplay = false; try { layer.el.pause(); } catch (e) { /* ignore */ } }
       layer.el.volume = Math.min(1, Math.max(0, gain / 100 * (layer.mul == null ? 1 : layer.mul) * (window.sledClipFx ? window.sledClipFx.gain(layer.clip && layer.clip.cfx) : 1)));   // U8.1: nhân thêm âm lượng riêng của ô
     };
     const allLayers = () => [shown, pending, leaving].filter(l => l && !l.dead);
@@ -116,7 +119,9 @@
       try { const p = layer.el.setSinkId(sink); if (p && p.catch) p.catch(() => {}); } catch (e) { /* thiết bị lỗi: giữ loa cũ */ }
     };
     let paused = false;   // GĐ18.4: SMIX tạm dừng video của lớp có độ mờ 0 (clip vẫn giữ để hiện lại ngay)
-    const applyPause = () => allLayers().forEach(l => { if (l.fxm) { try { if (paused) l.fxm.pause(); else l.fxm.resume(); } catch (e) { /* ignore */ } return; } if (l.el.tagName !== 'VIDEO') return; if (paused) { try { l.el.pause(); } catch (e) { /* ignore */ } } else { try { const pr = l.el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } } });
+    const held = new Set();   // S4.4b: id clip đang bị «Tạm dừng» riêng
+    const stopped = l => paused || !!l.holdPaused || held.has(l.clip && l.clip.id);
+    const applyPause = () => allLayers().forEach(l => { if (l.fxm) { try { if (stopped(l)) l.fxm.pause(); else l.fxm.resume(); } catch (e) { /* ignore */ } return; } if (l.el.tagName !== 'VIDEO') return; if (stopped(l)) { try { l.el.pause(); } catch (e) { /* ignore */ } } else { try { const pr = l.el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } } });
     let leaving = null, anim = null, gainT = null, tb = null;   // tb: T-bar đang kéo dở { clip, layer, old, t, p, ready, fx }
 
     // ---- Vùng LED (17.4): clip có `zoneId` chiếu đúng hình chữ nhật của vùng (theo % của khung nên Preview/Program co giãn thế nào cũng đúng). Không có vùng/ id lạ = toàn khung như trước.
@@ -153,7 +158,7 @@
       else {
         el = document.createElement('video');
         el.preload = 'auto'; el.loop = clip.loop !== false; el.playsInline = true; el.disablePictureInPicture = true; el.setAttribute('playsinline', '');
-        el.autoplay = !paused;
+        el.autoplay = !paused && !held.has(clip.id);
         if (clip.trim && window.sledClipTrim) { try { window.sledClipTrim.attach(el, clip.trim, { loop: clip.loop !== false }); } catch (e) { /* ignore */ } }   // U10.3b: bắt đầu tại điểm vào, tới điểm ra thì lặp/báo hết — không có trim = như cũ
       }
       wrap.appendChild(el);
@@ -233,7 +238,7 @@
         if (layer.fxStarted) return; layer.fxStarted = true;
         let m = null; try { const f = clip.fx || {}; m = window.ytpFx && window.ytpFx.mount(el, f.id, { color: f.color, speed: f.speed, beat: f.beat === true }); } catch (e) { m = null; }
         if (!m) { Promise.resolve().then(() => { if (!layer.dead) el.dispatchEvent(new Event('error')); }); return; }
-        layer.fxm = m; liveFx.add(m); if (paused) { try { m.pause(); } catch (e) { /* ignore */ } }
+        layer.fxm = m; liveFx.add(m); if (stopped(layer)) { try { m.pause(); } catch (e) { /* ignore */ } }
         Promise.resolve().then(() => { if (!layer.dead) el.dispatchEvent(new Event('load')); });
         return;
       }
@@ -246,7 +251,7 @@
         return;
       }
       if (!el.getAttribute('src')) el.src = clip.url;
-      if (el.tagName === 'VIDEO' && !paused) { try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* chưa phát được: autoplay vẫn thử lại khi sẵn sàng */ }); } catch (e) { /* ignore */ } }
+      if (el.tagName === 'VIDEO' && !paused && !held.has(clip.id)) { try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* chưa phát được: autoplay vẫn thử lại khi sẵn sàng */ }); } catch (e) { /* ignore */ } }
     }
 
     // ---- Tải sẵn (14.7) ----
@@ -348,8 +353,8 @@
       finishAnim();
       const old = shown; shown = layer; pending = null;
       layer.wrap.style.opacity = '1';
-      if (paused && layer.el.tagName === 'VIDEO') { try { layer.el.pause(); } catch (e) { /* ignore */ } }
-      if (paused && layer.fxm) { try { layer.fxm.pause(); } catch (e) { /* ignore */ } }
+      if (stopped(layer) && layer.el.tagName === 'VIDEO') { try { layer.el.pause(); } catch (e) { /* ignore */ } }
+      if (stopped(layer) && layer.fxm) { try { layer.fxm.pause(); } catch (e) { /* ignore */ } }
       const ms = trans && trans.type !== 'cut' ? Number(trans.ms) || 0 : 0;
       if (ms <= 0) { if (old) dispose(old); return; }
       // lớp mới nằm trên (thứ tự DOM), lớp cũ ở dưới tới khi xong
@@ -484,9 +489,18 @@
     return {
       apply(cmd) {
         if (!cmd || typeof cmd !== 'object') return;
+        if (cmd.type === 'hold') {   // S4.4b
+          if (cmd.target !== role) return;
+          if (cmd.on) held.add(cmd.id); else held.delete(cmd.id);
+          applyPause(); return;
+        }
+        // Lệnh đưa clip lên thì clip đó chạy lại; cửa sổ vừa mở (sync) giữ đúng trạng thái dừng
+        const nc = role === 'preview' ? (cmd.type === 'preview' ? cmd.clip : cmd.type === 'sync' ? cmd.previewClip : null) : (cmd.type === 'take' || cmd.type === 'cut' || cmd.type === 'sync' ? cmd.clip : null);
+        if (nc) { if (nc.held) held.add(nc.id); else held.delete(nc.id); }
         if (role === 'preview') {   // bộ vẽ soi trước không tải sẵn (đã đủ nhẹ: tối đa 2 lớp)
           if (cmd.type === 'preview') show(cmd.clip);
           else if (cmd.type === 'sync') { if (cmd.previewClip) show(cmd.previewClip); else clear(); }
+          if (nc) applyPause();
           return;
         }
         switch (cmd.type) {
@@ -499,6 +513,7 @@
           case 'restyle': if (cmd.clip && shown && !shown.dead && shown.clip.id === cmd.clip.id && shown.clip.url === cmd.clip.url) restyle(shown, cmd.clip); if (cmd.clip && pending && !pending.dead && pending.clip.id === cmd.clip.id && pending.clip.url === cmd.clip.url) restyle(pending, cmd.clip); break;   // U8.6: sửa cài đặt nguồn của clip đang lên sóng -> đổi tại chỗ
           default: break;   // 'preview' không hiện trên Program; 'ftb' làm ở 13.5
         }
+        if (nc) applyPause();
         if (Array.isArray(cmd.warm) && cmd.type !== 'toK' && cmd.type !== 'tbar') warm(cmd.warm);   // 14.7: danh sách tải sẵn đi kèm lệnh (sau khi show đã lấy lớp cần dùng)
         else if (cmd.type === 'preload') warm(cmd.clips || cmd.warm);
       },
@@ -533,7 +548,17 @@
       transitioning() { return !!anim || !!tb; },
       tbarActive() { return !!tb; },
       setMuted(on) { extMuted = !!on; allLayers().forEach(applyAudio); },
-      setAudioForce(v) { const nv = v === true || v === false ? v : null; if (nv === audioForce) return; audioForce = nv; allLayers().forEach(applyAudio); },   // U4.6: đổi tại chỗ, không dựng lại/không phát lại từ đầu
+      /** T1.4: giữ im + tạm dừng các video có tiếng khi mất loa; nhả ra thì chạy tiếp đúng những video đó. */
+      /** T2.1: câm các video đang có (hình vẫn chạy). Lớp dựng sau có tiếng bình thường; unsilence(id) khi người dùng đưa lại đúng clip đó. */
+      silence() { allLayers().forEach(l => { l.silenced = true; applyAudio(l); }); },
+      unsilence(id) { allLayers().forEach(l => { if (l.silenced && l.clip && l.clip.id === id) { l.silenced = false; applyAudio(l); } }); },
+      setHold(on) {
+        holdOn = !!on;
+        const mine = allLayers();
+        if (holdOn) { mine.forEach(applyAudio); return; }
+        mine.forEach(l => { applyAudio(l); if (!l.holdPaused) return; l.holdPaused = false; if (!stopped(l)) { try { const pr = l.el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } } });
+      },
+      setAudioForce(v) { const nv = v === true || v === false ? v : null; if (nv === audioForce) return; audioForce = nv; allLayers().forEach(l => { l.silenced = false; applyAudio(l); }); },   // U4.6: đổi tại chỗ, không dựng lại/không phát lại từ đầu
       /** Nghe trước (15.7): chỉ role preview có tác dụng; program bỏ qua. */
       setMonitor(on) { if (role !== 'preview') return; monitor = !!on; allLayers().forEach(applyAudio); myWarm().forEach(applyAudio); },
       monitor() { return role === 'preview' && monitor; },

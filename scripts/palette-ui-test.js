@@ -2,6 +2,7 @@
 // UX.8 (Chromium thật) — Tìm lệnh nhanh Ctrl+Shift+P: KARAOKE không có (R15) · FULL/SMIX: mở/đóng (Esc, bấm nền, bấm lại phím), gõ không dấu ra đúng lệnh,
 // ↑↓ + Enter chạy đúng nút gốc, lọc theo chế độ, lệnh nguy hiểm luôn hỏi lại (mặc định «Không chạy»), gõ trong hộp không kích phím tắt khác,
 // ĐANG DIỄN: lệnh nguy hiểm vẫn bị khoá (phải giữ nút). Chạy: node scripts/palette-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);

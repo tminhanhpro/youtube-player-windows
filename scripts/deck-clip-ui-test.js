@@ -64,7 +64,8 @@ const { runAndMark, makeEnv } = require('../main/deckrun');
   const kinds = () => page.$$eval('.kcrow .kkind', els => els.map(e => e.textContent));
   const rows = () => page.$$eval('.kprow', els => els.map(e => ({ name: e.querySelector('.lnm').textContent, sub: e.querySelector('.lsb').textContent, miss: e.classList.contains('miss'), dis: e.querySelector('input').disabled })));
 
-  await page.click('#t-deck'); await wait(400);
+  await page.click('#cmdMore'); await page.click('#t-deck');   // S2.6: «Kịch Bản» nằm trong «Thêm»
+  await wait(400);
   assert.equal(await page.locator('.kdlg').count(), 1);
 
   // 1) thẻ Clip LED nằm cuối hàng thẻ, liệt kê clip theo lưới

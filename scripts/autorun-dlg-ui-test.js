@@ -66,8 +66,12 @@ async function run(browser, mode) {
   const until = async (fn, ms, what) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 2500)) { if (await fn()) return; await wait(30); } throw new Error('hết giờ chờ: ' + (what || fn)); };
   const openFromMenu = async () => { await page.click('#ledSys'); await wait(80); await page.click('#ledSysAuto'); await wait(150); };
 
-  // 0) chỉ FULL có mục menu (KARAOKE/SMIX không thấy ngăn Bàn LED)
-  if (mode !== 'FULL') {
+  // 0) chỉ FULL có mục menu; SMIX khoá cả cột chuyển cảnh chứa nút LED ▾ (S9.3)
+  if (mode === 'SMIX') {
+    const clickable = await page.evaluate(() => { const b = document.getElementById('ledSys'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === b || b.contains(e); });
+    assert.equal(clickable, false, 'SMIX: LED ▾ nằm trong cột đã khoá'); assert.deepEqual(errors, [], mode + ': không lỗi JS'); await page.close(); return;
+  }
+  if (mode === 'KARAOKE') {
     assert.equal(await $('#ledSysAuto').isVisible(), false, mode + ': không có mục Tự chạy…');
     assert.equal(await $('#ledSys').isVisible(), false, mode + ': không có menu LED ▾');
     assert.deepEqual(errors, [], mode + ': không lỗi JS: ' + errors.join(' | ')); await page.close(); return;

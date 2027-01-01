@@ -8,7 +8,7 @@ const { Templates } = require('../main/templates');
 
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
 const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ngay: '2026-12-20' };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font chỉ đọc danh sách font nạp từ máy
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font chỉ đọc danh sách font nạp từ máy
 
 (async () => {
   const browser = await chromium.launch(), errors = [], calls = [];
@@ -21,7 +21,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô
     switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); default: throw new Error('lệnh không được phép: ' + m); }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  const open = async () => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(300); };
+  const open = async () => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(300); };
   await open();
   const wait = ms => page.waitForTimeout(ms);
 
@@ -29,7 +29,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô
   const layer = (id, sc) => page.evaluate(([i, s]) => { const l = S.draft.scenes[s || 0].layers.find(x => x.id === i); return l ? JSON.parse(JSON.stringify(l)) : null; }, [id, sc]);
   const order = sc => page.evaluate(s => S.draft.scenes[s || 0].layers.map(l => l.id), sc);
   const domOrder = () => page.evaluate(() => [...tp.stage.children[S.scene].children].map(n => n.dataset.id));
-  const pick = async id => { await page.locator('#layers .item[data-id="' + id + '"]').click(); await wait(60); };
+  const pick = async id => { await page.locator('#lbox .item[data-id="' + id + '"]').click(); await wait(60); };
   const dirty = () => page.evaluate(() => S.dirty);
   const sel = () => page.evaluate(() => S.sel);
   const tname = () => page.locator('#tname').textContent();
@@ -70,7 +70,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô
   // 3) sửa chữ
   await open(); await pick('t3'); const t3a = await layer('t3'); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Thành Luân & Mai Trinh'); await page.keyboard.press('Control+Enter'); await settle();
   assert.equal((await layer('t3')).text, 'Thành Luân & Mai Trinh'); assert.ok((await page.locator('#stage').textContent()).includes('Thành Luân & Mai Trinh'));
-  await press('Control+z'); await settle(); assert.equal((await layer('t3')).text, t3a.text, 'hoàn tác sửa chữ'); assert.ok(!(await page.locator('#stage').textContent()).includes('Thành Luân'), 'khung xem vẽ lại chữ cũ'); assert.ok(/#t3|\{chuRe\}/.test(await page.locator('#layers').textContent()), 'danh sách lớp lại hiện chữ cũ');
+  await press('Control+z'); await settle(); assert.equal((await layer('t3')).text, t3a.text, 'hoàn tác sửa chữ'); assert.ok(!(await page.locator('#stage').textContent()).includes('Thành Luân'), 'khung xem vẽ lại chữ cũ'); assert.ok(/#t3|\{chuRe\}/.test(await page.locator('#lbox').textContent()), 'danh sách lớp lại hiện chữ cũ');
   await press('Control+y'); await settle(); assert.equal((await layer('t3')).text, 'Thành Luân & Mai Trinh'); assert.equal(await dirty(), true);
   // sửa chữ nhưng không đổi gì -> không thành một bước
   await open(); await pick('t3'); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+Enter'); await wait(150); assert.equal((await sizes()).undo, 0, 'sửa mà chữ y nguyên: không tạo bước');
@@ -93,7 +93,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô
   assert.equal((await sizes()).undo, 3);
   await press('Control+z'); await settle(); assert.deepEqual(await order(), o2, 'hoàn tác xoá: lớp về lại đúng chỗ'); assert.equal(await sel(), dupId, 'và được chọn lại'); assert.deepEqual(await domOrder(), o2, 'khung xem vẽ lại đủ'); assert.ok(/Đã hoàn tác: xoá lớp/.test(await statusText()));
   assert.equal(await page.locator('#sel').isVisible(), true);
-  await press('Control+z'); await settle(); assert.deepEqual(await order(), o1, 'hoàn tác nhân bản'); assert.equal(await page.locator('#layers .item').count(), o1.length);
+  await press('Control+z'); await settle(); assert.deepEqual(await order(), o1, 'hoàn tác nhân bản'); assert.equal(await page.locator('#lbox .item').count(), o1.length);
   await press('Control+z'); await settle(); assert.deepEqual(await order(), o0, 'hoàn tác đổi thứ tự'); assert.equal(await scenes(), orig, 'về đúng bản gốc từng chữ'); assert.equal(await dirty(), false); assert.equal(await dis('hUndo'), true);
   await press('Control+y', 3); await settle(); assert.deepEqual(await order(), o3, 'làm lại cả ba bước'); assert.equal(await dis('hRedo'), true); assert.equal(await dirty(), true);
   console.log('16.7d đổi thứ tự → nhân bản → xoá: hoàn tác từng bước về đúng bản gốc, làm lại đủ ba: đạt');

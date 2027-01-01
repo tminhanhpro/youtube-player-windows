@@ -1,6 +1,7 @@
 'use strict';
 // GĐ13.8 — nút ⚙ trong ngăn Bàn LED: menu "Tự về Karaoke khi có bài mới" (đọc/ghi tuỳ chọn, bàn phím, Escape, bấm ra ngoài, không nuốt phím Space của nhạc, không tràn) + bài mới thật sự đưa LED về Karaoke.
 const path = require('path'), http = require('http'), assert = require('assert'), fs = require('fs');
+require('./lib-old-layout');
 const { chromium } = require('playwright');
 const { Mixer, normClip } = require('../main/mixer');
 

@@ -83,7 +83,8 @@ const grid = { max: { tabs: 8, slots: 12 }, tabs: [TAB('t1', 'Mở màn', [mkCli
   const openAr = async () => { await page.click('#ledSys'); await wait(80); await page.click('#ledSysAuto'); await wait(250); };
 
   // 1) Kịch Bản: ô "Giữ … giây" chỉ ở lá clip / tpl
-  await page.click('#t-deck'); await wait(400);
+  await page.click('#cmdMore'); await page.click('#t-deck');   // S2.6: «Kịch Bản» nằm trong «Thêm»
+  await wait(400);
   assert.equal(await $('.kdlg').count(), 1); await page.locator('.ktab, .krow', { hasText: 'Cưới' }).first().click().catch(() => {}); await wait(250);
   const rowOf = id => $('.kcrow[data-id="' + id + '"]');
   assert.equal(await $('.kcrow').count(), 5, 'bộ Cưới có 5 lá');

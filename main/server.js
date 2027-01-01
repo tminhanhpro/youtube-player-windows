@@ -9,7 +9,11 @@ const { ApiError, constEq, parseVideoId, clean, norm, thumb } = require('./util'
 const chanSearch = require('./chansearch');
 const { Cats, Favs } = require('./data');
 const resolver = require('./resolver');
-const { itemJson } = require('./controller');
+const { itemJson: rawItemJson } = require('./controller');
+// T7: ghi chú bài chỉ dành cho người chạy nhạc trên máy — không gửi sang điện thoại.
+const noNote = it => { if (!it || it.note === undefined) return it; const { note, ...rest } = it; return rest; };
+const itemJson = it => noNote(rawItemJson(it));
+const phoneState = s => (s ? { ...s, nowPlaying: noNote(s.nowPlaying), nextUp: noNote(s.nextUp), queue: Array.isArray(s.queue) ? s.queue.map(noNote) : s.queue } : s);
 const { UI_MODES } = require('./store');
 
 const REACT_IDS = require('./react-ids');
@@ -307,7 +311,7 @@ class KaraokeServer {
 
   // ---------------------------------------------------------------- API
   reply(res, item) {
-    const o = { state: this.ctl.snapshot() };
+    const o = { state: phoneState(this.ctl.snapshot()) };
     if (this.modeApi) o.mode = this.modeApi.get();   // điện thoại đổi giao diện theo chế độ ngay trong lần hỏi trạng thái kế tiếp
     if (this.chatApi) o.chatSeq = this.chatApi.lastSeq();   // U19.2b: điện thoại biết có tin mới (hiện số chưa đọc) mà không phải hỏi riêng
     if (item) o.item = itemJson(item);
@@ -412,7 +416,7 @@ class KaraokeServer {
       ctl.noteActor(dev);
       const item = ctl.add(id, b.title != null ? String(b.title) : null, b.channel != null ? String(b.channel) : null,
         Number(b.durationSec) | 0, b.addedBy || dev || '', b.position || 'end', !!b.force);
-      const out = { state: ctl.snapshot(), item: itemJson(item) };
+      const out = { state: phoneState(ctl.snapshot()), item: itemJson(item) };
       if (key) {
         this.idem.set(key, { t: Date.now(), body: out });
         const now = Date.now();
@@ -445,9 +449,10 @@ class KaraokeServer {
           if (r.reason === 'NOTFOUND') throw new ApiError(404, 'SUNG_NOT_FOUND', 'Song is no longer in the list');
           if (r.reason === 'MISSING') throw new ApiError(409, 'SUNG_FILE_MISSING', 'The file is no longer on the computer');
           if (r.reason === 'DUPLICATE') throw new ApiError(409, 'DUPLICATE_PENDING', 'Already in queue');
+          if (r.free) throw new ApiError(409, 'FREE_QUEUE_LIMIT', require('./licensegate').freeMsg('queue'));
           throw new ApiError(409, 'QUEUE_FULL', 'Queue is full');
         }
-        return this.sendJson(res, 200, { state: ctl.snapshot(), item: r.item });
+        return this.sendJson(res, 200, { state: phoneState(ctl.snapshot()), item: r.item });
       }
       throw new ApiError(404, 'NOT_FOUND', 'Not found');
     }
@@ -470,7 +475,7 @@ class KaraokeServer {
         case 'fadeout': fade = ctl.fadeOut(); break;
         default: throw new ApiError(404, 'NOT_FOUND', 'Not found');
       }
-      const o = { state: ctl.snapshot() };
+      const o = { state: phoneState(ctl.snapshot()) };
       if (vol != null) o.level = vol;
       if (fade != null) o.fade = fade;
       return this.sendJson(res, 200, o);
@@ -602,7 +607,9 @@ class KaraokeServer {
         const b = await this.readBody(req);
         const m = b && typeof b.mode === 'string' ? b.mode : '';
         if (!UI_MODES.includes(m)) throw new ApiError(400, 'INVALID_MODE', 'Unknown mode');
-        return this.sendJson(res, 200, { mode: mo.set(m) });
+        const got = mo.set(m);
+        if (got !== m) throw new ApiError(409, 'FREE_PRO', require('./licensegate').WHY);   // K17
+        return this.sendJson(res, 200, { mode: got });
       }
     }
 
@@ -614,8 +621,8 @@ class KaraokeServer {
       while (this.reactTimes.length && now - this.reactTimes[0] > 1000) this.reactTimes.shift();
       let pass = true;
       if (this.reactTimes.length >= 12) pass = false; else this.reactTimes.push(now);
-      if (pass) ctl.react(id);
-      return this.sendJson(res, 200, { ok: true, dropped: !pass });
+      if (pass && ctl.react(id) === false) throw new ApiError(409, 'FREE_CHEER_LIMIT', require('./licensegate').freeMsg('cheerPerDay'));
+      return this.sendJson(res, 200, { ok: true, dropped: !pass, left: ctl.cheerLeft ? ctl.cheerLeft() : null });
     }
 
     if (method === 'POST' && p0 === 'message') {

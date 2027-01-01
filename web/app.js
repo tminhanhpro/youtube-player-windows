@@ -28,7 +28,7 @@
       fallback_hint: 'Playing via fallback player, ads may appear',
       net_wait: 'The TV lost its network. Waiting…', halted: 'Several songs failed in a row. Pick a song to continue.',
       invalid_url: 'Paste a valid YouTube video link', source: 'Search source', yt_src: 'YouTube',
-      volume_slider: 'TV volume', res_play: 'Video quality on TV', l_play: 'Play', l_pause: 'Pause', l_next: 'Next song', l_replay: 'Replay', l_mic: 'Mic', l_vdown: 'Quieter', l_vup: 'Louder', l_react: 'Cheer', l_link: 'Paste link', text_size: 'Text size', ui_mode: 'Interface style', ui_new: 'New (big, labeled)', ui_old: 'Classic (compact)', theme: 'Display mode', th_auto: 'Auto', th_light: 'Light', th_dark: 'Dark', fs_m: 'Normal', fs_l: 'Large', fs_xl: 'Extra large', hc_mode: 'High contrast', search_by: 'Search by', m_song: 'Song', m_channel: 'Channel', m_lyrics: 'Lyrics', genre: 'Genre', open_channel: 'Open channel (its songs)', yt_channel: 'Channel page on YouTube', filter_label: 'Filter', filter_clear: 'tap to clear', kf_label: 'Karaoke filters', kf_clear: 'Clear', kf_max: 'Up to 3 filters at a time. Turn one off first', tv: 'TV', backend: 'Player', res: 'Max resolution', queue_full: 'Queue is full',
+      volume_slider: 'TV volume', res_play: 'Video quality on TV', l_play: 'Play', l_pause: 'Pause', l_next: 'Next song', l_replay: 'Replay', l_mic: 'Mic', l_vdown: 'Quieter', l_vup: 'Louder', l_react: 'Cheer', l_link: 'Paste link', text_size: 'Text size', ui_mode: 'Interface style', ui_new: 'New (big, labeled)', ui_old: 'Classic (compact)', theme: 'Display mode', th_auto: 'Auto', th_light: 'Light', th_dark: 'Dark', fs_m: 'Normal', fs_l: 'Large', fs_xl: 'Extra large', hc_mode: 'High contrast', search_by: 'Search by', m_song: 'Song', m_channel: 'Channel', m_lyrics: 'Lyrics', genre: 'Genre', open_channel: 'Open channel (its songs)', yt_channel: 'Channel page on YouTube', filter_label: 'Filter', filter_clear: 'tap to clear', kf_label: 'Karaoke filters', kf_clear: 'Clear', kf_max: 'Up to 3 filters at a time. Turn one off first', tv: 'TV', backend: 'Player', res: 'Max resolution', queue_full: 'Queue is full', queue_free: 'Free version: only {n} songs can wait. Sing some, then add more.', cheer_free: 'All {n} free cheers for today are used. More tomorrow.', cheer_left: '{n} cheers left today', q_count: 'waiting {n}/{m}', dk_FREE_TPL: 'This template needs the Pro version.',
       donate_text: 'Enjoying the app? Buy me a coffee ☕ Thank you so much! 💙',
       listening: 'Listening…', search_failed: 'Search failed. Try again.',
       link_found: 'YouTube link detected', add_end: 'Add to queue', add_next: 'Play next', link_loading: 'Reading the link…',
@@ -74,7 +74,7 @@
       fallback_hint: 'Đang phát bằng trình phát dự phòng, có thể có quảng cáo',
       net_wait: 'TV mất mạng. Đang chờ…', halted: 'Nhiều bài liên tiếp bị lỗi. Hãy chọn bài khác để tiếp tục.',
       invalid_url: 'Hãy dán link video YouTube hợp lệ', source: 'Nguồn tìm kiếm', yt_src: 'YouTube',
-      volume_slider: 'Âm lượng TV', res_play: 'Chất lượng video trên TV', l_play: 'Phát', l_pause: 'Tạm dừng', l_next: 'Qua bài', l_replay: 'Hát lại', l_mic: 'Mic', l_vdown: 'Nhỏ tiếng', l_vup: 'To tiếng', l_react: 'Cổ vũ', l_link: 'Dán link', text_size: 'Cỡ chữ', ui_mode: 'Kiểu giao diện', ui_new: 'Mới (nút to, có chữ)', ui_old: 'Cũ (gọn)', theme: 'Chế độ hiển thị', th_auto: 'Tự động', th_light: 'Sáng', th_dark: 'Tối', fs_m: 'Vừa', fs_l: 'Lớn', fs_xl: 'Rất lớn', hc_mode: 'Chữ đậm, tương phản cao', search_by: 'Tìm theo', m_song: 'Tên bài', m_channel: 'Kênh', m_lyrics: 'Lời bài hát', genre: 'Thể loại', open_channel: 'Mở kênh (xem bài của kênh)', yt_channel: 'Trang YouTube của kênh', filter_label: 'Đang lọc', filter_clear: 'bấm để bỏ lọc', kf_label: 'Lọc karaoke', kf_clear: 'Bỏ lọc', kf_max: 'Tối đa 3 bộ lọc cùng lúc. Tắt bớt một cái trước', tv: 'TV', backend: 'Trình phát', res: 'Độ phân giải tối đa', queue_full: 'Danh sách đã đầy',
+      volume_slider: 'Âm lượng TV', res_play: 'Chất lượng video trên TV', l_play: 'Phát', l_pause: 'Tạm dừng', l_next: 'Qua bài', l_replay: 'Hát lại', l_mic: 'Mic', l_vdown: 'Nhỏ tiếng', l_vup: 'To tiếng', l_react: 'Cổ vũ', l_link: 'Dán link', text_size: 'Cỡ chữ', ui_mode: 'Kiểu giao diện', ui_new: 'Mới (nút to, có chữ)', ui_old: 'Cũ (gọn)', theme: 'Chế độ hiển thị', th_auto: 'Tự động', th_light: 'Sáng', th_dark: 'Tối', fs_m: 'Vừa', fs_l: 'Lớn', fs_xl: 'Rất lớn', hc_mode: 'Chữ đậm, tương phản cao', search_by: 'Tìm theo', m_song: 'Tên bài', m_channel: 'Kênh', m_lyrics: 'Lời bài hát', genre: 'Thể loại', open_channel: 'Mở kênh (xem bài của kênh)', yt_channel: 'Trang YouTube của kênh', filter_label: 'Đang lọc', filter_clear: 'bấm để bỏ lọc', kf_label: 'Lọc karaoke', kf_clear: 'Bỏ lọc', kf_max: 'Tối đa 3 bộ lọc cùng lúc. Tắt bớt một cái trước', tv: 'TV', backend: 'Trình phát', res: 'Độ phân giải tối đa', queue_full: 'Danh sách đã đầy', queue_free: 'Bản Free chỉ cho chờ {n} bài. Hát bớt rồi thêm tiếp nhé.', cheer_free: 'Hôm nay đã hết {n} lượt cổ vũ của bản Free. Mai có lại nhé.', cheer_left: 'Cổ vũ còn {n}', q_count: 'chờ {n}/{m}', dk_FREE_TPL: 'Mẫu này cần bản Pro.',
       donate_text: 'Thấy app vui thì mời mình ly cà phê nhé ☕ Cảm ơn bạn nhiều lắm! 💙',
       listening: 'Đang nghe…', search_failed: 'Tìm kiếm lỗi. Thử lại nhé.',
       link_found: 'Đã nhận link YouTube', add_end: 'Thêm vào danh sách', add_next: 'Phát tiếp theo', link_loading: 'Đang đọc link…',
@@ -209,6 +209,8 @@
   function errText(e) {
     if (e && e.code === 'INVALID_URL') return t('invalid_url');
     if (e && e.code === 'QUEUE_FULL') return t('queue_full');
+    if (e && e.code === 'FREE_QUEUE_LIMIT') return t('queue_free').replace('{n}', (String(e.message).match(/\d+/) || [''])[0]);
+    if (e && e.code === 'FREE_CHEER_LIMIT') return t('cheer_free').replace('{n}', (String(e.message).match(/\d+/) || [''])[0]);
     if (e && e.code === 'UPSTREAM_FAILED') return t('search_failed') + ' (' + (e.message || '') + ')';
     return (e && e.message) || t('err_generic');
   }
@@ -311,6 +313,7 @@
   }
 
   function applyState(s) {
+    if (s && s.cheerLeft !== undefined) drawCheerLeft(s.cheerLeft);
     var first = (S === null);
     try { syncKaraoke(s.karaoke); } catch (e) {}
     try { syncKChips(s.searchFilters); } catch (e) {}
@@ -322,7 +325,7 @@
     // counter
     var n = s.queue.length;
     var tq = $('tab-queue');
-    var newText = t('tab_queue') + ' (' + n + ')';
+    var newText = tabQueueText();
     if (tq.textContent !== newText) {
       var grew = !first && tq.dataset.n !== undefined && n > Number(tq.dataset.n);
       tq.textContent = newText; tq.dataset.n = String(n);
@@ -471,6 +474,7 @@
     for (var k in UI_MODE_CLS) { if (k !== key) b.classList.remove(UI_MODE_CLS[k]); }
     b.classList.add(UI_MODE_CLS[key]);
     b.setAttribute('data-mode', key);
+    if (S) { $('tab-queue').textContent = tabQueueText(); drawCheerLeft(); }
     // KARAOKE không có Bàn LED: bảng LED đang mở thì đóng hẳn (cả lớp phủ mờ và đồng hồ 3 giây), không để lớp phủ chặn các nút khác
     if (key === 'KARAOKE' && $('sheet-led') && !$('sheet-led').hidden) closeAll();
   }
@@ -803,6 +807,7 @@
   }
   function deckReason(r, label) {
     if (r.reason === 'FULL') return t('queue_full');
+    if (r.reason === 'FREE') return t('queue_free').replace('{n}', (String(r.msg).match(/\d+/) || [''])[0]);
     var k = 'dk_' + r.reason;
     return fill(T.en[k] ? t(k) : (r.msg || t('err_generic')), r.label || label || '');
   }
@@ -935,11 +940,23 @@
   function stopSfx() {
     api('POST', '/api/sfx/stop', {}).then(function () { pill('■ ' + t('sfx_stopped')); }).catch(function (e) { toast(e && e.status ? errText(e) : t('react_fail')); });
   }
-  var reactErrAt = 0;
+  var reactErrAt = 0, cheerLeftNow = null;
+  // K21 — bộ đếm bản Free; ở KARAOKE chỉ hiện khi gần chạm giới hạn.
+  function isKaraokeUi() { return document.body.getAttribute('data-mode') !== 'FULL' && document.body.getAttribute('data-mode') !== 'SMIX'; }
+  function tabQueueText() {
+    var n = S ? S.queue.length : 0, m = S ? S.queueMax : null;
+    var show = typeof m === 'number' && (!isKaraokeUi() || n >= m - 2);
+    return t('tab_queue') + ' (' + (show ? t('q_count').replace('{n}', n).replace('{m}', m) : n) + ')';
+  }
+  function drawCheerLeft(n) {
+    if (n !== undefined) cheerLeftNow = n;
+    $('r-hint').textContent = t('react_hint') + (cheerLeftNow == null || (isKaraokeUi() && cheerLeftNow > 10) ? '' : ' · ' + t('cheer_left').replace('{n}', cheerLeftNow));
+  }
   function sendReact(id, btn) {
     btn.classList.remove('sent'); void btn.offsetWidth; btn.classList.add('sent');
     try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
-    api('POST', '/api/react', { id: id }).catch(function (e) {
+    api('POST', '/api/react', { id: id }).then(function (r) { drawCheerLeft(r.left); }).catch(function (e) {
+      if (e && e.code === 'FREE_CHEER_LIMIT') drawCheerLeft(0);
       var now = Date.now();
       if (now - reactErrAt > 3000) { reactErrAt = now; toast(e && e.status ? errText(e) : t('react_fail')); }
     });
@@ -1516,12 +1533,12 @@
     document.documentElement.lang = lang;
     $('q').placeholder = t('search_ph');
     $('tab-search').textContent = t('tab_search');
-    $('tab-queue').textContent = t('tab_queue') + ' (' + (S ? S.queue.length : 0) + ')';
+    $('tab-queue').textContent = tabQueueText();
     $('tab-favs').textContent = t('tab_favs');
     $('sung-open').textContent = sungBtnText();
     if (sungOpen) renderSung();
     $('r-title').textContent = t('react_title');
-    $('r-hint').textContent = t('react_hint');
+    drawCheerLeft();
     $('r-close').textContent = t('close');
     $('r-msg').placeholder = t('msg_ph');
     $('r-send').textContent = t('msg_send');

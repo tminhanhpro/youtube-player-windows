@@ -5,7 +5,7 @@
   const S3 = window.sledStage3d, CB = window.sledCabin, $ = id => document.getElementById(id);
   if (!S3 || !CB || !$('st3dWorld')) return;
   const KEY = 'sledStage3d';
-  let shape = S3.normShape(null), last = CB.normState(null);
+  let shape = S3.normShape(null), last = CB.normState(null), pitch = -14; // S10.6: góc ngửa chỉ để xem, không lưu
   try { shape = S3.normShape(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* trống */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(shape)); } catch (e) { /* bỏ qua */ } };
   function render() {
@@ -25,14 +25,24 @@
       d.dataset.span = g.span; d.dataset.h = g.headingDeg;
       world.appendChild(d);
     }
-    world.style.transform = 'rotateX(-14deg) rotateY(' + shape.view + 'deg)';
+    world.style.transform = 'rotateX(' + pitch + 'deg) rotateY(' + shape.view + 'deg)';
     $('st3dInfo').textContent = p.text + ' (hình minh hoạ, không đổi cỡ canvas)';
     $('st3dShape').value = shape.shape; $('st3dJoint').value = shape.joint; $('st3dView').value = shape.view;
     $('st3dJoint').disabled = shape.shape !== 'curve';
+    box.dispatchEvent(new CustomEvent('st3d', { detail: p }));
   }
   const read = () => { shape = S3.normShape({ shape: $('st3dShape').value, joint: $('st3dJoint').value, view: $('st3dView').value }); save(); render(); };
   ['st3dShape', 'st3dJoint', 'st3dView'].forEach(id => { $(id).addEventListener('input', read); $(id).addEventListener('change', read); });
   S3.update = state => { last = CB.normState(state); render(); };
   S3.view = () => ({ shape, last });
+  // S10.6 — đặt góc nhìn (ngang, ngửa) và kéo chuột để xoay
+  S3.orbit = (yaw, p) => { if (Number.isFinite(p)) pitch = Math.max(-90, Math.min(10, Math.round(p))); shape = S3.normShape({ shape: shape.shape, joint: shape.joint, view: yaw }); save(); render(); };
+  S3.redraw = render;
+  let from = null;
+  const box = $('st3dBox');
+  box.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY, shape.view, pitch]; box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => { if (from) S3.orbit(from[2] + (e.clientX - from[0]) / 2, from[3] - (e.clientY - from[1]) / 2); });
+  box.addEventListener('pointerup', () => { from = null; });
+  box.addEventListener('pointercancel', () => { from = null; });
   render();
 })();

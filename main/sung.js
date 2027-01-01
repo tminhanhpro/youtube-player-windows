@@ -3,6 +3,7 @@
 // Mỗi dòng: { id, videoId, title, channel, durationSec, local (đường dẫn file | null), trim ({in?,out?} | null), at (ms) }.
 // Đường dẫn file CHỈ nằm trong kho lưu của máy chủ; JSON đưa ra giao diện/điện thoại (rowJson) không có đường dẫn (chỉ cờ `local`).
 const crypto = require('crypto');
+const trackmeta = require('./trackmeta');
 const cliptrim = require('./cliptrim');
 
 const CAP = 100;
@@ -27,6 +28,7 @@ function normRow(o) {
     id: typeof o.id === 'string' && o.id ? o.id.slice(0, 64) : crypto.randomUUID(),
     videoId: str(o.videoId, 200), title: str(o.title, 500) || str(o.videoId, 200), channel: str(o.channel, 200),
     durationSec: Math.max(0, Number(o.durationSec) | 0), local, trim: local ? normTrim(o.trim) : null,
+    ...(local ? trackmeta.of(o) : {}),   // T7 (chỉ nằm trong kho, không gửi ra ngoài)
     at: Number.isFinite(at) && at > 0 ? Math.round(at) : 0
   };
 }
@@ -70,7 +72,7 @@ class SungList {
     const old = i >= 0 ? this.rows.splice(i, 1)[0] : null;
     const row = normRow({
       id: old ? old.id : undefined, videoId: item.videoId, title: item.title, channel: item.channel, durationSec: item.durationSec,
-      local: item.local || null, trim: item.local ? item.trim : null, at: now || Date.now()
+      local: item.local || null, trim: item.local ? item.trim : null, vol: item.vol, note: item.note, at: now || Date.now()
     });
     if (!row) return null;
     this.rows.unshift(row);

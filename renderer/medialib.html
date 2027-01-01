@@ -5,7 +5,7 @@
 <title>Thư viện Video &amp; Nhóm</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#08080c;--panel:#111119;--panel2:#1a1a26;--border:#262634;--muted:#9a9ab0;--cyan:#29b6f6;--fg:#fff;--txt2:#d6d6e2;--dim:#6a6a80;--bad:#ff8a80;--warn:#ffcc80;--ok:#81c784}
+:root{--bg:#08080c;--panel:#111119;--panel2:#1a1a26;--border:#262634;--muted:#9a9ab0;--cyan:#29b6f6;--fg:#fff;--txt2:#d6d6e2;--dim:#8585a0;--bad:#ff8a80;--warn:#ffcc80;--ok:#81c784}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px "Segoe UI",system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
@@ -84,7 +84,20 @@ select,input[type=search],input[type=text]{padding:6px 10px;border-radius:8px;ba
 #camDlg footer{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--border)}
 #msg{flex:none;min-height:30px;padding:6px 14px;border-top:1px solid var(--border);background:var(--panel);color:var(--txt2);font-size:13px}
 #msg.bad{color:var(--bad)}
+#tplStore{width:min(860px,94vw);background:var(--panel2);color:var(--fg);border:1px solid var(--border);border-radius:12px}
+#tplStore h2{margin:0 0 10px;font-size:16px}
+#tplUrl{width:min(420px,100%);margin-right:6px}
+#tplCat{margin-left:6px}
+#tplList{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));align-content:start;gap:10px;height:min(430px,calc(100vh - 250px));overflow:auto;margin-bottom:10px;padding:2px}
+.tplcard{display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.tplpic{position:relative;display:flex;align-items:center;justify-content:center;flex:none;aspect-ratio:16/9;border-radius:6px;background:#0b0b12;font-size:28px;overflow:hidden}
+.tplpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0b0b12}
+.tplcard b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tplcard span{color:var(--muted);font-size:12px}
+.tplcard button{margin-top:auto;border:1px solid var(--border);border-radius:8px;padding:5px;background:var(--panel2)}
 </style>
+<link rel="stylesheet" href="ui-tokens.css">
+<link rel="stylesheet" href="medialib-std.css">
 </head>
 <body>
 <div id="app">

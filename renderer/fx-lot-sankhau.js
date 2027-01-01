@@ -19,6 +19,8 @@
   const SPOT = o => S('spot', Object.assign({ count: 10, size: [0.07, 0.1], stretch: 8, dir: 'none', wobble: 0, spin: 0, row: 'top', swing: 0.8, rate: 0.7, opacity: [0.4, 0.75], blend: 'add' }, o));
   const LASER = o => S('laser', Object.assign({ count: 12, size: [0.012, 0.02], stretch: 12, zoom: 2, dir: 'none', wobble: 0, spin: 0, row: 'top', swing: 0.9, rate: 0.9, opacity: [0.7, 1], blend: 'add' }, o));
   const RAY = o => S('ray', Object.assign({ count: 10, size: [0.2, 0.25], zoom: 3.5, dir: 'none', wobble: 0, spin: 0.5, row: 'center', opacity: [0.07, 0.16], blend: 'add' }, o));
+  // U22.1b: tia tâm cộng sáng 10–24 hình gần phủ kín khung -> tốn nhất nhóm. Vẽ trên canvas 480×270 (CSS phóng to), còn 1/4 số điểm ảnh; tia vốn mờ nên nhìn gần như không đổi.
+  const NHE = { w: 480, h: 270 };
   const EQ = o => S('bar', Object.assign({ count: 40, size: [0.018, 0.026], stretch: 9, dir: 'none', wobble: 0, spin: 0, row: 'bottom', pulse: 0.85, axis: 'y', rate: 2.4, opacity: [0.8, 1], blend: 'add', glow: 0.15 }, o));
   const LOT = [
     // ---- tia sáng quét (treo từ mép trên)
@@ -44,10 +46,10 @@
     { id: 'sk_mh_nhanh', name: 'Moving head quét nhanh', color: '#8a5cff', spec: SPOT({ swing: 1.1, rate: 2.2, palette: ['#8a5cff', '#b48cff', '#5c8aff'] }) },
     { id: 'sk_mh_cheo', name: 'Cặp đèn rọi chéo ấm', color: '#ff9a3d', spec: SPOT({ count: 10, stretch: 10, swing: 0.35, rate: 0.4, size: [0.06, 0.09], palette: ['#ff9a3d', '#ffd23d', '#ff6b3d'] }) },
     // ---- tia tâm
-    { id: 'sk_tiatam_vang', name: 'Tia tâm vàng xoay', color: '#ffd23d', spec: RAY({ palette: ['#ffd23d', '#ffe98a', '#ffb300'] }) },
-    { id: 'sk_tiatam_dohong', name: 'Tia tâm đỏ hồng', color: '#ff3d6b', spec: RAY({ spin: 0.7, palette: ['#ff3d6b', '#ff6a3d', '#e0245e'] }) },
-    { id: 'sk_tiatam_cauvong', name: 'Tia tâm cầu vồng', color: '#3db8ff', spec: RAY({ spin: 0.8, count: 12, palette: RAINBOW }) },
-    { id: 'sk_tiatam_tho', name: 'Tia tâm nhịp thở', color: '#7dd3ff', spec: RAY({ spin: 0.3, pulse: 0.5, rate: 1.2, opacity: [0.09, 0.2], palette: ['#7dd3ff', '#ffffff', '#4aa8ff'] }) },
+    { id: 'sk_tiatam_vang', name: 'Tia tâm vàng xoay', color: '#ffd23d', w: NHE.w, h: NHE.h, spec: RAY({ palette: ['#ffd23d', '#ffe98a', '#ffb300'] }) },
+    { id: 'sk_tiatam_dohong', name: 'Tia tâm đỏ hồng', color: '#ff3d6b', w: NHE.w, h: NHE.h, spec: RAY({ spin: 0.7, palette: ['#ff3d6b', '#ff6a3d', '#e0245e'] }) },
+    { id: 'sk_tiatam_cauvong', name: 'Tia tâm cầu vồng', color: '#3db8ff', w: NHE.w, h: NHE.h, spec: RAY({ spin: 0.8, count: 12, palette: RAINBOW }) },
+    { id: 'sk_tiatam_tho', name: 'Tia tâm nhịp thở', color: '#7dd3ff', w: NHE.w, h: NHE.h, spec: RAY({ spin: 0.3, pulse: 0.5, rate: 1.2, opacity: [0.09, 0.2], palette: ['#7dd3ff', '#ffffff', '#4aa8ff'] }) },
     // ---- equalizer (nhịp riêng, thanh ở mép dưới)
     { id: 'sk_eq_xanh', name: 'Equalizer xanh lá', color: '#2dff6a', spec: EQ({ palette: ['#2dff6a', '#7dffa6', '#19c24f'] }) },
     { id: 'sk_eq_cauvong', name: 'Equalizer cầu vồng', color: '#3db8ff', spec: EQ({ count: 50, palette: RAINBOW }) },
@@ -62,7 +64,7 @@
 
   function register(fx, P) {
     if (!fx || typeof fx.register !== 'function' || !P || typeof P.define !== 'function') throw new Error('fx-lot-sankhau: thiếu ytpFx hoặc ytpParticles');
-    for (const d of LOT) P.define(fx, { id: d.id, name: d.name, group: GROUP, color: d.color, spec: d.spec, lot: true });
+    for (const d of LOT) P.define(fx, { id: d.id, name: d.name, group: GROUP, color: d.color, spec: d.spec, lot: true, w: d.w, h: d.h });
     return LOT.length;
   }
   const api = { GROUP, LOT, register };

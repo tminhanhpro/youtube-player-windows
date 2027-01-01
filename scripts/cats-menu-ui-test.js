@@ -105,10 +105,13 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     await p.close();
   }
 
-  // ---------- SMIX: như FULL
+  // ---------- SMIX: card Tìm bài ẩn (S9.3) nên thể loại mở bằng nút «Hot» trên thanh (S2.4), như FULL
   {
-    const p = await dash('SMIX'); await p.click('#catBtn'); await p.waitForTimeout(150);
-    assert.equal(await shown(p, '#resetCat'), true); assert.equal(await p.$$eval('#cats .cat .edt', es => es.every(e => e.getClientRects().length > 0)), true);
+    const p = await dash('SMIX'); await p.click('#hotBtn'); await p.waitForTimeout(150);
+    for (const s of ['#hotAdd', '#hotEdit', '#hotReset']) assert.equal(await shown(p, s), true, 'SMIX: bảng Hot có ' + s);
+    await p.click('#hotEdit'); await p.waitForTimeout(100);
+    assert.equal(await p.locator('.hot-cell .hot-op.edt').count(), await p.locator('.hot-cell').count(), 'mỗi thể loại có nút Đổi tên');
+    assert.equal(await p.locator('.hot-cell .hot-op.del').count(), await p.locator('.hot-cell').count(), 'mỗi thể loại có nút Xoá');
     await p.close();
   }
 

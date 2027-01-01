@@ -57,7 +57,7 @@ assert.equal(P.resolve({ displays: [tvA], hostId: null, pick: null }).target.id,
 const tgt = rows[1];
 assert.deepEqual(P.chip({ mode: 'AUTO', active: true, target: tgt }), { on: true, text: 'Đang xuất 1920×1080', tip: 'Đang xuất ra «Màn 2 · HDMI TV» (1920×1080 điểm ảnh).' });
 let c = P.chip({ mode: 'OFF', active: false, target: tgt }); assert.equal(c.text, 'Chưa xuất'); assert.equal(c.on, false); assert.ok(c.tip.includes('TẮT'));
-c = P.chip({ mode: 'AUTO', active: false, target: null }); assert.equal(c.text, 'Chưa xuất'); assert.equal(c.tip, 'Chưa thấy màn hình TV/LED thứ hai. Cắm HDMI, nhấn Win+P và chọn Mở rộng, rồi bấm lại.');
+c = P.chip({ mode: 'AUTO', active: false, target: null }); assert.equal(c.text, 'Chưa xuất'); assert.equal(c.tip, 'Chưa thấy màn hình TV/LED thứ hai. Cắm HDMI, nhấn Windows + P và chọn Mở rộng, rồi nhấn PHÁT lại.');
 assert.equal(P.NO_SCREEN_TEXT, P.NO_SCREEN_MSG + ' ' + P.NO_SCREEN_DETAIL);
 c = P.chip({ mode: 'AUTO', active: false, target: tgt }); assert.ok(c.tip.startsWith('Đang mở cửa sổ Output')); assert.equal(c.on, false);
 assert.equal(P.chip(null).text, 'Chưa xuất', 'đầu vào lạ');

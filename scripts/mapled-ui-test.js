@@ -3,6 +3,7 @@
 // Kiểm: bản nháp mới, đổi cỡ canvas, thêm/xoá vùng, kéo dời + đổi cỡ + hít mép (Alt tắt hít), mũi tên 1 px/10 px, Alt+mũi tên đổi cỡ, nhập số kẹp vào canvas,
 // Lưu / Lưu bản mới / Dùng / Xoá (bấm 2 lần), hỏi khi đổi cấu hình lúc còn thay đổi chưa lưu, Esc huỷ kéo, Ctrl+S, cảnh báo Windows Scale, chặn đóng khi chưa lưu.
 // Chỉ gọi 4 lệnh Map LED, KHÔNG gọi nhạc/hàng đợi/Bàn LED (R11).
+require('./_mapled-tab');   // S10.1: tự mở đúng tab
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const O = require('../main/outputs');
@@ -273,6 +274,7 @@ const O = require('../main/outputs');
     await $('#vFit').click();
 
     // thước
+  if (await page.getAttribute("#vRuler", "aria-pressed") === "true") await page.click("#vRuler");   // S10.3: thước nay bật sẵn
     assert.ok(await page.$eval('#rulX', e => e.hidden), 'thước mặc định tắt');
     await $('#vRuler').click(); assert.ok(await pressed('#vRuler')); assert.ok(!(await page.$eval('#rulX', e => e.hidden)) && !(await page.$eval('#rulY', e => e.hidden)));
     let ticks = await page.$$eval('#rulX .tk', ns => ns.map(n => n.textContent)); assert.equal(ticks[0], '0'); assert.ok(ticks.length >= 4 && ticks.length <= 40, 'số vạch hợp lý: ' + ticks.length);
@@ -348,7 +350,7 @@ const O = require('../main/outputs');
 
   // 18) R11: chỉ gọi đúng 4 lệnh Map LED
   const allowed = new Set(['getLedOutput', 'ledMapSave', 'ledMapRemove', 'setLedMapActive', 'getLedCalib', 'setLedCalib', 'ledCalibShow', 'ledMapExportJson', 'ledMapExportPng', 'ledMapImportJson']);   // + 3 lệnh xuất/nhập sơ đồ (U7.7)   // + 3 lệnh hiệu chuẩn (U7.6)
-  for (const m of calls) assert.ok(allowed.has(m), 'lệnh lạ: ' + m);
+  for (const m of calls) assert.ok((allowed.has(m) || ["showModeGet", "getScreen", "ledPreflight"].includes(m)), 'lệnh lạ: ' + m);
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join('; '));
   await page.setViewportSize({ width: 900, height: 560 });
   await page.waitForTimeout(150);

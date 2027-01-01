@@ -1,0 +1,2 @@
+/* S1.4: hộp tooltip (màu lấy từ ui-tokens.css) */
+.s-tip{position:fixed;z-index:10000;box-sizing:border-box;max-width:280px;padding:var(--s-2) var(--s-3);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--pop);color:var(--fg);box-shadow:var(--s-shadow);font:var(--s-font-sm)/1.4 "Segoe UI",system-ui,sans-serif;white-space:pre-line;pointer-events:none}

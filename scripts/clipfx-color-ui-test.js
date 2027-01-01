@@ -139,7 +139,7 @@ assert.equal(Core.colorPatch({}), null); assert.equal(Core.colorPatch(null), nul
   calls.length = 0;
   await cell(1).locator('.csrc').click(); await wait(150); await page.click('.cs-tab[data-tab="mau"]'); await wait(100);
   await drag('br', [70]); await wait(450);
-  assert.deepEqual(previewTakes(), [], 'clip không ở Preview: không đụng Preview');
+  assert.deepEqual(previewTakes(), [clipNow(1).id], 'clip không ở Preview: chỉ lên Preview một lần do mở hộp (S5.1)');
   assert.equal(clipNow(1).color.br, 70); assert.equal('color' in clipNow(0) && clipNow(0).color.br === 80, true, 'hai clip độc lập');
   await page.keyboard.press('Escape'); await wait(150);
 

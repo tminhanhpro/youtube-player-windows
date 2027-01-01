@@ -25,6 +25,8 @@ const { Templates } = require('../main/templates');
       case 'clipsList': return clips.list();
       case 'getLedDrawer': return true;
       case 'tplList': return templates.list();
+      case 'tplGet': return templates.get(a[0]);
+      case 'tplResolve': return a[0];
       case 'clipSetTpl': { const t = templates.get(a[2]); if (!t) return { clip: null, reason: 'NO_TPL' }; const r = clips.clipSet(a[0], a[1], { type: 'tpl', tplId: t.id, name: t.name }); if (r.reason === null) await push(); return r; }
       case 'clipTake': { const f = clips.find(a[0]); return f && !f.clip.missing ? { clip: { id: a[0] } } : null; }
       case 'clipUpdate': { const r = clips.clipUpdate(a[0], a[1], a[2]); if (r.clip) await push(); return r; }
@@ -33,7 +35,7 @@ const { Templates } = require('../main/templates');
   });
   await page.addInitScript(() => {
     const handlers = {}; window.__emit = (ch, d) => (handlers[ch] || []).forEach(x => x(d));
-    const own = ['clipsList', 'getLedDrawer', 'tplList', 'clipSetTpl', 'clipTake', 'clipUpdate'];
+    const own = ['clipsList', 'getLedDrawer', 'tplList', 'tplGet', 'tplResolve', 'clipSetTpl', 'clipTake', 'clipUpdate'];
     window.ytp = {
       on: (ch, cb) => { (handlers[ch] = handlers[ch] || []).push(cb); return () => {}; }, send: () => {}, pathFor: () => '',
       call: async (mm, a) => {
@@ -65,6 +67,8 @@ const { Templates } = require('../main/templates');
   assert.ok(await page.locator('#modal .dlist .tg').count() >= 2, 'có đề mục nhóm');
   assert.equal(await page.locator('#modal .dlist .tg').last().textContent(), 'MẪU CỦA TÔI');
   assert.ok((await page.locator('#modal .dlist button', { hasText: 'Mẫu của Hoa' }).textContent()).includes('★'), 'mẫu của tôi có dấu ★');
+  await page.waitForFunction(() => document.querySelector('#modal .tplth > *'), null, { timeout: 5000 });   // SA.2d: ô xem trước có nội dung
+  assert.ok(await page.evaluate(() => document.querySelector('#modal .tplth').getBoundingClientRect().width > 40), 'ô xem trước đủ rộng');
   { const b = await page.locator('#modal .dlg').boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= 1080, 'hộp chọn mẫu nằm trong màn hình'); }
   assert.equal(await page.evaluate(() => document.activeElement.closest('.dlist') !== null), true, 'focus vào danh sách (↑/↓ chọn được)');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-picker.png' });
@@ -138,7 +142,7 @@ const { Templates } = require('../main/templates');
   await page.keyboard.press('Escape'); await wait(60);
 
   // 6) tab đầy -> báo, không mở hộp
-  const t1 = clips.list().tabs[0]; for (let i = 0; i < 12; i++) if (!t1.slots[i]) clips.clipSet(tab, i, { type: 'tpl', tplId: 'vuquy-do-hy' }); await push(); await wait(100);
+  const t1 = clips.list().tabs[0]; for (let i = 0; i < 16; i++) if (!t1.slots[i]) clips.clipSet(tab, i, { type: 'tpl', tplId: 'vuquy-do-hy' }); await push(); await wait(100);
   await page.locator('#clipTplAdd').click(); await wait(120);
   assert.equal(await vis('#modal .dlg'), false, 'tab đầy: không mở hộp'); assert.ok(/đã đầy/.test(await toast()), await toast());
 

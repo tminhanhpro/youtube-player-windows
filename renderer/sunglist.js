@@ -46,7 +46,7 @@
     const done = () => { try { deps.onChange && deps.onChange(rows.length); } catch (e) { /* bỏ qua */ } };
     function draw() {
       head.textContent = rows.length ? rows.length + ' bài vừa hát · bấm một dòng để thêm vào cuối hàng đợi' : '';
-      box.innerHTML = ''; if (box.children) box.children.length = 0;
+      box.innerHTML = ''; if (Array.isArray(box.children)) box.children.length = 0;   // chỉ DOM giả trong test mới có mảng; DOM thật báo lỗi khi gán
       if (!rows.length) { box.appendChild(el('div', 'empty', 'Chưa có bài nào được hát.\nBài nào bắt đầu phát sẽ hiện ở đây.')); return; }
       rows.forEach(r => {
         const row = el('div', 'sg-row'); row.dataset.id = r.id;

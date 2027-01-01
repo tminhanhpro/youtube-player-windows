@@ -72,7 +72,7 @@ const { Clips } = require('../main/clips');
   assert.equal(await overflow(), false, '1920×1080 không tràn');
   // GO và ⋯ nằm trọn trong ô, tên vẫn còn chỗ
   { const cb = await cell(0).boundingBox(), gb = await cell(0).locator('.cgo').boundingBox(), mb = await cell(0).locator('.cmore').boundingBox(), fb = await cell(0).locator('.cface').boundingBox();
-    assert.ok(gb.x + gb.width <= cb.x + cb.width && mb.x + mb.width <= cb.x + cb.width + 0.5, 'GO và ⋯ nằm trong ô'); assert.ok(gb.x + gb.width <= mb.x + 0.5, 'GO bên trái ⋯, không chồng'); assert.ok(fb.width > 150, 'mặt ô (icon + tên) còn chỗ rộng (' + Math.round(fb.width) + 'px)'); }
+    assert.ok(gb.x + gb.width <= cb.x + cb.width && mb.x + mb.width <= cb.x + cb.width + 0.5, 'GO và ⋯ nằm trong ô'); assert.ok(gb.x + gb.width <= mb.x + 0.5, 'GO bên trái ⋯, không chồng'); assert.ok(fb.width > 140, 'mặt ô (icon + tên) còn chỗ rộng (' + Math.round(fb.width) + 'px)'); }
 
   // 2) GO → lên sóng bằng hiệu ứng đang chọn; mặt ô → chỉ soi trước
   await cell(0).locator('.cgo').click(); await wait(100);

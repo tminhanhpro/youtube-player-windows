@@ -1,0 +1,37 @@
+/* S10.1 — khung Map LED 3 cột */
+#stdbar{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--border)}
+#stdTabs{display:flex;gap:4px;margin-left:8px}
+#stdTabs [aria-selected=true],#stdbar #bUse{background:#ff8a1f;border-color:#ff8a1f;color:#111;font-weight:700}
+#zside{width:300px;flex:none;overflow-y:auto;scrollbar-width:thin;padding:10px;background:var(--panel);border-right:1px solid var(--border)}
+#zside h2{margin:10px 0 6px;font-size:12px;color:var(--muted)}
+body.std #bar{padding:0;border:0;min-height:0;gap:6px}
+body.std #bar>strong,body.std #bar>.gap{display:none}
+body.std #side{width:360px}
+@media (max-width:1280px){#zside{width:250px}body.std #side{width:290px}}
+#side [role=tabpanel][hidden]{display:none}
+/* S10.2 — hàng vùng */
+.zrow{display:flex;align-items:center;gap:2px;margin-bottom:5px}.zrow .item{flex:1;min-width:0;margin:0}
+.zrow.off .item{opacity:.45}
+.zmini{width:22px;height:30px;border-radius:6px;font-size:11px;background:var(--panel2);flex:none}.zmini:disabled{opacity:.3}
+#shapeBtns .tbtn{padding:3px 8px;font-size:12px}
+/* S10.3 */
+#stdMid{flex:1;min-width:0;display:flex;flex-direction:column}
+#stdTool{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--border);font-size:12px}
+#stdTool .tbtn,#stdTool select{padding:2px 8px;font-size:12px}
+#stdTool #alignBtns{margin:0;gap:3px}#alignBtns .tbtn{font-size:0!important;min-width:28px}#alignBtns .tbtn::before{font-size:13px}
+#aLeft::before{content:"⇤"}#aHC::before{content:"↔"}#aRight::before{content:"⇥"}#aTop::before{content:"⤒"}#aVM::before{content:"↕"}#aBottom::before{content:"⤓"}#dH::before{content:"⫴"}#dV::before{content:"☰"}
+body.std #page-map h2.gone,body.std #vtools{display:none}
+#vPct{min-width:44px;text-align:center}
+#wrap.hand,#wrap.hand .zn{cursor:grab}
+body.std #hint{display:none}
+body.std #hint.pop{display:block;position:fixed;right:380px;top:130px;width:360px;z-index:20;padding:10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--fg)}
+/* S10.5 — lớp hiệu chuẩn kiểu ô tích */
+body.std #calLayers .tbtn::before{content:"☐ "}body.std #calLayers .tbtn[aria-pressed=true]::before{content:"☑ "}
+/* S10.6 — tab 3D */
+body.std #st3dBox{height:260px!important;cursor:grab;touch-action:none}
+#st3dStats{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;margin:8px 0}#st3dStats dt{color:var(--muted)}#st3dStats dd{margin:0;text-align:right}
+#st3dLimit{font-size:12px;color:var(--muted)}
+#st3dTop{width:100%;height:120px;background:#0b0d12;border-radius:6px}#st3dTop polyline{fill:none;stroke:#6fa8dc;stroke-width:3;vector-effect:non-scaling-stroke}
+/* S10.7 — tab Output */
+.ocard{border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--panel2);font-size:12px}
+#outNote{font-size:12px;color:var(--muted);margin-top:6px}

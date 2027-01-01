@@ -1,6 +1,7 @@
 'use strict';
 // GĐ13.14 — mục Stinger trong ⚙ của Bàn LED (Chromium thật; main/mixer.js + main/store.js THẬT làm bộ não giả): 2 mục Stinger ở "Quick Play dùng", 2 hàng chọn file + ô "Cắt … ms" + ✕,
 // cảnh báo file không phải .webm, file mất, ép khoảng cắt, gõ số không kích hoạt phím tắt, mũi tên bỏ qua nút khoá, nhớ khi mở cửa sổ sau, không tràn 4 cỡ, KARAOKE không thấy.
+require('./_them-menu');
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Mixer } = require('../main/mixer'); const { Store, Settings } = require('../main/store');

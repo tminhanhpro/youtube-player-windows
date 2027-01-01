@@ -9,6 +9,7 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
 const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'tplUserSave', 'tplUserRemove'];
 
 (async () => {
+  const toBuiltin = async pg => { if (await pg.isVisible('#ltab-builtin')) await pg.click('#ltab-builtin'); };
   const browser = await chromium.launch(), errors = [], calls = [];
   const shots = process.env.TPLED_SHOT ? path.join(__dirname, '..', 'docs', 'nghiem-thu') : null; if (shots) fs.mkdirSync(shots, { recursive: true });
   const T = new Templates(mem({ tplEvent: { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', ngay: '2026-12-20' } }));
@@ -20,14 +21,14 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'tplUserSave', 'tplUserRemov
     switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); case 'tplUserSave': return T.userSave(a[0]); case 'tplUserRemove': return T.userRemove(a[0]); }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250); if (id) { await page.locator('#list .item[data-id="' + id + '"]').click(); await page.waitForTimeout(300); } };
+  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250); if (id) { const it = page.locator('#list .item[data-id="' + id + '"]'); await it.waitFor({ state: 'attached' }); if (await it.evaluate(e => e.classList.contains('off'))) await page.click('#ltabs button[aria-selected=false]'); await it.click(); await page.waitForTimeout(300); } };
   const wait = ms => page.waitForTimeout(ms), settle = () => wait(350);
   const status = () => page.locator('#status').textContent(), tname = () => page.locator('#tname').textContent();
   const dirty = () => page.evaluate(() => S.dirty), dis = id => page.locator('#' + id).isDisabled();
   const users = () => T.list().user, userIds = () => users().map(u => u.id);
-  const listUser = () => page.locator('#list .item[data-builtin=""]').allTextContents();
+  const listUser = () => page.locator('#list .item[data-builtin=""] > span:last-of-type').allTextContents();
   const curId = () => page.evaluate(() => S.id);
-  const editText = async (id, text) => { await page.locator('#layers .item[data-id="' + id + '"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type(text); await page.keyboard.press('Control+Enter'); await settle(); };
+  const editText = async (id, text) => { await page.locator('#lbox .item[data-id="' + id + '"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type(text); await page.keyboard.press('Control+Enter'); await settle(); };
 
   // 1) mẫu có sẵn -> Lưu mẫu = bản mới của tôi (mẫu gốc không đổi)
   await open('vuquy-do-hy');
@@ -85,6 +86,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'tplUserSave', 'tplUserRemov
   while (users().length < 30) assert.ok(T.userSave(T.get('tan-hon-vang')).template);
   await open('tan-hon-vang'); await page.locator('#hSave').click(); await settle();
   assert.equal(users().length, 30); assert.ok(/đủ 30 mẫu/.test(await status()) && await page.locator('#status.bad').count() === 1, await status()); assert.equal(await curId(), 'tan-hon-vang', 'không lưu được thì vẫn ở mẫu cũ'); assert.equal(await dis('hSave'), false, 'nút mở lại sau khi lỗi');
+  await page.click('#ltab-user');
   const first = userIds()[0]; await page.locator('#list .item[data-builtin=""]').first().click(); await settle(); await editText('t2', 'Ghi đè khi đầy'); await page.locator('#hSave').click(); await settle();
   assert.equal(users().length, 30); assert.ok(JSON.stringify(T.get(first).scenes).includes('Ghi đè khi đầy'), 'đầy 30 mẫu vẫn ghi đè mẫu của mình được'); assert.equal(await dirty(), false);
   if (shots) await page.screenshot({ path: path.join(shots, 'gd16-9a-tpl-editor-luu-mau-1280x780.png') });

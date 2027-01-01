@@ -1,0 +1,23 @@
+'use strict';
+// S9.5b — Bypass composition: ẩn hình + câm mọi lớp, không mất phần đang chạy, không lưu.
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { Kmix } = require('../main/kmix');
+const mem = {}, store = { get: (k, d) => (mem[k] === undefined ? d : mem[k]), set: (k, v) => { mem[k] = v; } };
+const km = new Kmix(store, { clipHas: () => true });
+const clipOf = id => ({ id, kind: 'video', url: 'http://127.0.0.1:1/' + id });
+const L = km.get().layers[0];
+km.running[L.id] = { clipId: 'a', col: 0 };
+const before = km.plan(clipOf, true);
+assert.ok(before.layers[0].opacity > 0);
+assert.strictEqual(km.setBypass('x').reason, 'INVALID');
+km.setBypass(true);
+const off = km.plan(clipOf, true);
+assert.ok(off.layers.every(r => r.opacity === 0));
+assert.strictEqual(off.layers[0].audio, false);
+assert.strictEqual(off.layers[0].state, 'play', 'clip vẫn chạy bên dưới');
+assert.strictEqual(km.view().bypass, true);
+km.setBypass(false);
+assert.deepStrictEqual(km.plan(clipOf, true), before);
+assert.ok(!JSON.stringify(mem).includes('bypass'), 'không lưu');
+assert.ok(/kmixBypassSet:/.test(fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8')));
+console.log('kmix-bypass-test OK');

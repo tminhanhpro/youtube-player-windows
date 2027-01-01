@@ -30,13 +30,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.equal(await page.locator('#sheet-led').isVisible(), false);
   mixerGets = 0;
 
-  // ---- mở bảng LED: 3 tab, 12 ô
+  // ---- mở bảng LED: 3 tab, 16 ô
   await page.click('#b-led'); await page.waitForTimeout(600);
   assert.equal(await page.locator('#sheet-led').isVisible(), true);
   assert.ok((await page.textContent('#l-title')).trim().length > 3);
   assert.equal(await page.locator('.ltab').count(), 3); assert.equal(await page.locator('.ltab.on').count(), 1);
-  assert.equal(await page.locator('.lslot').count(), 12);
-  assert.equal(await page.locator('.lslot.empty').count(), 6, '6 ô trống'); assert.equal(await page.locator('.lslot.empty:not(:disabled)').count(), 0, 'ô trống không bấm được');
+  assert.equal(await page.locator('.lslot').count(), 16);
+  assert.equal(await page.locator('.lslot.empty').count(), 10, '10 ô trống'); assert.equal(await page.locator('.lslot.empty:not(:disabled)').count(), 0, 'ô trống không bấm được');
   assert.equal(await page.locator('.lslot:not(.empty):not(.off)').count(), 4, '4 clip bấm được (video, hình, mẫu Template, nền động 19.4)');
   assert.equal(await page.locator('.lslot.off').count(), 2, 'file mất + mẫu đã xoá bị mờ');
   assert.ok(await page.locator('.lslot >> nth=2').isDisabled()); assert.equal(await page.locator('.lslot >> nth=5').isDisabled(), false, 'nền động (fx) bấm được từ điện thoại'); assert.ok(await page.locator('.lslot >> nth=7').isDisabled(), 'mẫu Template đã xoá bị mờ'); assert.equal(await page.locator('.lslot >> nth=6').isDisabled(), false, 'clip mẫu Template bấm được');
@@ -72,10 +72,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ---- chuyển tab: tab trống toàn ô trống, tab 1 vẫn còn clip
   await page.click('.ltab >> nth=1'); await page.waitForTimeout(300);
   assert.equal(await page.locator('.ltab.on').count(), 1); assert.ok((await page.getAttribute('.ltab >> nth=1', 'class')).includes('on'));
-  assert.equal(await page.locator('.lslot.empty').count(), 12);
+  assert.equal(await page.locator('.lslot.empty').count(), 16);
   assert.equal(await page.locator('#l-msg').isVisible(), false, 'tab trống nhưng tab khác có clip: không báo "chưa có clip"');
   await page.click('.ltab >> nth=0'); await page.waitForTimeout(300);
-  assert.equal(await page.locator('.lslot.empty').count(), 6);
+  assert.equal(await page.locator('.lslot.empty').count(), 10);
   await shot('led-phone3.png');
 
   // ---- đóng: ngừng hỏi máy chủ (đồng hồ 3 giây dừng)

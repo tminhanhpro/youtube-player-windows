@@ -55,7 +55,7 @@ const { chromium } = require('playwright');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'không tràn ngang');
   await p.setViewportSize({ width: 720, height: 460 }); await p.waitForTimeout(80); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'không tràn ngang ở 720');
   // chỉ gọi lệnh đọc
-  assert.deepEqual([...new Set(calls)].sort(), ['aboutInfo', 'gpuList', 'gpuPrefGet'], 'cả phiên chỉ gọi gpuList/gpuPrefGet (mục này) và aboutInfo (do bấm sang mục Thông tin) — toàn lệnh đọc, không ghi gì');
+  assert.deepEqual([...new Set(calls)].sort(), ['aboutInfo', 'gpuList', 'gpuPrefGet', 'supportGet', 'updateGet'], 'cả phiên chỉ gọi gpuList/gpuPrefGet (mục này) và aboutInfo (do bấm sang mục Thông tin) — toàn lệnh đọc, không ghi gì');
   await browser.close();
   assert.deepEqual(errors, [], errors.join(' | ')); console.log('gpu-list-ui-test: OK');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -2,6 +2,7 @@
 // GĐ17.8 (giao diện) — Cài đặt → "Kích thước xuất ra LED" (Chromium thật, main giả dùng main/outputs.js THẬT):
 // chỉ ở FULL/SMIX (KARAOKE không thấy gì mới, không hỏi main thêm), Tự động / 5 cỡ có sẵn / nhập Rộng × Cao, đánh dấu ✓, nhập sai giữ lại chữ và báo lỗi,
 // báo khi số bị ép, Map LED đang dùng thì có ghi chú, cảnh báo Windows Scale, Escape/mũi tên, không lệnh nào đụng nhạc (R11).
+require('./_them-menu');
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const { chromium } = require('playwright');
 const outputs = require('../main/outputs');
@@ -67,7 +68,7 @@ const outputs = require('../main/outputs');
   // 2) FULL: có mục ngay sau "Loa ra", nhãn đúng cỡ hiện tại
   await openSettings(page);
   let list = await items(page); const iSink = list.findIndex(t => t.startsWith('Loa ra')), iLed = list.findIndex(t => t.startsWith('Kích thước xuất ra LED'));
-  assert.ok(iSink >= 0 && iLed === iSink + 1, 'mục LED nằm ngay sau Loa ra'); assert.equal(list[iLed], 'Kích thước xuất ra LED: Tự động');
+  assert.ok(iSink >= 0 && iLed === iSink + 3 && list[iSink + 1].startsWith('Khi mất loa') && list[iSink + 2].startsWith('Cân độ to'), 'mục LED nằm sau Loa ra và hai mục âm thanh (T1.2, T6.3)'); assert.equal(list[iLed], 'Kích thước xuất ra LED: Tự động');
   if (shots) await page.screenshot({ path: path.join(shots, 'gd17-8-cai-dat.png') });
 
   // 3) mở hộp: Tự động ✓ + 5 cỡ có sẵn + Nhập… + Xong; câu giải thích góc trên-trái

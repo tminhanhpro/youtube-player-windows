@@ -1,6 +1,6 @@
 'use strict';
 // UX.7b (Chromium thật) — dải cảnh báo lỗi lúc đang diễn: hiện khi clip mất file / rút cáp HDMI / Ghi dừng vì lỗi; mỗi lỗi chỉ một lần; nút sửa chạy đúng lệnh;
-// nằm trong luồng (không che hàng nút Tầng 1); KARAOKE không bao giờ thấy (R15). Chạy: node scripts/showalerts-ui-test.js
+// hộp nổi không che Master / Program; KARAOKE không bao giờ thấy (R15). Chạy: node scripts/showalerts-ui-test.js
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
@@ -9,7 +9,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   const wait = (p, ms) => p.waitForTimeout(ms);
   const vis = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
   async function dash(mode, opts) {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const page = await browser.newPage({ viewport: (opts && opts.vp) || { width: 1920, height: 1080 } });
     page.on('pageerror', e => errors.push(String(e)));
     await page.addInitScript(([mode, opts]) => {
       const hd = {}; window.__calls = [];
@@ -51,9 +51,11 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     // chỉ báo một lần: phát lại cùng trạng thái nhiều lần vẫn một dòng
     for (let i = 0; i < 5; i++) await page.evaluate(i2 => window.__emit('tv-output', i2), info(false)); await wait(page, 100);
     assert.equal((await rows(page)).length, 1, 'không nhân bản / nhấp nháy');
-    // không che nút Tầng 1: dải nằm trên hàng ĐANG DIỄN, không chồng lên
-    const g = await page.evaluate(() => { const a = document.querySelector('#alertBar').getBoundingClientRect(), s = document.querySelector('#showBar').getBoundingClientRect(); return { ab: a.bottom, st: s.top, h: a.height, sb: s.height }; });
-    assert.ok(g.ab <= g.st + 1, 'dải ở TRÊN hàng nút Tầng 1, không đè lên (' + g.ab + ' ≤ ' + g.st + ')'); assert.ok(g.sb > 40, 'hàng nút Tầng 1 vẫn còn kích thước');
+    // S11.7i: khung Console — hộp nổi nằm trọn trong cửa sổ, không che cột Master và Program
+    const hit = await page.evaluate(() => { const a = document.querySelector('#alertBar').getBoundingClientRect();
+      const over = s => { const e = document.querySelector(s).getBoundingClientRect(); return !e.width || (a.left < e.right && a.right > e.left && a.top < e.bottom && a.bottom > e.top); };
+      return { master: over('#masterPop'), program: over('.card.now'), inside: a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight }; });
+    assert.deepEqual(hit, { master: false, program: false, inside: true }, 'vị trí hộp cảnh báo: ' + JSON.stringify(hit));
     // ✕ ẩn; lỗi còn thì không tự hiện lại
     await page.click('#alertBar .aclose'); await wait(page, 80); assert.equal(await vis(page, '#alertBar'), false, '✕ ẩn dải');
     await page.evaluate(i => window.__emit('tv-output', i), info(false)); await wait(page, 100);
@@ -135,6 +137,18 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     await page.evaluate(() => { window.__alHooks.file({ name: 'x', kind: 'clip' }); window.__alHooks.rec({ why: 'write' }); window.__alHooks.live({ why: 'net' }); });
     await wait(page, 200);
     assert.equal(await vis(page, '#alertBar'), false, 'KARAOKE không có dải cảnh báo');
+    await page.close();
+  }
+  // ---- S11.7i: FULL và SMIX, 1920×1080 và 1366×768 — đủ 3 dòng cảnh báo vẫn không che Master / Program
+  for (const mode of ['FULL', 'SMIX']) for (const [width, height] of [[1920, 1080], [1366, 768]]) {
+    const page = await dash(mode, { vp: { width, height } }); await wait(page, 500);
+    await page.evaluate(() => { window.__alHooks.rec({ why: 'write' }); window.__alHooks.live({ why: 'net' }); window.__alHooks.file({ name: 'Clip khai tiệc', kind: 'clip' }); }); await wait(page, 200);
+    const hit = await page.evaluate(() => { const a = document.querySelector('#alertBar').getBoundingClientRect();
+      return ['#masterPop', '.card.now'].filter(s => { const e = document.querySelector(s).getBoundingClientRect(); return !e.width || (a.left < e.right && a.right > e.left && a.top < e.bottom && a.bottom > e.top); })
+        .concat(a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight ? [] : ['ngoài cửa sổ']); });
+    assert.deepEqual(hit, [], mode + ' ' + width + '×' + height + ': hộp cảnh báo che ' + hit.join(', '));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#alertBar .arow')].filter(r => r.scrollHeight > r.clientHeight + 1 || r.querySelector('.atxt').getBoundingClientRect().width < 180).map(r => r.dataset.key)), [], mode + ' ' + width + ': dòng cảnh báo không bị ép / tràn chữ');
+    await page.screenshot({ path: path.join(require('os').tmpdir(), 'alert-' + mode + width + '.png') });
     await page.close();
   }
   await browser.close();

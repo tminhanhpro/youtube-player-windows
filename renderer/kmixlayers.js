@@ -95,14 +95,14 @@
     const base = document.createElement('div'); base.className = 'kx-base'; base.hidden = true; box.appendChild(base);
     const compHost = root.sledVfxComp ? root.sledVfxComp.createHost(box) : null;   // U9.6b: hiệu ứng toàn composition
     const layers = new Map();   // layerId -> { wrap, mx, clipId, state }
-    let gain = 100, gainMs = 0, muted = !!opts.muted, sink = '', zones = null, on = false;
+    let gain = 100, gainMs = 0, muted = !!opts.muted, sink = '', zones = null, on = false, holdOn = false;
     let zoneCfg = { w: 0, h: 0, list: [] }, raf = 0, lastDraw = 0;   // U5.2: hình học vùng LED (giống createMixer.setZones) + vòng vẽ lát cắt
 
     function make(id) {
       const wrap = document.createElement('div'); wrap.className = 'kx-layer'; wrap.dataset.layer = id;
       box.appendChild(wrap);
       const mx = root.createMixer(wrap, { role: 'program', muted, onError: clip => { if (opts.onError) { try { opts.onError(id, clip); } catch (e) { /* ignore */ } } }, onCam: (clip, lost) => { if (opts.onCam) { try { opts.onCam(id, clip, lost); } catch (e) { /* ignore */ } } } });   // U10.5b: camera mất/có lại ở lớp này
-      mx.setGain(gain); if (sink) mx.setSink(sink); if (zones) mx.setZones(zones);
+      mx.setGain(gain); if (holdOn) mx.setHold(true); if (sink) mx.setSink(sink); if (zones) mx.setZones(zones);
       const L = { wrap, mx, clipId: null, state: 'empty' };
       layers.set(id, L); return L;
     }
@@ -280,6 +280,8 @@
       apply,
       setGain(v, ms) { gain = Math.min(100, Math.max(0, Number(v) || 0)); gainMs = ms; layers.forEach(L => L.mx.setGain(gain, ms)); },
       setMuted(m) { muted = !!m; layers.forEach(L => L.mx.setMuted(muted)); },
+      silence() { layers.forEach(L => L.mx.silence()); },
+      setHold(h) { holdOn = !!h; layers.forEach(L => L.mx.setHold(holdOn)); },
       setSink(id) { sink = typeof id === 'string' ? id : ''; layers.forEach(L => L.mx.setSink(sink)); },
       setZones(eff) {
         zones = eff || null; layers.forEach(L => L.mx.setZones(eff));

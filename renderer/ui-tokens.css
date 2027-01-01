@@ -1,0 +1,19 @@
+/* S1.1: token giao diện giai đoạn S. Chỉ áp cho FULL (body.m-full) và SMIX (body.m-kmix); KARAOKE giữ nguyên (R20). */
+body.m-full, body.m-kmix {
+  --s-orange:#ff8a1f; --s-red:#ff3b4e; --s-green:#22c55e; --s-purple:#8b5cf6; --s-blue:#2f80ed;
+  --s-radius:10px; --s-shadow:0 6px 18px #0008;
+  --s-font-sm:12px; --s-font:14px; --s-font-lg:16px;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px;
+  --bg:#0a0f12; --page:#070b0e; --panel:#11181d; --panel2:#18222a; --border:#25323c; --pop:#162028;
+}
+:root[data-theme=light] body.m-full, :root[data-theme=light] body.m-kmix {
+  --s-orange:#b45700; --s-red:#cc1f36; --s-green:#15803d; --s-purple:#6d3fd1; --s-blue:#1d63c4; --s-shadow:0 6px 18px #0002;
+  --bg:#eef2f4; --page:#e1e7eb; --panel:#fff; --panel2:#e7edf1; --border:#c9d5dd; --pop:#fff;
+}
+/* S11.2 — FULL/SMIX: vòng focus cam, chữ đạt tương phản ≥ 4.5:1 (KARAOKE giữ nguyên, R15) */
+body.m-full, body.m-kmix { --red:#d5003a; }
+body.m-full .nav:focus-visible, body.m-full .focused, body.m-kmix .nav:focus-visible, body.m-kmix .focused { box-shadow:0 0 0 3px var(--s-orange); }
+body.m-full .sfield .nav:focus-visible, body.m-kmix .sfield .nav:focus-visible { box-shadow:0 0 0 3px var(--s-orange); }
+body.m-full .sfield input.nav:focus-visible, body.m-kmix .sfield input.nav:focus-visible { box-shadow:none; }
+body.m-full #searchRetry, body.m-kmix #searchRetry { width:auto; height:auto; margin-left:8px; padding:4px 14px; border-radius:16px; background:var(--panel2); border:1px solid var(--border); color:var(--fg); font-size:14px; display:inline-block; }
+:root[data-theme=light] body.m-full, :root[data-theme=light] body.m-kmix { --cyan:#01699f; --warn:#8a5a00; --bad:#b3261e; }

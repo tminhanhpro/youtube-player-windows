@@ -42,7 +42,10 @@
     const l = sel(); box.hidden = !l; if (!l) return;
     const all = BUILTIN.concat(user.map(f => ({ id: f.id, name: f.name, group: 'Font của tôi' })));
     list.textContent = '';
-    for (const f of filter(all, q.value, grp.value)) { const o = el('option', '', f.name); o.value = f.id; list.appendChild(o); }
+    for (const f of filter(all, q.value, grp.value)) { const o = el('option', '', f.name); o.value = f.id; list.appendChild(o);
+      // S7.4d: mỗi dòng viết bằng chính font đó để xem trước (font của máy chưa nạp thì hiện kiểu mặc định)
+      const stack = root.createTpl && root.createTpl.FONT_STACK && root.createTpl.FONT_STACK[f.id];
+      if (stack) { o.style.fontFamily = stack; o.style.fontSize = '17px'; } }
     list.value = l.font;
     note.hidden = all.some(f => f.id === l.font);
   }

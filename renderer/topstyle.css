@@ -1,0 +1,21 @@
+/* S2.3: nút thanh trên FULL/SMIX: icon trên, nhãn dưới, nền chỉ hiện khi rê/bấm, vạch ngăn nhóm. KARAOKE không đổi. */
+body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:auto;min-width:56px;height:56px;padding:2px 6px;border:0;border-radius:var(--s-radius);background:transparent;color:var(--fg);filter:none}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav[hidden],body:not(.m-karaoke) header.top .tools .tbtn.tb-hide,body:not(.m-karaoke) header.top .tools:not(.tb-more) .tmore{display:none}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav:hover{background:#8883;filter:none}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav:active{background:#8886}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb).nav:is(.on,[aria-expanded=true]){background:#8884;box-shadow:inset 0 -2px var(--s-orange)}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb).nav .ic,body:not(.m-karaoke) header.top .topfx.nav .topfx-ic{font-size:22px;line-height:24px;color:var(--s-orange)}
+body:not(.m-karaoke) header.top .nav.tb-blue .ic{color:var(--s-blue)}
+body:not(.m-karaoke) header.top .nav.tb-red .ic{color:var(--s-red)}
+body:not(.m-karaoke) header.top :is(.tbtn,.cb).nav em{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;position:static;transform:none;max-width:84px;padding:0;border:0;background:none;box-shadow:none;color:inherit;white-space:normal;text-align:center;font:600 11px/1.15 "Segoe UI",system-ui,sans-serif}
+body:not(.m-karaoke) header.top .tbtn.nav em kbd{font-size:10px;margin-left:3px}
+body:not(.m-karaoke) header.top :is(.tools,.mcgrp){gap:2px;margin:0 6px 0 0;padding-left:6px;border-left:1px solid var(--border)}
+/* Không đủ chỗ (topfit.js đặt .tb-compact): tạm ẩn nhãn; S2.6 và S2.9 sẽ sắp lại. */
+body:not(.m-karaoke) header.top.tb-compact :is(.tbtn,.cb,.topfx).nav{min-width:36px;padding:2px 3px}
+body:not(.m-karaoke) header.top.tb-compact :is(.tbtn,.cb).nav em,body:not(.m-karaoke) header.top.tb-compact .topfx.nav>span+span,body:not(.m-karaoke) header.top.tb-compact #netText{display:none}
+body:not(.m-karaoke) header.top.tb-compact :is(.tools,.mcgrp){margin-right:2px;padding-left:2px;gap:0}
+/* S9.9 — màn thấp: nút thanh trên thấp lại để không tràn khỏi thanh */
+@media (max-height:800px){
+  body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav{height:42px;gap:0;padding-top:1px;padding-bottom:1px}
+  body:not(.m-karaoke) header.top :is(.tbtn,.cb,.topfx).nav .ic,body:not(.m-karaoke) header.top .topfx.nav .topfx-ic{font-size:18px;line-height:20px}
+}

@@ -15,7 +15,7 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   page.on('pageerror', e => errors.push(String(e))); page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   await page.exposeFunction('__main', async (m, a) => { switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); case 'tplUserSave': return T.userSave(a[0]); case 'fontList': return []; default: throw new Error('lệnh không được phép: ' + m); } });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+  await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
   await page.locator('#list .item[data-id="vuquy-do-hy"]').click(); await page.waitForTimeout(300);
   const wait = ms => page.waitForTimeout(ms);
   const ev = (f, a) => page.evaluate(f, a);
@@ -65,14 +65,15 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   await page.locator('#animKind').selectOption('fade'); await wait(60); assert.equal((await layer('d1')).anim.in, 'fade');
   console.log('12.4b.c lớp hình: 8 kiểu (không gõ chữ / vệt sáng): đạt');
 
+  const amb0 = await ev(() => S.draft.ambient);   // SA.2c: mẫu đời đầu nay có sẵn nền động
   // 4) nền động: chọn, mật độ, tốc độ, hoàn tác
   await page.locator('#ambKind').selectOption('cw_canhhoa_hong'); await wait(60);
-  assert.deepStrictEqual(await ev(() => S.draft.ambient), { fxId: 'cw_canhhoa_hong', params: {} });
+  assert.deepStrictEqual(await ev(() => S.draft.ambient), { fxId: 'cw_canhhoa_hong', params: { density: 0.7, speed: 0.8 } });
   await page.locator('#ambDensity').selectOption('1.5'); await wait(40); await page.locator('#ambSpeed').selectOption('0.6'); await wait(40);
   assert.deepStrictEqual(await ev(() => S.draft.ambient.params), { density: 1.5, speed: 0.6 });
-  await undo(); assert.deepStrictEqual(await ev(() => S.draft.ambient.params), { density: 1.5 }, 'hoàn tác tốc độ');
+  await undo(); assert.deepStrictEqual(await ev(() => S.draft.ambient.params), { density: 1.5, speed: 0.8 }, 'hoàn tác tốc độ');
   assert.equal(await page.locator('#ambSpeed').inputValue(), '1', 'ô tốc độ theo hoàn tác');
-  await undo(); await undo(); assert.equal(await ev(() => S.draft.ambient), undefined, 'hoàn tác: bỏ nền động');
+  await undo(); await undo(); assert.deepStrictEqual(await ev(() => S.draft.ambient), amb0, 'hoàn tác: về nền động gốc của mẫu');
   await redo(); await redo(); await redo(); assert.deepStrictEqual(await ev(() => S.draft.ambient), { fxId: 'cw_canhhoa_hong', params: { density: 1.5, speed: 0.6 } }, 'làm lại đủ');
   assert.equal(await ev(() => document.querySelectorAll('#stage > .tp .tp-amb').length), 0, 'khung soạn đứng yên: không vẽ nền động');
   console.log('12.4b.c nền động: chọn / mật độ / tốc độ, hoàn tác / làm lại, khung soạn vẫn đứng yên: đạt');

@@ -1,4 +1,5 @@
 {
+  "ambient": {"fxId": "cw_bui_vang", "params": {"speed": 0.8, "density": 0.7}},
  "id": "gia-tien-nau-do",
  "name": "Lễ Gia Tiên · Nâu đỏ",
  "group": "Gia Tiên",

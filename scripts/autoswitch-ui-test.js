@@ -2,6 +2,7 @@
 // UX.4b (Chromium thật) — công tắc TỰ CHẠY ▶/⏸ trên hàng ĐANG DIỄN: KARAOKE không thấy (R15); FULL: ▶ khi dừng, bấm = bắt đầu (danh sách / bộ bài đã chọn),
 // danh sách rỗng → mở hộp Tự chạy (không bắt đầu), đang chạy → ⏸ xanh + vị trí, bấm = dừng; lỗi (MC / bộ bài mất) báo đúng và mở hộp khi cần;
 // chống bấm đúp; chuột phải mở hộp; lệnh `autorun-toggle` trong sổ lệnh chỉ chạy ở FULL; không tràn ngang, chữ ≥ 14 px, nút cao ≥ 40 px; không window.confirm.
+require('./lib-show-strips');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 (async () => {

@@ -10,7 +10,7 @@
  *   KHÔNG chặn: xem, xuất JSON/PNG, nhập JSON (chỉ ra bản nháp), Blackout, tắt ĐANG DIỄN, mẫu hiệu chuẩn (đã có luật riêng ở main).
  *   R4: `live` chỉ `true` đúng nghĩa mới khoá; giá trị lạ = không khoá (giống showguard).
  */
-const MAP_EDITS = Object.freeze(['ledMapSave', 'ledMapRemove', 'setLedMapActive', 'setLedFit']);
+const MAP_EDITS = Object.freeze(['ledMapSave', 'ledMapRemove', 'setLedMapActive', 'setLedFit', 'setLedSize', 'setLedOffset', 'ledFitDisplay']);
 const HOLD_MS = 2000;   // mở khoá Map LED: giữ nút 2 giây (plan U7.8; hộp thoại KHÔNG hỏi mật khẩu)
 
 function verdict(method, ctx) {

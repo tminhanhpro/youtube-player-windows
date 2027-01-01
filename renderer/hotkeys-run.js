@@ -53,6 +53,7 @@
   }
 
   const REASON = {
+    LICENSE: 'SMIX là tính năng Pro. Hãy dùng thử hoặc nhập Key.',
     NOTFOUND: 'Không tìm thấy lớp hoặc bộ này.', RANGE: 'Không có lớp hoặc cột đó.', EMPTY: 'Ô này đang trống.', LOCKED: 'Lớp đang khoá: mở khoá trước.',
     INVALID: 'Giá trị không hợp lệ.', NOTRUNNING: 'Lớp này chưa chạy clip.'
   };
@@ -106,6 +107,7 @@
       async 'auto-next'() { return auto('autoRunNext', 'Không sang mục kế được.'); },
       async 'auto-stop'() { return auto('autoRunStop', 'Không dừng được Tự chạy.'); },
       async 'clip-play'(en) { const r = await env.clipPlay(en.arg.n); return r && typeof r === 'object' ? r : { ok: true }; },
+      async 'rail'() { if (env.rail && env.rail()) return { ok: true }; say('Phím này chỉ dùng khi đang thấy bố cục FULL hoặc SMIX.'); return fail('rail'); },
       async 'longview'() { env.longView(); return { ok: true }; }
     };
     async function master(en, dir) {   // R9: «Master» = độ mờ tổng của SMIX (0–100%), mỗi lần đổi `step`%

@@ -3,6 +3,7 @@
 // Kiểm: 9 nút lớp + 3 kiểu số, bật/tắt nhiều lớp (gửi đúng thứ tự cố định), kiểu số chỉ dùng được khi bật «Số cabin», Soi vùng theo vùng đang chọn
 // (theo khi sửa số/kéo vùng, chọn nhiều = khung bao, giữ hình vùng), cảnh báo lệch canvas, «Chiếu» (gửi lớp trước rồi bật; ĐANG DIỄN thì bị từ chối),
 // «Tắt hết lớp», mở lại khôi phục trạng thái, không lỗi JS, không gọi lệnh nào ngoài 4 + 3 lệnh được phép (R11).
+require('./_mapled-tab');   // S10.1: tự mở đúng tab
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const O = require('../main/outputs'), T = require('../renderer/testpat');
@@ -121,7 +122,7 @@ const O = require('../main/outputs'), T = require('../renderer/testpat');
 
   // 11) R11 + mã: chỉ 7 lệnh; đóng cửa sổ thì dừng chiếu; không lỗi JS; cỡ nhỏ nhất không tràn
   const allowed = new Set(['getLedOutput', 'ledMapSave', 'ledMapRemove', 'setLedMapActive', 'getLedCalib', 'setLedCalib', 'ledCalibShow', 'ledMapExportJson', 'ledMapExportPng', 'ledMapImportJson']);   // + 3 lệnh xuất/nhập sơ đồ (U7.7)
-  for (const [m] of calls) assert.ok(allowed.has(m), 'lệnh lạ: ' + m);
+  for (const [m] of calls) assert.ok((allowed.has(m) || ["showModeGet", "getScreen", "ledPreflight"].includes(m)), 'lệnh lạ: ' + m);
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'mapled.js'), 'utf8');
   assert.ok(/beforeunload[^\n]*\n?[^\n]*ledCalibShow', \[false\]/.test(src), 'đóng Map LED thì dừng chiếu hiệu chuẩn');
   await page.setViewportSize({ width: 900, height: 560 }); await page.waitForTimeout(100);

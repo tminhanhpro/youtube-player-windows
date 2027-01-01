@@ -70,9 +70,9 @@ assert.equal(L.slotOf(L.applyPreset(L.defaults(), 'KARAOKE', 'cuoi', {}).state, 
   assert.deepEqual(v, { qc: true, vars: { '--lay-rw': '37.5rem', '--lay-qw': null, '--lay-cr': '4.75rem', '--lay-pw': '14rem' } });
   const d = L.cssOf(L.slotOf(L.defaults(), 'FULL')); assert.deepEqual(Object.values(d.vars), [null, null, null, null], 'mặc định: không biến nào');
   const src = read('renderer/dashboard.src.css'), css = read('renderer/dashboard.css');
-  assert.ok(src.includes('repeat(3,var(--lay-cr,52px))'), 'ô lưới clip: var(--lay-cr, 52px)'); assert.ok(src.includes('width:var(--lay-pw,160px);height:calc(var(--lay-pw,160px)*9/16)'), 'Preview: var(--lay-pw, 160px) tỉ lệ 16:9 (= 160×90 như cũ)');
+  assert.ok(src.includes('grid-auto-rows:var(--lay-cr,52px)'), 'ô lưới clip: var(--lay-cr, 52px)'); assert.ok(src.includes('width:var(--lay-pw,160px);height:calc(var(--lay-pw,160px)*9/16)'), 'Preview: var(--lay-pw, 160px) tỉ lệ 16:9 (= 160×90 như cũ)');
   assert.ok(src.includes('calc(var(--lay-pw,160px) * 9 / 16 * var(--prev-ar))'), 'Preview theo tỉ lệ canvas LED cũng co giãn theo --lay-pw');
-  assert.ok(css.includes('repeat(3,var(--lay-cr,3.25rem))') && css.includes('var(--lay-pw,10rem)'), 'dashboard.css đã sinh lại từ .src.css (px2rem.py, R7)');
+  assert.ok(css.includes('grid-auto-rows:var(--lay-cr,3.25rem)') && css.includes('var(--lay-pw,10rem)'), 'dashboard.css đã sinh lại từ .src.css (px2rem.py, R7)');
   assert.ok(/body\.m-karaoke[^{]*\{[^}]*lay-/.test(src) === false, 'không có luật riêng nào gắn biến --lay-* cho KARAOKE');
 }
 

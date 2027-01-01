@@ -9,6 +9,7 @@ const { tplClip } = require('./mixer');
 
 function createStager(deps) {
   const resolve = deps.resolve, mixer = deps.mixer, getMode = deps.getMode || (() => 'FULL'), getScreen = deps.getScreen || (() => 'LIVE'), getFtb = deps.getFtb || (() => false), setStandby = deps.setStandby || (() => {});
+  const guard = deps.guard || (() => null);   // K15: trả lời từ chối (bản Free, mẫu Pro) hoặc null
   function clipOf(draft) {
     let t = null; try { t = resolve(draft); } catch (e) { t = null; }
     return t ? tplClip(t) : null;
@@ -17,6 +18,7 @@ function createStager(deps) {
     clipOf,
     toPreview(draft) {
       if (getMode() === 'KARAOKE') return { ok: false, reason: 'NOMODE' };   // KARAOKE không có Bàn LED (R1)
+      const no = guard(draft); if (no) return no;
       const c = clipOf(draft); if (!c) return { ok: false, reason: 'INVALID' };
       const r = mixer.doPreview(c); if (!r) return { ok: false, reason: 'INVALID' };
       return { ok: true, id: r.id, name: r.name };
@@ -30,12 +32,14 @@ function createStager(deps) {
      * Không tự bật màn chờ. -> { ok:true, id, name, screen } (screen = chế độ màn hình hiện tại: 'STANDBY' nghĩa là đã đổi ngay) | { ok:false, reason:'INVALID' }
      */
     setStandby(draft) {
+      const no = guard(draft); if (no) return no;
       const c = clipOf(draft); if (!c) return { ok: false, reason: 'INVALID' };
       try { setStandby({ name: c.name, tpl: c.tpl }); } catch (e) { return { ok: false, reason: 'ERR' }; }
       return { ok: true, id: c.id, name: c.name, screen: getScreen() };
     },
     toLed(draft) {
       if (getMode() === 'KARAOKE') return { ok: false, reason: 'NOMODE' };
+      const no = guard(draft); if (no) return no;
       const c = clipOf(draft); if (!c) return { ok: false, reason: 'INVALID' };
       const r = mixer.take(c, null); if (!r) return { ok: false, reason: 'INVALID' };
       return { ok: true, id: r.clip.id, name: r.clip.name, screen: getScreen(), ftb: !!getFtb() };

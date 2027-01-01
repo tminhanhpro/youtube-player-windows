@@ -119,6 +119,7 @@ function sanitizeLayer(o, used) {
     if (PAINTS.includes(o.paint) && o.paint !== 'solid') out.paint = o.paint;
     if (out.paint === 'grad') { out.color2 = color(o.color2, '#ffd27a'); out.gradAngle = num(o.gradAngle, 90, 0, 360, 0); }
     if (o.edge === true) out.edge = true;
+    if (o.upper === true) out.upper = true;   // S7.4c «CHỮ HOA»: chỉ đổi cách hiện, giữ nguyên chữ đã gõ
   } else if (o.type === 'image') {
     if (!isImageId(o.src)) return null;   // không có ảnh hợp lệ thì lớp vô nghĩa
     out = { ...base, src: o.src, h: num(o.h, 50, 0.1, 100), fit: FITS.includes(o.fit) ? o.fit : 'contain', radius: num(o.radius, 0, 0, 50), opacity: num(o.opacity, 1, 0, 1), rotate: num(o.rotate, 0, -180, 180) };
@@ -128,6 +129,7 @@ function sanitizeLayer(o, used) {
     if (!stroke && !fill) { if (o.shape === 'frame' || o.shape === 'line') stroke = '#ffffff'; else fill = '#ffffff'; }   // hình không màu nào thì vô hình: cho màu mặc định
     out = { ...base, shape: o.shape, h: num(o.h, 50, 0.1, 100), stroke, fill, strokeW: num(o.strokeW, 0.3, 0, 5), radius: num(o.radius, 0, 0, 50), opacity: num(o.opacity, 1, 0, 1), rotate: num(o.rotate, 0, -180, 180) };
   }
+  if (o.hidden === true) out.hidden = true;   // S7.2c: lớp bị ẩn (chỉ ghi khi bật, mẫu cũ không đổi)
   const an = sanitizeAnim(o.anim, o.type); if (an) out.anim = an;
   used.add(id);
   return out;

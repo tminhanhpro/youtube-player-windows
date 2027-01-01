@@ -108,7 +108,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // 1) ngăn Bàn LED đang mở (FULL): lưới hiện đủ 12 ô, 3 tab; chưa có gì lên sóng
   assert.ok(await dash.locator('#clipBox').isVisible(), 'lưới clip hiện khi ngăn mở ở FULL');
-  assert.equal(await dash.locator('#clipGrid [data-slot]').count(), 12, 'đủ 12 ô');
+  assert.equal(await dash.locator('#clipGrid [data-slot]').count(), 16, 'đủ 16 ô');
   assert.equal(await dash.locator('#clipTabs .cliptab').count(), 3, '3 tab mặc định');
   assert.deepEqual(await ids(tv, '#mixbox'), [], 'chưa có clip nào trên cửa sổ TV');
 
@@ -139,7 +139,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   }
 
   // 4) Alt+2 = GO ô 2 (clip B): chuyển cảnh Fade, xong thì chỉ còn B
-  await dash.keyboard.press('Alt+2'); await wait(1400);
+  await dash.keyboard.press('Alt+2'); await wait(400);
+  // S4.6: phím tắt mặc định chỉ đưa lên Preview, TV chưa đổi; GO bằng nút của ô
+  assert.deepEqual(await ids(dash, '#ledPrev'), [idB], 'Alt+2: clip B vào Preview');
+  assert.deepEqual(await ids(tv, '#mixbox'), [idA], 'Alt+2: cửa sổ TV chưa đổi');
+  await cell(1).locator('.cgo').click(); await wait(1400);
   assert.deepEqual(await ids(tv, '#mixbox'), [idB], 'Alt+2: cửa sổ TV chỉ còn clip B sau chuyển cảnh');
   assert.equal(await cell(1).evaluate(e => e.classList.contains('live')), true); assert.equal(await cell(0).evaluate(e => e.classList.contains('live')), false, 'A hết tô đỏ');
   // ô trống (Alt+4) chỉ báo, không phát lệnh

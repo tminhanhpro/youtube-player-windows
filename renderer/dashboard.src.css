@@ -118,6 +118,11 @@ body:not(.m-karaoke) .top .tag{display:none}
 .sfield input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:26px;padding:0 8px}.sfield input::placeholder{color:var(--ph)}
 .gobtn{flex:none;height:48px;padding:0 22px;border-radius:24px;background:var(--panel2);border:2px solid var(--border);font-size:21px;font-weight:700;white-space:nowrap}.gobtn:hover{border-color:var(--cyan)}.gobtn:focus-visible{box-shadow:0 0 0 3px var(--cyan)}
 .clrbtn{padding:0 18px;color:var(--muted);background:none}.clrbtn:hover{color:var(--fg);border-color:var(--red)}
+/* Nút TÌM / XOÁ gọn trong ô tìm kiếm (yêu cầu 29/12). Chọn theo .sfield để không dính .gobtn của dải Kịch bản GO. */
+.sfield .gobtn.nav{flex:none;flex-direction:row;width:auto;height:40px;padding:0 18px;border-radius:20px;border:2px solid #ff8a1f;background:#ff8a1f;color:#1b1003;font-size:17px;font-weight:800;letter-spacing:.04em}
+.sfield .clrbtn.nav{padding:0 14px;background:#ff8a1f1f;color:#ffa852}
+.sfield .gobtn.nav:hover{filter:brightness(1.12)}.sfield .gobtn.nav:focus-visible{box-shadow:0 0 0 3px var(--cyan)}
+:root[data-theme=light] .sfield .clrbtn.nav{color:#a34b00}
 .catwrap{position:relative;flex:none;margin-left:6px}
 .catbtn{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px 0 16px;border-radius:24px;background:var(--red);border:2px solid #ffffff55;font-size:21px;font-weight:700;white-space:nowrap}
 .catbtn .ic{font-size:24px}.catbtn .car{font-size:26px;margin-left:-2px}.catbtn:hover{filter:brightness(1.12)}.catbtn[aria-expanded=true]{background:#ffb300;color:#1a1a1a;border-color:#fff}
@@ -168,12 +173,12 @@ body:not(.m-karaoke) .top .tag{display:none}
 .cb.red{width:72px;height:72px;border-radius:24px;background:var(--red);border-color:var(--red)}.cb .ic{font-size:30px}.cb.red .ic{font-size:34px}.cb:hover{background:var(--hov2)}.cb.red:hover{background:var(--red)}
 /* chữ chỉ hiện khi rê chuột / focus */
 .cb em,.tbtn em{display:none;position:absolute;z-index:50;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:18px;font-weight:700;color:#fff;background:#222230;border:2px solid var(--border);border-radius:12px;padding:6px 14px;pointer-events:none}
-.cb em{bottom:calc(100% + 8px)}.ctl.mcrow .cb em{bottom:auto;top:calc(100% + 8px)}
+.cb em{bottom:calc(100% + 8px)}
 /* MC nói + Fade out nằm trên thanh trên cùng, bên trái biểu tượng wifi */
 .mcgrp{display:flex;align-items:center;gap:12px;margin-right:28px}
 .top .cb{width:56px;height:56px;border-radius:18px}.top .cb em{bottom:auto;top:calc(100% + 8px)}
 .cb:hover em,.cb:focus-visible em,.tbtn:hover em,.tbtn:focus-visible em{display:block}
-.ctl.mcrow{margin-top:10px}
+
 .cb.tog.on{background:#1b5e20;border-color:var(--green);color:#fff}.cb.tog.on:hover{background:#1b5e20}
 .volrow{display:flex;align-items:center;gap:14px;margin-top:16px}
 .cb.vsm{width:56px;height:56px;border-radius:18px}.cb.vsm .ic{font-size:28px}
@@ -206,7 +211,7 @@ body:not(.m-karaoke) .top .tag{display:none}
 .dlg input{width:100%;font-size:24px;background:var(--panel2);border:2px solid var(--border);border-radius:14px;padding:12px 16px;outline:0}.dlg input:focus{border-color:var(--cyan)}
 .dbtns{display:flex;gap:12px;justify-content:flex-end;margin-top:22px}
 .dlg:focus{outline:0}.projbar{height:14px;border-radius:7px;background:var(--panel2);border:2px solid var(--border);overflow:hidden;margin-top:14px}.projbar i{display:block;height:100%;width:0;background:var(--cyan)}
-.dlg.cmenu{min-width:640px;max-width:860px}.dlg.cmenu h2{font-size:26px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.dlg.cmenu .dlist{margin-top:14px}.dlg.cmenu .dbtns{margin-top:10px}
+
 .dbtn{font-size:22px;font-weight:700;padding:12px 28px;border-radius:16px;background:var(--panel2);border:2px solid var(--border)}.dbtn.primary{background:var(--red);border-color:var(--red)}
 .dlist button{display:block;width:100%;text-align:left;font-size:22px;padding:14px 18px;border-radius:14px;margin-bottom:6px;background:var(--panel2);border:2px solid transparent}.dlist button:hover{border-color:var(--cyan)}
 .dlist.tplpick{max-height:560px;overflow-y:auto;padding-right:6px}.dlist.tplpick .tg{margin:10px 2px 6px;font-size:16px;font-weight:800;letter-spacing:1px;color:var(--muted)}.dlist.tplpick .tg:first-child{margin-top:0}
@@ -314,7 +319,7 @@ body:not(.m-karaoke) .top .tag{display:none}
 .krow .sbtn,.kcrow .sbtn{width:44px;height:44px}.kcrow .sbtn.warn{width:auto}
 .kmode.none{visibility:hidden;border:0}
 .dlg input.khold{flex:none;width:130px;font-size:19px;font-weight:700;padding:7px 12px;border-radius:12px;text-align:center;box-sizing:border-box}.dlg input.khold::placeholder{color:var(--muted);font-weight:600}
-.kkind{flex:none;min-width:150px;font-size:17px;color:var(--muted);text-align:right;padding:6px 10px;border-radius:10px}.kkind:hover{background:var(--ov3);color:var(--fg)}.kkind:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
+.kkind{flex:none;min-width:160px;font-size:17px;color:var(--muted);text-align:right;padding:6px 10px;border-radius:10px}.kkind:hover{background:var(--ov3);color:var(--fg)}.kkind:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cyan)}
 .kkind.none{color:var(--warn);font-weight:700;border:2px dashed #ffb74d66}.kkind.none:hover{border-color:var(--warn)}
 .kcrow.miss .kkind{color:var(--bad)}
 .dbtn.primary:disabled{opacity:.4}
@@ -500,7 +505,7 @@ body:not(.m-karaoke) #ledPrev.ar{width:clamp(48px,calc(var(--lay-pw,160px) * 9 /
 .cliptmenu .tsw{width:28px;height:28px;border-radius:50%;background:var(--tc);border:3px solid transparent;padding:0}
 .cliptmenu .tsw[aria-checked=true]{border-color:#fff}
 .cliptmenu .mitem.warn,.ledopts .mitem.warn{background:#b71c1c;color:#fff}
-.clipgrid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,var(--lay-cr,52px));gap:6px}
+.clipgrid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:var(--lay-cr,52px);gap:6px}
 .ledcell{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;padding:0 10px;border-radius:10px;background:var(--panel2);border:2px dashed var(--border);color:var(--muted);font-size:15px;font-weight:700;overflow:hidden;text-align:left}
 .ledcell.empty{font-size:26px}
 .ledcell.empty:hover,.ledcell.drop{border-color:var(--cyan);color:var(--cyan);background:var(--hov2)}
@@ -820,10 +825,10 @@ body.m-live .gobtn{height:76px}body.m-live .gobtn b{font-size:32px}
 .laysep[aria-disabled=true]{cursor:default}.laysep[aria-disabled=true]:hover::after{opacity:0}
 body.lay-drag,body.lay-drag *{cursor:col-resize!important;user-select:none!important}
 .cbody.lay-qw .queue{flex:none;width:var(--lay-qw)}.cbody.lay-qw .results{flex:1 1 0}
-.cbody.lay-qc .queue{flex:none;width:96px;padding:12px 8px;align-items:center}.cbody.lay-qc .results{flex:1 1 0}
-.cbody.lay-qc .qh{flex-direction:column;gap:10px;justify-content:flex-start}.cbody.lay-qc .qhr{flex-direction:column-reverse;gap:10px;margin:0}
-.cbody.lay-qc .qh b,.cbody.lay-qc #qlist,.cbody.lay-qc .qf,.cbody.lay-qc>#laySepQ{display:none}
-.cbody.lay-qc .pill{font-size:16px;padding:4px 8px;white-space:nowrap}
+body:not(.console) .cbody.lay-qc .queue{flex:none;width:96px;padding:12px 8px;align-items:center}body:not(.console) .cbody.lay-qc .results{flex:1 1 0}
+body:not(.console) .cbody.lay-qc .qh{flex-direction:column;gap:10px;justify-content:flex-start}body:not(.console) .cbody.lay-qc .qhr{flex-direction:column-reverse;gap:10px;margin:0}
+body:not(.console) .cbody.lay-qc .qh b,body:not(.console) .cbody.lay-qc #qlist,body:not(.console) .cbody.lay-qc .qf,body:not(.console) .cbody.lay-qc>#laySepQ{display:none}
+body:not(.console) .cbody.lay-qc .pill{font-size:16px;padding:4px 8px;white-space:nowrap}
 /* UX.10c — bố cục mẫu: biến --lay-cr (cao ô lưới clip) và --lay-pw (bề rộng khung Preview) do dashboard.js đặt khi chọn Cưới / Sân khấu / Karaoke lớn (FULL/SMIX). Không có biến = đúng cỡ cũ (52px · 160×90); KARAOKE không bao giờ có biến (R15). */
 .mitem[data-preset][aria-pressed=true]{border-color:var(--cyan)}
 /* UX.11b — thanh trên FULL/SMIX: nhãn chữ cạnh biểu tượng khi đủ chỗ, gom nút vào «… Thêm» khi hẹp. KARAOKE giữ như cũ (R15): #tMore luôn ẩn, class tb-* chỉ do topbarui.js đặt ở FULL/SMIX */
@@ -955,3 +960,32 @@ body #ledPrev.zoomed .ledprevname{font-size:20px;padding:6px 14px}
 .mitem .chatbadge{display:inline-block;min-width:18px;margin-left:8px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;vertical-align:middle}
 .mitem .chatbadge[hidden]{display:none}
 #prepBtn[data-unread]::after{content:attr(data-unread);display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;vertical-align:middle}
+
+/* T1.2: dải cảnh báo mất loa ra */
+.sinkbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:550;display:flex;align-items:center;gap:14px;max-width:92%;padding:10px 18px;border-radius:12px;background:#7a1f1f;color:#fff;border:2px solid #ff8a80;font-size:18px}
+.sinkbar[hidden]{display:none}
+.sinkbar button{min-height:40px;padding:0 16px;border-radius:8px;border:0;background:#fff;color:#7a1f1f;font:inherit;font-weight:700;cursor:pointer}
+
+/* T2.2: nút phải giữ 0,5 giây */
+.stopall{touch-action:none;user-select:none}
+.stopall.holding{outline:3px solid #fff;outline-offset:-3px;filter:brightness(1.35);transition:filter .5s linear}
+/* T3.2: công tắc «Hết bài» trên đầu hàng đợi (FULL/SMIX). */
+.stopend{flex:none;align-self:flex-start;min-height:32px;margin:6px 0;padding:0 14px;border-radius:16px;border:1px solid var(--border);background:var(--panel2);font-size:15px;font-weight:700}
+.stopend[aria-pressed="true"]{background:#ff8a1f;border-color:#ff8a1f;color:#1b1003}
+.cbody.lay-qc .stopend{display:none}
+#plModes{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:6px}
+.cbody.lay-qc #plModes{display:none}
+body.console .stopend{height:26px;min-height:0;margin:0;font-size:13px}
+/* T4.2: nút «Hoàn tác» trong thông báo. */
+.toast #undoRemove{margin-left:16px;min-height:36px;padding:0 16px;border-radius:18px;background:#ff8a1f;color:#1b1003;font-weight:800;white-space:nowrap;vertical-align:middle}
+/* T5.1: giờ hết nhạc, ngay dưới tổng thời lượng (chung hàng chân, không tốn thêm chiều cao). */
+.qsum{flex:1;min-width:0;display:flex;flex-direction:column}
+body:not(.m-karaoke) .qsum{line-height:1.25}
+.qsum .muted{flex:none}
+.qend{font-weight:700}
+/* T7.2: âm lượng riêng + ghi chú. */
+.qtrim.qt-extra{border-top:1px solid var(--border);margin-top:8px}
+.qtrim .qt-note{flex:1;min-width:0;height:40px;padding:0 12px;border-radius:10px;border:2px solid var(--border);background:var(--panel2);font-size:18px}
+.qtrim .qt-extra input[type=number],.qtrim #qtVol{height:40px;border-radius:10px;border:2px solid var(--border);background:var(--panel2)}
+.qnote,.npnote{color:#ffd54f;font-weight:700}
+.npnote{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:4px 10px;background:#000c;font-size:16px;text-align:center}

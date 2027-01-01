@@ -36,6 +36,7 @@
   }
   function failText(why) {
     switch (why) {
+      case 'license': return 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.';
       case 'running': return 'Đang phát trực tiếp rồi.';
       case 'busy': return 'Đang bắt đầu phát, đợi một chút.';
       case 'mime': return 'Máy này không tạo được luồng WebM để phát trực tiếp.';

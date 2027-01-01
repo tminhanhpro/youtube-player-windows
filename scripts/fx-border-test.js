@@ -160,7 +160,7 @@ assert.ok(globalFlashesPerSec(B.normSpec({ mode: 'breathe', rate: 2, depth: 1 })
 const main = rd('main/main.js'), tvh = rd('renderer/tv.html'), dh = rd('renderer/dashboard.html'), tvj = rd('renderer/tv.js'), dj = rd('renderer/dashboard.js'), pj = rd('renderer/ledfx-panel.js'), pkg = JSON.parse(rd('package.json')).scripts;
 assert.ok(main.includes("require('../renderer/fx-lot-vien').register(FXGEN, require('../renderer/fx-border'));"), 'main đăng ký lô viền vào FXGEN');
 for (const m of ["fxbdGet: () => fxBd().get()", "fxbdOn: (id, o) => (isBorderFx(id) ? fxBd().on(id, o) : { ok: false, why: 'fx' })", "fxbdSet: o => fxBd().set(o)", "fxbdOff: () => fxBd().off()", "fxovOn: (id, o) => (isBorderFx(id) || isScreenFx(id) ? { ok: false, why: 'fx' } : fxOv().on(id, o))"]) assert.ok(main.includes(m), 'main: ' + m);
-assert.ok(/send: st => broadcast\('fxbd', st\)/.test(main) && /if \(_fxBd\) _fxBd\.onMode\(settings\.uiMode\)/.test(main), 'broadcast fxbd + sang KARAOKE tự tắt');
+assert.ok(/send: st => broadcast\('fxbd', st\)/.test(main) && /if \(_fxBd\) _fxBd\.onMode\(fxMode\(\)\)/.test(main), 'broadcast fxbd + sang KARAOKE tự tắt');
 for (const [n, h] of [['tv.html', tvh], ['dashboard.html', dh]]) {
   assert.ok(h.indexOf('fx-lot-congnghe.js') < h.indexOf('fx-border.js') && h.indexOf('fx-border.js') < h.indexOf('fx-lot-vien.js') && h.indexOf('fx-lot-vien.js') < h.indexOf('fxov.js'), n + ': fx-border.js rồi fx-lot-vien.js, sau các lô hạt, trước fxov.js');
   assert.equal((h.match(/fx-border\.js/g) || []).length, 1); assert.equal((h.match(/fx-lot-vien\.js/g) || []).length, 1);

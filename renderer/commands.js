@@ -166,6 +166,7 @@
     {id: 'go-hints-off', label: 'Tắt thanh gợi ý theo đoạn', tier: 1, group: 'Kịch Bản', modes: ['FULL', 'SMIX'], el: 'goHintOff'},
     {id: 'lamp-rec', label: 'Đèn ● GHI — bấm để dừng (có hỏi xác nhận)', tier: 1, group: 'Màn LED', modes: ['FULL', 'SMIX'], el: 'lampRec'},
     {id: 'lamp-live', label: 'Đèn ● LIVE — bấm để dừng (có hỏi xác nhận)', tier: 1, group: 'Màn LED', modes: ['FULL', 'SMIX'], el: 'lampLive'},
+    {id: 'stop-all', label: 'Dừng mọi âm thanh', tier: 1, group: 'Âm nhạc', modes: ['FULL', 'SMIX'], el: 'b-stopall', call: 'audioStopAll'},
     {id: 'master-mute', label: 'Mute', tier: 1, group: 'Master', modes: ['KARAOKE', 'FULL', 'SMIX'], el: 'mpMute'},
     {id: 'master-lock', label: 'Khoá âm lượng', tier: 2, group: 'Master', modes: ['KARAOKE', 'FULL', 'SMIX'], el: 'mpLock'}
   ];
@@ -174,6 +175,7 @@
   function bindDom(reg, doc) {
     for (const d of DEFAULTS) reg.register(Object.assign({}, d, { run: () => {
       if (d.sec) { const w = doc.defaultView, br = w && w.ytp; if (br && typeof br.call === 'function') { br.call('settingsOpen', [d.sec]).catch(() => {}); return; } }   // UX.5b: lệnh mở thẳng một mục Cài đặt (nếu có cầu nối), không có thì rơi về bấm nút `el`
+      if (d.call) { const w = doc.defaultView, br = w && w.ytp; if (br && typeof br.call === 'function') br.call(d.call, []).catch(() => {}); return; }   // T2.3: nút phải giữ nên không «bấm» được
       const b = doc.getElementById(d.el); if (b && !b.disabled) b.click();
     } }));
     return reg;

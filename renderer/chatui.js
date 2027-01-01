@@ -54,7 +54,9 @@
     const body = doc.body, $ = id => doc.getElementById(id);
     let msgs = [], unread = 0, box = null, log = null, input = null, opener = null, sending = false, syncing = null;
 
-    const karaoke = () => body.classList.contains('m-karaoke');
+    // S9.2k: KARAOKE bố cục mới (≥1280 px) có Chat; Cổ điển thì không (R15)
+    const newLayout = () => body.classList.contains('kn') && !!root.matchMedia && root.matchMedia('(min-width:1280px)').matches;
+    const karaoke = () => body.classList.contains('m-karaoke') && !newLayout();
     const isOpen = () => !!box && !box.hidden && !karaoke();
     const ask = async (m, a) => { try { return typeof call === 'function' ? await call(m, a) : null; } catch (e) { return null; } };
 
@@ -84,7 +86,7 @@
 
     function build() {
       if (box) return;
-      box = doc.createElement('section'); box.id = 'chatBox'; box.className = 'chatbox led-only'; box.hidden = true;
+      box = doc.createElement('section'); box.id = 'chatBox'; box.className = 'chatbox'; box.hidden = true;
       box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Chat với điện thoại');
       const head = doc.createElement('div'); head.className = 'chathead';
       const title = doc.createElement('b'); title.textContent = 'Chat với điện thoại';

@@ -2,6 +2,7 @@
 // GĐ17.9 (giao diện) — ô Program ("ĐANG PHÁT") và Preview (Bàn LED) theo tỉ lệ canvas LED (Chromium thật, outputs.js THẬT):
 // 1280×384 -> cả hai đúng 10:3; vuông/dọc -> ô Program giữ 16:9 và khung canh giữa; Tự động -> về 16:9 như cũ; KARAOKE không đổi (R1); phóng to toàn màn không bị đụng; đổi cỡ cửa sổ vẫn đúng tỉ lệ.
 const path = require('path'), fs = require('fs'), assert = require('assert');
+require('./lib-old-layout');
 const { chromium } = require('playwright');
 const outputs = require('../main/outputs');
 

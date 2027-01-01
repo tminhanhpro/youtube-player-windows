@@ -13,7 +13,7 @@
  * Kích thước ghi theo ĐIỂM ẢNH THẬT (cỡ màn × Scale của Windows), cùng cách ledScaleInfo ở main.js.
  */
 const NO_SCREEN_MSG = 'Chưa thấy màn hình TV/LED thứ hai.';
-const NO_SCREEN_DETAIL = 'Cắm HDMI, nhấn Win+P và chọn Mở rộng, rồi bấm lại.';
+const NO_SCREEN_DETAIL = 'Cắm HDMI, nhấn Windows + P và chọn Mở rộng, rồi nhấn PHÁT lại.';
 const NO_SCREEN_TEXT = NO_SCREEN_MSG + ' ' + NO_SCREEN_DETAIL;
 // U2.6: xuất toàn màn hình ngay trên màn hình điều khiển (chế độ thử khi chỉ có một màn)
 const FULLSCREEN_MSG = 'Output sẽ mở toàn màn hình trên chính màn hình điều khiển và che giao diện.';

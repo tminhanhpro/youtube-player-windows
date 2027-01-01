@@ -8,7 +8,7 @@ const { Templates } = require('../main/templates');
 
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
 const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ngay: '2026-12-20' };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font chỉ đọc danh sách font nạp từ máy
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font chỉ đọc danh sách font nạp từ máy
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (được ' + a + ', mong ' + b + ')');
 
 (async () => {
@@ -22,15 +22,15 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
     switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); default: throw new Error('lệnh không được phép: ' + m); }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  const open = async () => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(300); };
+  const open = async () => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(300); };
   await open();
   const wait = ms => page.waitForTimeout(ms);
 
   const layer = (id, sc) => page.evaluate(([i, s]) => { const l = S.draft.scenes[s || 0].layers.find(x => x.id === i); return l ? JSON.parse(JSON.stringify(l)) : null; }, [id, sc]);
   const order = sc => page.evaluate(s => S.draft.scenes[s || 0].layers.map(l => l.id), sc);              // thứ tự trong dữ liệu (cuối = trên cùng)
   const domOrder = () => page.evaluate(() => [...tp.stage.children[S.scene].children].map(n => n.dataset.id));  // thứ tự nút trên khung xem
-  const listOrder = () => page.evaluate(() => [...document.querySelectorAll('#layers .item')].map(b => b.dataset.id));  // danh sách lớp (trên cùng ở đầu)
-  const pick = async id => { await page.locator('#layers .item[data-id="' + id + '"]').click(); await wait(60); };
+  const listOrder = () => page.evaluate(() => [...document.querySelectorAll('#lbox .item')].map(b => b.dataset.id));  // danh sách lớp (trên cùng ở đầu)
+  const pick = async id => { await page.locator('#lbox .item[data-id="' + id + '"]').click(); await wait(60); };
   const dirty = () => page.evaluate(() => S.dirty);
   const sel = () => page.evaluate(() => S.sel);
   const statusText = () => page.locator('#status').textContent();
@@ -82,7 +82,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   let o = await order(); assert.equal(o.indexOf('t2'), 7, 'Lên: dịch một nấc về cuối mảng'); assert.equal(o.indexOf('t3'), 6, 'lớp kế bên đổi chỗ'); assert.equal(o.length, o0.length);
   sameOrder(await domOrder(), o, 'thứ tự nút trên khung xem = thứ tự dữ liệu (đã vẽ lại)'); sameOrder((await listOrder()).slice().reverse(), o, 'danh sách lớp = đảo thứ tự dữ liệu');
   assert.equal(await sel(), 't2', 'vẫn chọn lớp đang dời'); assert.equal(await dirty(), true); assert.ok(/Đã đưa lên một nấc/.test(await statusText()), 'báo: ' + await statusText());
-  assert.equal(await page.locator('#layers .item[data-id="t2"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#lbox .item[data-id="t2"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#sel').isVisible(), true, 'khung chọn hiện lại sau khi vẽ lại');
   await page.locator('#lDown').click(); await settle(); o = await order(); assert.equal(o.indexOf('t2'), 6, 'Xuống: về chỗ cũ'); sameOrder(o, o0, 'Lên rồi Xuống = như cũ');
   await press(']'); await settle(); assert.equal((await order()).indexOf('t2'), 7, 'phím ] = lên'); await press('['); await settle(); assert.equal((await order()).indexOf('t2'), 6, 'phím [ = xuống');
@@ -104,7 +104,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   o = await order(); assert.equal(o.length, n0 + 1, 'thêm đúng một lớp'); const ci = o.indexOf('t3') + 1, cid = o[ci]; assert.ok(/^[A-Za-z0-9_-]{1,20}$/.test(cid) && cid !== 't3', 'id mới hợp lệ: ' + cid);
   assert.equal(new Set(o).size, o.length, 'id không trùng'); const cp = await layer(cid); assert.equal(cp.text, t3.text, 'cùng chữ'); assert.equal(cp.font, t3.font); assert.equal(cp.color, t3.color); assert.equal(cp.size, t3.size);
   near(cp.x - t3.x, 1000 / 1920, 0.01, 'dời 10 px sang phải'); near(cp.y - t3.y, 1000 / 1080, 0.01, 'dời 10 px xuống'); sameOrder(await layer('t3'), t3, 'lớp gốc không đổi');
-  assert.equal(await sel(), cid, 'bản sao được chọn'); sameOrder(await domOrder(), o, 'bản sao đã vẽ trên khung xem, ngay trên lớp gốc'); assert.equal(await page.locator('#layers .item').count(), n0 + 1, 'danh sách lớp thêm một dòng');
+  assert.equal(await sel(), cid, 'bản sao được chọn'); sameOrder(await domOrder(), o, 'bản sao đã vẽ trên khung xem, ngay trên lớp gốc'); assert.equal(await page.locator('#lbox .item').count(), n0 + 1, 'danh sách lớp thêm một dòng');
   assert.ok(/Đã nhân bản/.test(await statusText()), 'báo: ' + await statusText()); assert.equal(await dirty(), true); assert.equal(await page.locator('#sel').isVisible(), true);
   await press('ArrowDown', 3); near((await layer(cid)).y - cp.y, 3 * 100 / 1080, 0.01, 'bản sao dời được độc lập'); sameOrder(await layer('t3'), t3, 'lớp gốc vẫn không đổi');
   await page.locator('#lDup').click(); await settle(); assert.equal((await order()).length, n0 + 2, 'nút Nhân bản cũng được'); assert.equal(new Set(await order()).size, n0 + 2);
@@ -126,8 +126,8 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   await open(); const base9 = await order(); await pick('t6'); const idx = base9.indexOf('t6');
   await press('Delete'); await settle();
   o = await order(); assert.equal(o.length, base9.length - 1); assert.ok(!o.includes('t6'), 'lớp đã mất'); assert.equal(await sel(), base9[idx - 1], 'chọn lớp ngay dưới'); assert.ok(!(await domOrder()).includes('t6'), 'khung xem không còn lớp đó');
-  assert.equal(await page.locator('#layers .item[data-id="t6"]').count(), 0, 'danh sách lớp không còn'); assert.equal(await dirty(), true); assert.ok(/Đã xoá lớp/.test(await statusText()), 'báo: ' + await statusText());
-  assert.equal(await page.locator('#layers .item[aria-pressed=true]').getAttribute('data-id'), base9[idx - 1]); assert.equal(await page.locator('#sel').isVisible(), true, 'khung chọn nằm ở lớp kế');
+  assert.equal(await page.locator('#lbox .item[data-id="t6"]').count(), 0, 'danh sách lớp không còn'); assert.equal(await dirty(), true); assert.ok(/Đã xoá lớp/.test(await statusText()), 'báo: ' + await statusText());
+  assert.equal(await page.locator('#lbox .item[aria-pressed=true]').getAttribute('data-id'), base9[idx - 1]); assert.equal(await page.locator('#sel').isVisible(), true, 'khung chọn nằm ở lớp kế');
   await page.locator('#lDel').click(); await settle(); assert.equal((await order()).length, base9.length - 2, 'nút Xoá cũng được');
   await press('Backspace'); await settle(); assert.equal((await order()).length, base9.length - 3, 'Backspace cũng xoá');
   console.log('16.7c xoá lớp (Delete, Backspace, nút Xoá): chọn lớp kế, khung xem + danh sách theo: đạt');
@@ -140,7 +140,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   await open(); await page.locator('.stab[data-scene="1"]').click(); await wait(150); const s2 = await order(1), s1 = await order(0); assert.ok(s2.length > 0);
   for (let i = 0; i < s2.length; i++) { await pick((await order(1))[0]); await press('Delete'); await settle(); }
   assert.deepEqual(await order(1), [], 'cảnh 2 hết lớp'); assert.equal(await sel(), null); sameOrder(await order(0), s1, 'cảnh 1 không bị đụng');
-  assert.ok(/chưa có lớp nào/.test(await page.locator('#layers').textContent()), 'danh sách báo cảnh chưa có lớp'); for (const b of ['lUp', 'lDown', 'lDup', 'lDel']) assert.equal(await dis(b), true, 'hết lớp: nút ' + b + ' tắt');
+  assert.ok(/chưa có lớp nào/.test(await page.locator('#lbox').textContent()), 'danh sách báo cảnh chưa có lớp'); for (const b of ['lUp', 'lDown', 'lDup', 'lDel']) assert.equal(await dis(b), true, 'hết lớp: nút ' + b + ' tắt');
   await press('Delete'); await press('ArrowRight'); assert.equal(await page.locator('#sel').isVisible(), false, 'hết lớp: phím không làm hỏng gì');
   await page.locator('.stab[data-scene="0"]').click(); await wait(200); assert.equal((await order(0)).length, s1.length, 'về cảnh 1 vẫn nguyên');
   console.log('16.7c xoá hết lớp của một cảnh (cảnh khác không đụng, nút tắt, không lỗi): đạt');

@@ -77,9 +77,9 @@
       r.appendChild(tg); p.appendChild(r);
 
       r = row('Bấm chuột / phím tắt vào ô thì');
-      r.appendChild(radios('Bấm vào ô thì', K().ONCLICK_OPTIONS, c.onClick || 'preview', v => send({ onClick: v })));
+      r.appendChild(radios('Bấm chuột / phím tắt vào ô thì', K().ONCLICK_OPTIONS, c.onClick || 'preview', v => send({ onClick: v })));
       p.appendChild(r);
-      p.appendChild(h('p', 'cs-hint', 'Phím tắt Alt+số vẫn là GO (chuyển cảnh theo nút FADE) trừ khi chọn «Lên LED» hoặc «Cut».'));
+      p.appendChild(h('p', 'cs-hint', 'Áp dụng cho cả bấm chuột lẫn phím Alt+1–8, Alt+Q–I. Muốn chuyển cảnh theo nút FADE thì bấm nút GO trên ô.'));
 
       if (f.fit) { r = row('Khung hình'); r.appendChild(radios('Khung hình', K().FIT_OPTIONS, c.fit || 'cover', v => send({ fit: v }))); p.appendChild(r); }
       if (f.vol) {
@@ -306,7 +306,8 @@
       const x = deps.find(id); if (!x || !x.c) return false;
       clipId = id; tab = 'chung'; trDur = {}; trWork = null; trDirty = new Set(); prevFocus = doc.activeElement;
       el = h('div', 'dlg clipsrc'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Cài đặt nguồn'); el.tabIndex = -1;
-      const hd = h('h2', 'cs-h'); hd.append(h('span', null, '⚙ Cài đặt nguồn'), h('span', 'cs-type', ''));
+      const hd = h('h2', 'cs-h'); const xb = h('button', 'cs-x nav', '✕'); xb.id = 'csClose'; xb.type = 'button'; xb.title = 'Đóng (Esc)'; xb.setAttribute('aria-label', 'Đóng'); xb.onclick = close;
+      hd.append(h('span', null, '⚙ Cài đặt nguồn'), h('span', 'cs-type', ''), xb);
       const nameLine = h('p', 'cs-title', '');
       const tabs = h('div', 'cs-tabs'); tabs.setAttribute('role', 'tablist');
       panelsFor(x.c).forEach(p => { const b = h('button', 'cs-tab nav', p.label); b.type = 'button'; b.dataset.tab = p.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(p.id === tab)); b.onclick = () => { colFlush(); xfFlush(); keyFlush(); trFlush(); volFlush(); tab = p.id; tabs.querySelectorAll('.cs-tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === tab))); draw(); }; tabs.appendChild(b); });

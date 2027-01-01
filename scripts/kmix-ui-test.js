@@ -3,6 +3,7 @@
 // Kiểm: ma trận 4 lớp × 6 cột (lớp cao ở hàng đầu), ô trống "+" mở hộp chọn clip, gán/đổi/xoá ô, bấm ô = chạy trên lớp, bấm tên cột = chạy cả cột (ô trống giữ lớp cũ),
 // Ẩn / Riêng / ■ / thanh độ mờ (không dựng lại khi đang kéo), bộ clip (đổi/thêm), Dừng hết, bàn phím (mũi tên, F2, Delete, Escape), clip bị xoá khỏi lưới, tự đóng khi rời SMIX,
 // và nút "Mở SMIX" trên dashboard (chỉ SMIX, không làm thanh trên tràn). Chỉ gọi các lệnh kmix*/getMode/clipsList, KHÔNG gọi nhạc/hàng đợi/Bàn LED (R11).
+require('./_them-menu');   // S2.6: nút «Mở SMIX» nằm trong menu «Thêm»
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const { Kmix } = require('../main/kmix');
@@ -197,7 +198,7 @@ const { createKmixClock } = require('../main/kmixclock');
   const lps = () => page.evaluate(() => ({ open: !document.getElementById('lpWrap').hidden, title: document.getElementById('lpTitle').textContent, blend: document.getElementById('lpBlend').value, bus: ['lpT', 'lpA', 'lpB'].filter(i => document.getElementById(i).getAttribute('aria-pressed') === 'true'), focus: document.activeElement && document.activeElement.id, hint: document.getElementById('lpHint').textContent }));
   assert.equal((await lps()).open, false, '⚙ đóng sẵn');
   assert.equal(await page.locator('.lh .gear').count(), 4, 'mỗi lớp đúng một nút ⚙ (không thêm nút nào khác)');
-  assert.deepEqual(await page.$$eval('.lh .l1 button', bs => bs.slice(0, 5).map(b => b.textContent)), ['Ẩn', 'Riêng', '■', '⚙', 'Ẩn'], 'hàng đầu lớp: Ẩn · Riêng · ■ · ⚙');
+  assert.deepEqual(await page.$$eval('.lh .l1 button', bs => bs.slice(0, 7).map(b => b.textContent)), ['Ẩn', 'Riêng', 'A', '■', 'V', '⚙', 'Ẩn'], 'hàng đầu lớp: Ẩn · Riêng · A · ■ · V · ⚙');
   assert.ok(await page.$eval('#abBox', e => e.classList.contains('idle')), 'chưa lớp nào ở bus A/B: thanh A/B mờ đi');
   assert.equal(await page.$eval('#abSl', e => e.value), '50'); assert.equal(await txt('#abPc'), 'A 50% · B 50%');
   await page.locator('.lh .gear').nth(1).click();   // hàng 2 từ trên = Lớp 3
@@ -267,12 +268,13 @@ const { createKmixClock } = require('../main/kmixclock');
     await dp.exposeFunction('__dcall', async (m, a) => { dcalls.push(m); return m === 'getMode' ? 'KARAOKE' : m === 'kmixOpen' ? true : m === 'initial' ? { cats: [], favs: [], search: { version: 1, query: '', source: 'tv', results: [], hasMore: false, page: 0, loading: false, error: null } } : m === 'bannerInit' ? { list: [], cur: null, colors: ['#ffffff'] } : (m === 'sfxList' || m === 'dlIds') ? [] : null; });
     await dp.addInitScript(() => { const hd = {}; window.__emit = (c, d) => (hd[c] || []).forEach(f => f(d)); window.ytp = { on: (c, f) => { (hd[c] = hd[c] || []).push(f); return () => {}; }, send: () => {}, call: (m, a) => window.__dcall(m, a || []) }; });
     await dp.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html')); await dp.waitForTimeout(500);
-    const vis = () => dp.$eval('#kmixOpen', e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
+    const vis = async () => { await dp.evaluate(() => window.ytpCmdBar && window.ytpCmdBar.open()); const v = await dp.$eval('#kmixOpen', e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none'); await dp.evaluate(() => window.ytpCmdBar && window.ytpCmdBar.close()); return v; };
     assert.equal(await vis(), false, `${w}px KARAOKE: không thấy nút Mở SMIX (R1)`);
     await dp.evaluate(() => window.__emit('mode', 'FULL')); await dp.waitForTimeout(80); assert.equal(await vis(), false, `${w}px FULL: không thấy nút Mở SMIX`);
     await dp.evaluate(() => window.__emit('mode', 'SMIX')); await dp.waitForTimeout(120); assert.equal(await vis(), true, `${w}px SMIX: thấy nút Mở SMIX`);
     const m = await dp.evaluate(() => { const top = document.querySelector('header.top'); const kids = [...top.children].filter(e => e.getBoundingClientRect().width > 0 && !e.classList.contains('grow')).map(e => e.getBoundingClientRect()); return { sw: top.scrollWidth, cw: top.clientWidth, h: top.getBoundingClientRect().height, kids: kids.map(b => [b.left, b.right, b.top, b.bottom]), vw: innerWidth }; });
     assert.ok(m.sw <= m.cw + 1, `${w}px SMIX: thanh trên tràn ngang (${m.sw} > ${m.cw})`);
+    m.kids.sort((x, y) => x[0] - y[0]);   // S2: thứ tự hiển thị theo CSS order, không theo thứ tự DOM
     for (let i = 1; i < m.kids.length; i++) assert.ok(m.kids[i][0] >= m.kids[i - 1][1] - 1, `${w}px SMIX: nút chồng nhau ở mục ${i}`);
     for (const k of m.kids) assert.ok(k[3] - k[2] <= m.h + 1 && k[1] <= m.vw + 1, `${w}px SMIX: nút xuống dòng hoặc ra ngoài cửa sổ`);
     if (w === 1920) { await dp.click('#kmixOpen'); await dp.waitForTimeout(80); assert.ok(dcalls.includes('kmixOpen'), 'bấm nút gọi kmixOpen'); }

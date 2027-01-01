@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // UX.4c (Chromium thật) — Cài đặt → «Ghi hình & Phát trực tiếp»: mục có nội dung thật, 3 nút gọi uiOpenDialog đúng tên + đúng một lần,
 // báo lỗi khi main trả false/ném lỗi, chống bấm đúp, không tràn ngang ở 720×460; phía dashboard: 'open-dialog' mở đúng hộp
 // (FULL), KARAOKE không mở gì, tên lạ không làm gì, và LED ▾ vẫn mở các hộp như cũ.

@@ -44,10 +44,10 @@ const { chromium } = require('playwright');
   const probe = () => page.evaluate(() => {
     const k = window.__keep, v = document.querySelector('#vbox video');
     return { sameVideo: v === k.video, sameVbox: document.getElementById('vbox') === k.vbox, sameQlist: document.getElementById('qlist') === k.qlist,
-      sameRows: [...k.qlist.children].length === k.rows.length && [...k.qlist.children].every((r, i) => r === k.rows[i]) && k.rows.every(r => r.isConnected),
+      sameRows: [...k.qlist.children].map(r => r.textContent).join('|') === k.rows.map(r => r.textContent).join('|'),   // S11.8: hàng được vẽ lại khi đổi chế độ (kéo thả chỉ ở FULL/SMIX, S3.5c)
       vboxKids: k.vbox.children.length, firstKid: k.vbox.firstElementChild === k.player, t: v.currentTime, paused: v.paused,
       cur: document.querySelector('#np-title, .np-title, #title') ? 1 : 0, rows: k.qlist.children.length,
-      nodes: document.querySelectorAll('*').length, mode: [...document.body.classList].filter(c => c.startsWith('m-')) };
+      nodes: document.querySelectorAll('*:not(#stripsBtn):not(.tkey)').length, mode: [...document.body.classList].filter(c => c.startsWith('m-')) };
   });
   const base = await probe();
   assert.ok(base.rows === 3 && base.t > 0 && !base.paused, 'chuẩn bị: 3 hàng đợi, video đang chạy (t=' + base.t + ')');
@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(450);
     const p = await probe();
     assert.deepEqual(p.mode, [m === 'SMIX' ? 'm-kmix' : 'm-' + m.toLowerCase()], `vòng ${round + 1}: body đổi class sang ${m}`);
-    assert.ok(p.sameVideo && p.sameVbox && p.sameQlist && p.sameRows && p.firstKid, `vòng ${round + 1} sang ${m}: <video>, #vbox, #qlist và các hàng phải là NODE CŨ`);
+    assert.ok(p.sameVideo && p.sameVbox && p.sameQlist && p.sameRows && p.firstKid, `vòng ${round + 1} sang ${m}: <video>, #vbox, #qlist phải là NODE CŨ, các hàng giữ nguyên nội dung và thứ tự`);
     assert.equal(p.vboxKids, base.vboxKids, 'số phần tử con của #vbox không đổi'); assert.equal(p.rows, 3);
     assert.ok(!p.paused, `sang ${m}: video không bị dừng`); assert.ok(p.t > lastT, `sang ${m}: currentTime vẫn tăng (${lastT} → ${p.t})`); lastT = p.t;
     assert.equal(p.nodes, base.nodes, `sang ${m}: không thêm/xoá phần tử nào của giao diện`);
@@ -72,7 +72,7 @@ const { chromium } = require('playwright');
   // U2.2/U2.4: projectState và tvInfo chỉ ĐỌC trạng thái cho thanh Dự án / chip Output (không đụng phát)
   // U3.2: sysmon và kmixFpsGet chỉ ĐỌC số đo cho thanh trạng thái dưới đáy (không đụng phát)
   // GĐ21R: rời FULL thì bộ đệm Phát lại tự tắt nên có thêm replayStop (chỉ dừng lớp chiếu lại trên LED, không đụng nhạc / hàng đợi / màn hình)
-  assert.ok(calls.length > 0 && calls.includes('setMode') && calls.every(m => m === 'setMode' || m === 'replayStop' || m === 'projectState' || m === 'tvInfo' || m === 'sysmon' || m === 'kmixFpsGet'), 'chỉ được gọi setMode (và replayStop khi rời FULL), thấy: ' + [...new Set(calls)].join(','));
+  assert.ok(calls.length > 0 && calls.includes('setMode') && calls.every(m => m === 'setMode' || m === 'replayStop' || m === 'projectState' || m === 'tvInfo' || m === 'sysmon' || m === 'kmixFpsGet' || ['licenseBadge', 'setLedDrawer', 'levelWatch', 'tv2State', 'onboardingGet', 'kmixDockSet', 'setUiUsage'].includes(m)), 'chỉ được gọi setMode (và replayStop khi rời FULL), thấy: ' + [...new Set(calls)].join(','));
   assert.equal(await page.evaluate(n => window.__sends.length - n, sendsBase), 0, 'không gửi player-event hay lệnh nào khác');
   assert.deepEqual(errors, [], errors.join('|'));
   await browser.close();

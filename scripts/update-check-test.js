@@ -15,5 +15,9 @@ const run = (o) => check(Object.assign({ url: 'https://a.example/latest.json', c
   assert.strictEqual((await run({ url: 'http://a.example/l.json' })).state, 'NO_URL');
   assert.strictEqual((await run({ publicKey: '' })).state, 'NO_KEY');
   assert.strictEqual((await run({ timeout: 20, fetchFn: (u, o) => new Promise((_, no) => { const h = setTimeout(no, 500); o.signal.addEventListener('abort', () => { clearTimeout(h); no(new Error('abort')); }); }) })).state, 'NET');
+  const { address } = require('../main/updatecheck'), pkg = { sledUpdateUrl: 'https://a.example/def.json' };
+  assert.strictEqual(address(undefined, pkg), pkg.sledUpdateUrl);
+  assert.strictEqual(address('https://b.example/x.json', pkg), 'https://b.example/x.json');
+  assert.strictEqual(address('', {}), '');
   console.log('update-check-test: OK');
 })().catch(e => { console.error(e); process.exit(1); });

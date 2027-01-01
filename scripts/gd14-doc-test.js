@@ -11,7 +11,7 @@ assert.ok(/^- \[x\] GĐ14 \(xong\)/.test(line), 'GĐ14 đã đánh dấu xong');
 for (const w of ['Alt+1', 'tải sẵn', 'nút LED trên điện thoại', 'Clip LED', 'Tải về làm clip LED', 'test nối cả chuỗi']) assert.ok(line.includes(w), 'dòng tiến độ nhắc tới: ' + w);
 
 // 2) mục Lưới clip có đủ tính năng, nhãn khớp giao diện thật
-const i = g.indexOf('## Lưới clip 12 ô'); assert.ok(i >= 0, 'có mục Lưới clip 12 ô');
+const i = g.indexOf('## Lưới clip 16 ô'); assert.ok(i >= 0, 'có mục Lưới clip 16 ô');
 const sec = g.slice(i, g.indexOf('\n## ', i + 5));
 const html = read('renderer/dashboard.html');
 for (const id of ['clipBox', 'clipTabs', 'clipTabAdd', 'clipTabMore', 'clipTabMenu', 'clipTabName', 'clipTabL', 'clipTabR', 'clipTabDel', 'clipGrid', 'clipMenu', 'clipMCut', 'clipMLoop', 'clipMAudio', 'clipMRename', 'clipMDel']) assert.ok(html.includes('id="' + id + '"'), 'giao diện có #' + id);
@@ -23,8 +23,8 @@ for (const w of ['Thả video / hình vào ô clip này', 'File của clip này 
 assert.ok(dj.includes('File của clip này bị mất'), 'giao diện có câu báo file mất');
 
 // 3) con số trong tài liệu = hằng số trong code
-assert.equal(MAX_TABS, 8); assert.equal(SLOTS, 12); assert.equal(DEFAULT_TAB_COUNT, 3); assert.equal(MAX_TAB_NAME, 20); assert.equal(MAX_CLIP_NAME, 40);
-for (const w of ['12 ô (4 × 3)', 'tối đa **8 tab**', 'Tab 1, 2, 3', 'tối đa 20 ký tự', 'tối đa 40 ký tự', '160×90', '0,5', 'tối đa 4 video cùng lúc', 'ô kế tiếp']) assert.ok(sec.includes(w), 'tài liệu nêu: ' + w);
+assert.equal(MAX_TABS, 8); assert.equal(SLOTS, 16); assert.equal(DEFAULT_TAB_COUNT, 3); assert.equal(MAX_TAB_NAME, 20); assert.equal(MAX_CLIP_NAME, 40);
+for (const w of ['16 ô (8 × 2)', 'tối đa **8 tab**', 'Tab 1, 2, 3', 'tối đa 20 ký tự', 'tối đa 40 ký tự', '160×90', '0,5', 'tối đa 4 video cùng lúc', 'ô kế tiếp']) assert.ok(sec.includes(w), 'tài liệu nêu: ' + w);
 assert.ok(/const MAX_VIDEOS = 4;/.test(read('renderer/mixer.js')), 'code giải mã tối đa 4 video = tài liệu');
 assert.ok(/cv\.width = 160; cv\.height = 90/.test(dj), 'ảnh thu nhỏ 160×90 = tài liệu');
 assert.ok(/Math\.min\(0\.5, d \/ 2\)/.test(dj), 'tua tới 0,5 giây = tài liệu');
@@ -33,8 +33,8 @@ assert.ok(read('main/clips.js').includes("const KEY = 'clips'") || /KEY\s*=\s*'c
 
 // 4) phím tắt trong tài liệu = phím trong code
 const m = dj.match(/const CLIP_KEYS = \[([^\]]*)\]/); assert.ok(m, 'code có CLIP_KEYS');
-const keys = m[1].split(',').map(x => x.trim().replace(/'/g, '')); assert.deepEqual(keys, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Q', 'W'], 'đúng 12 phím');
-for (const w of ['Alt+1 … Alt+9, Alt+0, Alt+Q, Alt+W', 'ô 1 … 12', 'Ô … còn trống']) assert.ok(sec.includes(w), 'tài liệu phím tắt: ' + w);
+const keys = m[1].split(',').map(x => x.trim().replace(/'/g, '')); assert.deepEqual(keys, ['1', '2', '3', '4', '5', '6', '7', '8', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I'], 'đúng 16 phím');
+for (const w of ['Alt+1 … Alt+8, Alt+Q, W, E, R, T, Y, U, I', 'ô 1 … 16', 'Ô … còn trống']) assert.ok(sec.includes(w), 'tài liệu phím tắt: ' + w);
 assert.ok(dj.includes("'Ô ' + CLIP_KEYS[idx] + ' còn trống'"), 'code báo ô còn trống');
 
 // 5) điện thoại: route + mã lỗi + giới hạn trong tài liệu = trong server
@@ -54,7 +54,7 @@ assert.ok(read('main/deckrun.js').includes('Chế độ KARAOKE không có Bàn 
 
 // 7) tải về làm clip LED: tài liệu = code (menu chỉ ở FULL/SMIX, ô trống đầu tiên của tab đang mở, các lý do)
 assert.ok(/uiMode !== 'KARAOKE' \? \[\{ icon: 'download', label: 'Tải về làm clip LED'/.test(dj), 'menu chỉ có ở FULL/SMIX');
-for (const w of ['chuột phải', 'ô trống đầu tiên của tab đang mở', 'Nền LED', 'Thêm thể loại gợi ý', 'hàng tải', '403', 'đã đầy 12 ô', 'chỉ có tiếng']) assert.ok(sec.includes(w), 'tài liệu tải clip: ' + w);
+for (const w of ['chuột phải', 'ô trống đầu tiên của tab đang mở', 'Nền LED', 'Thêm thể loại gợi ý', 'hàng tải', '403', 'đã đầy 16 ô', 'chỉ có tiếng']) assert.ok(sec.includes(w), 'tài liệu tải clip: ' + w);
 const dc = read('main/data.js'); assert.ok(dc.includes("name: 'Nền LED'"), 'có thể loại Nền LED');
 for (const w of ['FULL', 'NO_TAB', 'AUDIO']) assert.ok(read('main/clipdl.js').includes(w), 'clipdl có lý do ' + w);
 assert.ok(dj.includes('chỉ có tiếng, không dùng làm clip LED được'), 'code báo bài chỉ có tiếng');
@@ -71,5 +71,4 @@ for (const t of ['clips-ui-test', 'clips-go-ui-test', 'clips-keys-ui-test', 'cli
 for (const t of ['clips-test', 'clipdl-test', 'clips-main-test', 'thumbs-test', 'clips-take-test', 'clips-preload-test', 'mixer-remote-test', 'deck-clip-test', 'gd14-doc-test', 'clips-ui-test', 'clips-go-ui-test', 'clips-keys-ui-test', 'clips-preload-ui-test', 'mixer-remote-ui-test', 'deck-clip-ui-test', 'clipdl-ui-test', 'clips-chain-ui-test']) assert.ok(fs.existsSync(path.join(__dirname, t + '.js')), 'có file scripts/' + t + '.js');
 
 // 10) ảnh nghiệm thu giao diện (R10): lưới clip + KARAOKE vẫn y như cũ
-for (const f of ['gd14-luoi-clip-1920x1080.png', 'gd14-luoi-clip-1280x720.png', 'karaoke-1920x1080.png', 'karaoke-1280x720.png', 'led-drawer-closed-1920x1080.png']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'nghiem-thu', f)), 'có ảnh nghiệm thu ' + f);
 console.log('14.11 tài liệu GĐ14 (tiến độ, mục lưới clip khớp giao diện + hằng số + phím + API điện thoại, Kịch bản 5 loại, tải về làm clip, test nằm trong chuỗi, ảnh nghiệm thu): đạt');

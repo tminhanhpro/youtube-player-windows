@@ -46,7 +46,7 @@ assert.deepStrictEqual(r.added.map(a => a.clip.type), ['local', 'image', 'fx']);
 assert.strictEqual(cl.list().tabs[0].count, 3);
 r = cl.clipFillSrcs(T, 3, ml.clipSrcs([i2, itpl]).srcs);   // thả lên ô đã có clip: thay clip cũ, mục sau vào ô trống kế tiếp (bỏ qua ô 4 đã có)
 assert.deepStrictEqual(r.added.map(a => a.index), [3, 5]); assert.strictEqual(cl.list().tabs[0].slots[3].file, v2, 'ô 3 bị thay'); assert.strictEqual(cl.list().tabs[0].slots[4].type, 'fx', 'ô 4 giữ nguyên');
-r = cl.clipFillSrcs(T, 11, ml.clipSrcs([i1, i2]).srcs); assert.deepStrictEqual(r.added.map(a => a.index), [11, 0], 'hết cuối tab thì vòng lại đầu tab');
+r = cl.clipFillSrcs(T, 15, ml.clipSrcs([i1, i2]).srcs); assert.deepStrictEqual(r.added.map(a => a.index), [15, 0], 'hết cuối tab thì vòng lại đầu tab');
 // hết chỗ
 for (let k = 0; k < SLOTS; k++) cl.clipFillSrcs(T, k, [{ type: 'image', file: im }]);
 r = cl.clipFillSrcs(T, 0, ml.clipSrcs([i1, i2, iim]).srcs); assert.strictEqual(r.added.length, 1); assert.strictEqual(r.full, 2, 'tab đầy: chỉ ô thả được thay, còn lại báo hết chỗ');

@@ -1,6 +1,7 @@
 'use strict';
 // GĐ20.7 (Chromium thật) — thông báo sau khi Mở dự án: "N ô đang thiếu file" chỉ khi N là số nguyên > 0; kèm "bỏ N mục sai" và gợi ý Hoàn tác đúng thứ tự;
 // dữ liệu lạ (thiếu, 0, âm, số lẻ, chữ) thì im lặng như cũ; lưu/hoàn tác không nhắc; không lỗi JS, không đụng nhạc.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

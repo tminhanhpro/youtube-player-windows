@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   const grp = head.slice(head.indexOf('id="projBar"'), head.lastIndexOf('<button', head.indexOf('id="kmixOpen"')));   // U2.2/U2.4: hai nhóm chỉ-FULL/SMIX (thanh Dự án, chip Output + khung bật lên) — không phải nút vĩnh viễn của KARAOKE
   const groupBtn = (grp.match(/<button\b/g) || []).length;
   const permanent = (head.match(/<button\b/g) || []).length - (inMenu.match(/<button\b/g) || []).length - byMode - lvBtn - moreBtn - groupBtn;
-  assert.equal(byMode, 2, 'thanh trên cùng có đúng 2 nút chỉ-theo-chế độ (Mở SMIX + công tắc ĐANG DIỄN liveSw của UX.6b)');
+  assert.equal(byMode, 3, 'thanh trên cùng có đúng 3 nút chỉ-theo-chế độ (Mở SMIX + công tắc ĐANG DIỄN liveSw của UX.6b + Dừng tiếng của T2.2)');
   assert.equal(permanent, 14, 'thanh trên cùng: 13 nút cũ + 1 nút "Chế độ" (nút Mở SMIX chỉ ở SMIX, không tính)');
 
   const browser = await chromium.launch();
@@ -95,9 +95,9 @@ const { chromium } = require('playwright');
   await page.click('#modeBtn'); await page.click('#modeMenu .mitem[data-mode=SMIX]'); await page.waitForTimeout(150);
   b = await body(); assert.deepEqual(b.cls, ['m-kmix'], 'chọn SMIX trong menu: body đổi class');
   // đổi chế độ không xoá node nào của giao diện
-  const nodes = await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey)').length);   // UX.11c: nhãn phím trên thanh trên (kbd.tkey) cố ý thêm/gỡ theo chế độ
+  const nodes = await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey):not(#stripsBtn)').length);   // S9.3: #stripsBtn chỉ có ở Console (FULL, SMIX) · UX.11c: nhãn phím trên thanh trên (kbd.tkey) cố ý thêm/gỡ theo chế độ
   await setMode('FULL'); await setMode('KARAOKE');
-  assert.equal(await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey)').length), nodes, 'đổi chế độ không thêm/xoá phần tử nào');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('*:not(kbd.tkey):not(#stripsBtn)').length), nodes, 'đổi chế độ không thêm/xoá phần tử nào');
   // KARAOKE: nút "Chế độ" vẫn thấy được, các nút cũ vẫn ở đó
   assert.equal(await page.locator('#modeBtn').isVisible(), true);
   for (const id of ['t-fav', 't-bnr', 't-lib', 't-sfx', 't-deck', 't-dl', 'b-mc', 'b-fade', 'qrBtn', 'gear', 'themeBtn', 'catBtn', 'karaoke']) assert.equal(await page.locator('#' + id).isVisible(), true, id + ' vẫn hiện ở KARAOKE');

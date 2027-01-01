@@ -18,11 +18,14 @@ const { idFor } = require('./localfiles');
 const fail = (reason, msg, label) => ({ ok: false, action: null, reason, msg, label: label || '' });
 const done = (action, msg, label) => ({ ok: true, action, reason: null, msg, label: label || '' });
 
-function fromCode(code, card, label) {
+const { freeMsg } = require('./licensegate');
+
+function fromCode(code, card, label, env) {
   if (code === 0) return done('played', 'Đang phát: ' + label, label);
   if (code === 1) return done('queued', 'Đã thêm vào hàng đợi: ' + label, label);
   if (code === 2) return fail('DUP', '"' + label + '" đã có trong hàng đợi hoặc đang phát', label);
-  return fail('FULL', 'Hàng đợi đã đầy', label);
+  const free = env && env.freeFull ? env.freeFull() : '';
+  return free ? fail('FREE', free, label) : fail('FULL', 'Hàng đợi đã đầy', label);
 }
 
 /**
@@ -45,22 +48,24 @@ function runCard(deck, cardId, env) {
       }
       case 'local': {
         if (!env.localOk(card.file)) return fail('MISSING', 'Không tìm thấy file của "' + label + '"', label);
-        return fromCode(card.mode === 'queue' ? env.local.queue(card.file) : env.local.now(card.file), card, label);
+        return fromCode(card.mode === 'queue' ? env.local.queue(card.file, card) : env.local.now(card.file, card), card, label, env);
       }
       case 'yt':
-        return fromCode(card.mode === 'queue' ? env.yt.queue(card) : env.yt.now(card), card, label);
+        return fromCode(card.mode === 'queue' ? env.yt.queue(card) : env.yt.now(card), card, label, env);
       case 'banner':
         return env.banner(card.banner) ? done('banner', 'Đã hiện chữ: ' + label, label) : fail('FAILED', 'Không hiện được chữ "' + label + '"', label);
       case 'clip': {
         if (typeof env.clip !== 'function') return fail('FAILED', 'Chưa dùng được lá clip', label);
         const r = env.clip(card.clipId);
         if (r === 'ok') return done('clip', 'Đã đưa lên LED: ' + label, label);
+        if (r === 'free') return fail('FREE_TPL', freeMsg('freeTemplates'), label);
         return r === 'nomode' ? fail('NOMODE', 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL để chạy clip "' + label + '"', label) : fail('MISSING', 'Không tìm thấy clip của "' + label + '"', label);
       }
       case 'tpl': {
         if (typeof env.tpl !== 'function') return fail('FAILED', 'Chưa dùng được lá Template', label);
         const r = env.tpl(card.tplId);
         if (r === 'ok') return done('tpl', 'Đã đưa mẫu lên LED: ' + label, label);
+        if (r === 'free') return fail('FREE_TPL', freeMsg('freeTemplates'), label);
         return r === 'nomode' ? fail('NOMODE', 'Chế độ KARAOKE không có Bàn LED: đổi sang FULL để chạy mẫu \"' + label + '\"', label) : fail('MISSING', 'Không tìm thấy mẫu của \"' + label + '\"', label);
       }
       default: return fail('FAILED', 'Lá bài không hợp lệ', label);
@@ -124,7 +129,7 @@ function queueDeck(deck, env) {
     seen.add(key);
     if (isFull) { out.full++; continue; }
     let code;
-    try { code = c.type === 'local' ? env.local.queue(c.file) : env.yt.queue(c); } catch (e) { code = 3; }
+    try { code = c.type === 'local' ? env.local.queue(c.file, c) : env.yt.queue(c); } catch (e) { code = 3; }
     if (code === 0) out.played++;
     else if (code === 1) out.added++;
     else if (code === 2) out.dup++;
@@ -149,13 +154,22 @@ function queueDeck(deck, env) {
  */
 function makeEnv(deps) {
   const { ctl, soundboard, banners, checkedLocal, playSfx, playClip, playTpl } = deps;
+  // T7: lá bài mang âm lượng riêng / ghi chú thì đặt cho đúng bài vừa nạp
+  const track = (code, p, card) => {
+    if ((code === 0 || code === 1) && card && (card.vol != null || card.note)) {
+      const id = idFor(p), it = [ctl.current, ...(ctl.queue || [])].find(i => i && i.videoId === id);
+      if (it) ctl.setTrack(it.itemId, card);
+    }
+    return code;
+  };
   return {
     sfx: id => (!soundboard.get(id) ? 'missing' : playSfx(id) ? 'ok' : 'busy'),
     localOk: f => !!checkedLocal(f),
+    freeFull: () => (ctl.freeQueueFull && ctl.freeQueueFull() ? freeMsg('queue') : ''),   // K10
     // vào hàng đợi: bài đang phát hoặc đã nằm trong hàng đợi thì báo "đã có" (2), không thêm bản sao
     local: {
-      now: f => ctl.playLocalNow(checkedLocal(f)),
-      queue: f => { const p = checkedLocal(f); return ctl.pendingVideoIds().has(idFor(p)) ? 2 : ctl.addLocalFromTv(p, false); }
+      now: (f, card) => { const p = checkedLocal(f); return track(ctl.playLocalNow(p), p, card); },
+      queue: (f, card) => { const p = checkedLocal(f); return ctl.pendingVideoIds().has(idFor(p)) ? 2 : track(ctl.addLocalFromTv(p, false), p, card); }
     },
     yt: {
       now: c => ctl.playYoutubeNow(c.videoId, c.title, c.channel, c.durationSec),

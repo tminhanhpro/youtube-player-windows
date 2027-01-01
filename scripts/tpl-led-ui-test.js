@@ -15,7 +15,7 @@ const T = new Templates(mem({ tplEvent: { chuRe: 'Thành Đạt', coDau: 'Ngọc
   await page.exposeFunction('__main', async (m, a) => { calls.push(m); switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
     case 'tplToLed': if (delay) await new Promise(r => setTimeout(r, delay)); return st.toLed(a[0]); default: throw new Error('lệnh không được phép: ' + m); } });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+  await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
   await page.locator('#list .item[data-id="vuquy-do-hy"]').click(); await page.waitForTimeout(300);
   const status = () => page.locator('#status').textContent(), bad = () => page.locator('#status.bad').count(), label = () => page.locator('#sLed').textContent(), n = () => calls.filter(c => c === 'tplToLed').length, wait = ms => page.waitForTimeout(ms);
 

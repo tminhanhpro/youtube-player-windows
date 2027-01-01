@@ -1,6 +1,7 @@
 'use strict';
 // GĐ15.7 — Tai nghe nghe trước: (A) mixer role preview chỉ có tiếng khi bật nghe trước, program bỏ qua; (B) dashboard: bật/tắt, chọn tai nghe,
 // chặn khi chưa chọn hoặc trùng loa ra, setAudioSink trùng thì main tắt, thiết bị mất -> báo.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const S = require('../renderer/sinks');

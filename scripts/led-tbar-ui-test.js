@@ -1,6 +1,7 @@
 'use strict';
 // GĐ13.7 — giao diện Bàn LED: chọn kiểu Fade/Merge/Wipe(4 hướng) trong menu + thanh T-BAR kéo tay (Chromium thật + main/mixer.js THẬT làm bộ não giả).
 const path = require('path'), http = require('http'), assert = require('assert'), fs = require('fs');
+require('./lib-old-layout');
 const { chromium } = require('playwright');
 const { Mixer, normClip } = require('../main/mixer');
 

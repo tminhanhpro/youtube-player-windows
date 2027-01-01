@@ -1,6 +1,7 @@
 'use strict';
 // GĐ20.5 → UX.5d (Chromium thật) — «Dự án gần đây» đã rời ⚙ sang Cài đặt → Dự án (UX.5c); ở cửa sổ chính còn: sự kiện «project-run» {kind:'open', path} mở đúng đường dẫn (báo kết quả, lý do lỗi, bỏ dữ liệu lạ),
 // và phím Ctrl+S / Ctrl+O (Lưu / Mở dự án, CHỈ ở FULL/SMIX; KARAOKE không bắt phím; không bắt khi đang gõ ô nhập; không đụng nhạc; không lỗi JS).
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

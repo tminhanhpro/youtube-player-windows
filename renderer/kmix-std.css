@@ -1,0 +1,53 @@
+/* S8.3: cửa sổ SMIX rời — CHỈ đổi token màu S1, không đổi bố cục/cỡ (phần nhúng làm ở S9). Lớp trên <body> do main/settingsskin.js gắn. */
+/* S8.3a: màu nền, chữ, màu nhấn */
+body:is(.m-full,.m-kmix){--cyan:var(--s-orange);--onb:var(--s-green);--fg:#fff;--txt2:#d6d6e2;--muted:#9fb0bb;--dim:#7d8f9b;--bad:#ff8a80;--warn:#ffcc80;--gold:#e6c675;--s-tint:#ff8a1f22;--s-tint-on:#22c55e22;--s-tint-arm:#e6c67522;--s-tint-bad:#ff3b4e22;background:var(--bg);color:var(--fg)}
+:root[data-theme=light] body:is(.m-full,.m-kmix){--fg:#101a20;--txt2:#27363f;--muted:#4a5c67;--dim:#5b6c76;--bad:#b3192d;--warn:#8a5a00;--gold:#8a6500;--s-tint:#b4570018;--s-tint-on:#15803d22;--s-tint-arm:#8a650022;--s-tint-bad:#cc1f3618;color-scheme:light}
+/* S8.3b: trạng thái bật/đang chạy, hộp nổi */
+body:is(.m-full,.m-kmix) button:focus-visible,body:is(.m-full,.m-kmix) :is(select,input):focus-visible{box-shadow:0 0 0 2px var(--s-orange)}
+body:is(.m-full,.m-kmix) :is(.tbtn[aria-pressed=true],.lh .bus:not(.b),.lh .sm.vfx.on,#bComp.on,#bBrowser[aria-pressed=true]){background:var(--s-tint)}
+body:is(.m-full,.m-kmix) :is(.colbtn.cur,.lh .zn:not(.lostz)){background:var(--s-tint-on)}
+body:is(.m-full,.m-kmix) :is(.tbtn.runon,.lh .sm[aria-pressed=true],.lh .zn.lostz){background:var(--s-tint-arm)}
+body:is(.m-full,.m-kmix) :is(#lmenu .mi.danger.arm,#fxClear.arm,#cpClear.arm){background:var(--s-tint-bad)}
+body:is(.m-full,.m-kmix) .cellbtn.on{background:var(--s-green);border-color:var(--s-green);color:#fff}
+body:is(.m-full,.m-kmix) :is(#lp,#pick,#dlg,#fx,#cp,#lmenu){background:var(--pop);box-shadow:var(--s-shadow)}
+html.embed #hintbar{display:none!important}   /* S9.4: bản nhúng trong dashboard */
+.lh .l6{display:flex;align-items:center;gap:5px}.lh .l6 select{flex:1;min-width:0}
+.dtabs{display:flex;flex:none;gap:5px;padding:4px 10px;overflow-x:auto}
+.dtabs .dtab{padding:3px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);white-space:nowrap}
+.dtabs .dtab[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+html.embed .lh{gap:3px;padding:4px 7px}   /* S9.4b: hàng lớp gọn hơn để thấy nhiều lớp */
+/* S9.5 — khung thuộc tính (bản nhúng) */
+html.embed body{padding-right:300px;box-sizing:border-box}
+.dprops{position:fixed;top:0;right:0;bottom:0;width:300px;box-sizing:border-box;padding:8px;overflow-y:auto;background:var(--panel);border-left:1px solid var(--border);z-index:1}
+.dpbar{display:flex;gap:4px;margin-bottom:8px}.dpbar button{flex:1;padding:4px 0;border-radius:7px;background:var(--panel2);border:1px solid var(--border)}
+.dpbar button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.dpage{display:flex;flex-direction:column;gap:8px}.dpage[hidden]{display:none}
+.dpage .l3,.dpage .l4,.dpage .l5,.dmaster{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.dslot{display:flex;flex-direction:column;gap:8px}
+html.embed .lh .l3,html.embed .lh .l4,html.embed .lh .l5{display:none}
+html.embed .lh.sel{border-color:var(--gold)}
+/* S9.6 — Browser nằm trong tab Kho */
+.dpage[data-page=browser]{height:calc(100% - 40px)}
+html.embed .dprops #brw{position:static;width:auto;height:auto;flex:1;min-height:0;margin:0;padding:0;border:0;box-shadow:none}
+html.embed .dprops #brw:not([hidden]){display:flex;flex-direction:column}
+html.embed .dprops #brw .bt{flex-wrap:wrap}
+/* S9.7 — hàng nhịp ở đáy (bản nhúng) */
+html.embed #beatRow{flex:none;flex-wrap:wrap;row-gap:4px;border-top:1px solid var(--border)}
+/* S9.8 — dải Help ở đáy khung thuộc tính */
+html.embed .dprops{display:flex;flex-direction:column}
+html.embed .dpage:not([hidden]){flex:1;min-height:0;height:auto;overflow-y:auto}
+.dpbar{flex:none}.dpbar button:last-child{flex:none;width:26px}
+.dhelp{display:flex;flex:none;align-items:flex-start;gap:6px;margin-top:6px;padding:6px;border-top:1px solid var(--border);font-size:12px;line-height:1.35;min-height:34px}
+.dhelp[hidden]{display:none}.dhelp span{flex:1}
+/* S9.9 — màn thấp (1366×768): thanh công cụ và hàng nhịp gọn một dòng, cuộn ngang; nhường chỗ cho các lớp */
+@media (max-height:460px){
+  html.embed :is(#bar,#beatRow){flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:5px;padding-top:3px;padding-bottom:3px;scrollbar-width:thin}
+  html.embed :is(#bar,#beatRow)>*{flex:none}
+  html.embed :is(#bar,#beatRow) :is(button,select,input){padding-top:2px;padding-bottom:2px}
+  html.embed .dtabs{padding-top:2px;padding-bottom:2px}
+  html.embed #status{padding-top:2px;padding-bottom:2px}
+}
+
+/* S9.5b */
+html.embed .dbypass[aria-pressed=true]{background:#d32f2f;border-color:#d32f2f;color:#fff}
+html.embed .drec.on{background:#d32f2f;border-color:#d32f2f;color:#fff}

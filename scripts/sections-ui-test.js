@@ -2,8 +2,10 @@
 // UX.2c (Chromium thật) — gợi ý theo đoạn: KARAOKE không thấy gì (R15); FULL: chọn Kịch Bản, chạy tới đoạn «Phát biểu» thì hiện đúng nút gợi ý (chỉ hiện, KHÔNG tự bấm);
 // bấm nút gợi ý mới chạy lệnh (đúng nút gốc); chọn tay đoạn khác; lệnh không có ở SMIX (FTB) không hiện; «Tắt gợi ý» gọi setSections; hộp Kịch Bản có ô chọn đoạn cho từng lá.
 // Phía "tiến trình chính" dùng đúng Decks + runNext thật (chỉ giả việc phát nhạc/chữ).
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 const { Decks } = require('../main/decks');
 const { runNext } = require('../main/deckrun');
 const S = require('../renderer/sections');

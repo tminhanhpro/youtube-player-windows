@@ -1,8 +1,10 @@
 'use strict';
 // UX.6b (Chromium thật) — công tắc CHUẨN BỊ ⇄ ĐANG DIỄN: KARAOKE không thấy công tắc và không bao giờ có m-live (R15) · FULL: bấm 1 lần vào ĐANG DIỄN (gọi showModeSet true),
 // nút Tầng 1 to hơn (≥ 40 px, chữ ≥ 14 px), Tầng 2 ẩn · lệnh nguy hiểm: bấm thường KHÔNG chạy, giữ đủ 1,5 giây mới chạy · Ctrl+O khi ĐANG DIỄN bị chặn · rời ĐANG DIỄN phải giữ nút.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 (async () => {
   const browser = await chromium.launch(), errors = [];
   async function open(mode, w, h) {

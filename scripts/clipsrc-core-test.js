@@ -24,13 +24,13 @@ assert.deepEqual(K.fieldsFor({ type: 'fx' }), { fit: false, vol: false, loop: fa
 assert.deepEqual(K.fieldsFor({ type: 'tpl' }), { fit: false, vol: false, loop: false, audio: false, key: false, trim: false, comp: true });
 assert.deepEqual(K.fieldsFor(null), { fit: true, vol: true, loop: true, audio: true, key: true, trim: true, comp: true }, 'không rõ loại -> như video (an toàn)');
 
-// bấm chuột: mặc định = soi trước (như cũ); phím tắt: mặc định = GO (như cũ, R2), chỉ đổi khi chọn Lên LED / Cut
-const cases = [[undefined, 'preview', 'take'], ['preview', 'preview', 'take'], ['live', 'live', 'live'], ['cut', 'cut', 'cut'], ['lạ', 'preview', 'take']];
+// bấm chuột: mặc định = soi trước (như cũ); phím tắt: theo đúng lựa chọn của ô (S4.6)
+const cases = [[undefined, 'preview', 'preview'], ['preview', 'preview', 'preview'], ['live', 'live', 'live'], ['cut', 'cut', 'cut'], ['lạ', 'preview', 'preview']];
 for (const [oc, mouse, key] of cases) { assert.equal(K.clickHow({ onClick: oc }), mouse, 'chuột ' + oc); assert.equal(K.keyHow({ onClick: oc }), key, 'phím ' + oc); }
-assert.equal(K.clickHow(null), 'preview'); assert.equal(K.keyHow(null), 'take');
+assert.equal(K.clickHow(null), 'preview'); assert.equal(K.keyHow(null), 'preview');
 // clip cũ qua sanitizeClip (không có onClick) vẫn đi đường cũ
 const old = sanitizeClip({ id: 'kold12', type: 'fx', fxId: 'wave', name: 'a' });
-assert.equal(old.onClick, undefined); assert.equal(K.clickHow(old), 'preview'); assert.equal(K.keyHow(old), 'take');
+assert.equal(old.onClick, undefined); assert.equal(K.clickHow(old), 'preview'); assert.equal(K.keyHow(old), 'preview');
 // mọi kiểu gửi đều là kiểu main hiểu
 const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'main.js'), 'utf8');
 for (const how of ['cut', 'preview', 'live']) assert.ok(main.includes("how === '" + how + "'"), "main.clipTake hiểu '" + how + "'");

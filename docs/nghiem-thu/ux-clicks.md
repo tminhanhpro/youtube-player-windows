@@ -6,8 +6,8 @@
 |---|---|---|---|---|
 | Blackout | 1 | BLACKOUT (hàng ĐANG DIỄN) | 1 (nút «TẮT MÀN HÌNH» ở khung phải) hoặc 2 (LED ▾ → Blackout) |  |
 | Màn chờ | 1 | MÀN CHỜ (hàng ĐANG DIỄN) | 1 (khung phải) hoặc 2 (LED ▾ → Màn chờ) |  |
-| Cut clip | 2 | mở Bàn LED → CUT CLIP (Bàn LED) | 2 (như cũ: Bàn LED cũng phải mở trước) | cần đã soi trước một clip (Preview); khi Bàn LED đã mở sẵn = 1 cú bấm |
-| Fade | 2 | mở Bàn LED → FADE (Bàn LED) | 2 (như cũ: Bàn LED cũng phải mở trước) | cần đã soi trước một clip (Preview); khi Bàn LED đã mở sẵn = 1 cú bấm |
+| Cut clip | 1 | CUT CLIP (Bàn LED) | 1 | cần đã soi trước một clip (Preview); khi Bàn LED đã mở sẵn = 1 cú bấm |
+| Fade | 1 | FADE (Bàn LED) | 1 | cần đã soi trước một clip (Preview); khi Bàn LED đã mở sẵn = 1 cú bấm |
 | Replay | 1 | REPLAY (hàng ĐANG DIỄN) | 2 (LED ▾ → Phát lại…) + bấm trong hộp |  |
 | Cổ vũ | 1 | CỔ VŨ (hàng ĐANG DIỄN) | — |  |
 | Mở Template cưới | 1 | MẪU CƯỚI (hàng ĐANG DIỄN) | 2 (⚙ Bàn LED → Thông tin lễ cưới / Soạn mẫu) |  |

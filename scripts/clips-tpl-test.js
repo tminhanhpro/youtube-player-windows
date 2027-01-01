@@ -10,6 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8
 
 // 1) mã nguồn main.js: đúng chữ ký
 const line = re => { const m = src.match(re); assert.ok(m, 'thiếu: ' + re); return m[0]; };
+const tplAllowed = () => true;   // K15: cổng Free/Pro, bài này kiểm đường của bản Pro
 const tplLedSrc = line(/^function tplLedClip\(clip\) \{.*\}$/m);
 const playableSrc = line(/^function clipPlayable\(clipId\) \{.*\}$/m);
 const fxLedSrc = line(/^function fxLedClip\(clip\) \{.*\}$/m), gridSrc = line(/^function gridLedClip\(c\) \{[\s\S]*?\n\}$/m);   // 19.4: clipTake đi qua gridLedClip (mẫu / nền fx / video-hình)

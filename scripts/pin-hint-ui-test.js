@@ -1,6 +1,7 @@
 'use strict';
 // UX.9c-1 (Chromium thật) — GỢI Ý GHIM MỘT LẦN: lệnh Tầng 2/3 dùng ≥ 8 lần → thanh #pinHintBar · chỉ gợi ý (không tự ghim) · «đã gợi ý» ghi ngay lúc hiện · Ghim ra ngoài / Để sau / Tắt gợi ý ·
 // KARAOKE và ĐANG DIỄN không hiện · đủ 5 nút ghim không gợi ý. Chạy: node scripts/pin-hint-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);

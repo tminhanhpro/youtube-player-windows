@@ -37,6 +37,7 @@ const playTplSrc = src.slice(src.indexOf('function playTpl('), src.indexOf('func
 assert.ok(/templates\.resolved\(tplId\)/.test(playTplSrc) && /uiMode === 'KARAOKE'/.test(playTplSrc) && /mixer\.take\(c, null\)/.test(playTplSrc), 'playTpl: tra mẫu theo id, từ chối ở KARAOKE, lên Bàn LED bằng kiểu FADE');
 assert.ok(!/ctl\.|controller|broadcast\(/.test(playTplSrc), 'playTpl không đụng nhạc/hàng đợi (R11)');
 const settings = { get uiMode() { return mode; } };
+const tplAllowed = () => true;   // K15: cổng Free/Pro, bài này kiểm đường của bản Pro
 const playTpl = eval('(function(){ ' + playTplSrc + '; return playTpl; })()');
 const env = makeEnv({ ctl: {}, soundboard: { get: () => null }, banners: { show: () => true }, checkedLocal: () => null, playSfx: () => false, playTpl });
 dk.setActive(D);

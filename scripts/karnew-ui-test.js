@@ -1,0 +1,32 @@
+'use strict';
+// S9.2a — KARAOKE bố cục mới: 3 cột; tắt thì trở lại cổ điển; FULL không đổi (main giả).
+const path = require('path'), assert = require('assert');
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }), errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  await p.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: async (m, a) => m === 'karNewSet' ? (window.__kar = (window.__kar || []).concat(a[0]), a[0]) : m === 'initial' ? { cats: [], favs: [], search: { results: [] } } : m === 'sungList' ? [{ id: 's1', title: 'Bài đã hát thử', atEpochMs: 1, channel: 'C' }] : null }; });
+  await p.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html'));
+  await p.waitForTimeout(600);
+  await p.evaluate(() => { document.body.classList.remove('m-full', 'm-kmix'); document.body.classList.add('m-karaoke'); });
+  const rects = () => p.evaluate(() => ['section.center>.sbar', '.cbody>.queue', 'aside.right'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+  const before = await rects();
+  const fxShown = () => p.evaluate(() => !document.getElementById('ledFxBtn').hidden);
+  assert.strictEqual(await fxShown(), false, 'cổ điển không có LED FX');
+  await p.click('#modeBtn'); await p.click('#karNewBtn'); await p.click('#modeBtn'); await p.waitForTimeout(200);
+  const [s, q, r] = await rects();
+  await p.screenshot({ path: '/tmp/kar.png' });
+  assert.ok(await p.isVisible('#knSung .sg-row'), 'có dòng ĐÃ HÁT');
+  assert.ok(await p.evaluate(() => { const m = document.getElementById('masterPop').getBoundingClientRect(), a = document.querySelector('aside.right').getBoundingClientRect(); return m.width > 0 && m.left >= a.right && m.right <= innerWidth; }), 'Master ở cột thứ tư');
+  assert.strictEqual(await fxShown(), true, 'bố cục mới có LED FX');
+  assert.ok(s[0] < q[0] && q[0] < r[0], '3 cột trái sang phải');
+  assert.ok(Math.abs(q[2] - r[2]) <= 4, 'cột đều nhau');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.click('#modeBtn'); await p.click('#karNewBtn'); await p.click('#modeBtn'); await p.waitForTimeout(200);
+  assert.ok(await p.isHidden('#masterPop') && await p.isHidden('#knSung'), 'cổ điển không có Master/ĐÃ HÁT');
+  assert.strictEqual(await fxShown(), false);
+  assert.deepStrictEqual(await p.evaluate(() => window.__kar), [true, false], 'báo main khi bật/tắt');
+  assert.deepStrictEqual(await rects(), before, 'tắt = đúng bố cục cổ điển');
+  assert.deepStrictEqual(errors, []);
+  await b.close(); console.log('karnew-ui-test OK');
+})().catch(e => { console.error(e.message); process.exit(1); });

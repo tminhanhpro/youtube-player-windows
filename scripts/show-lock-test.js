@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(roo
 
 // ---- 1) maplock.verdict: ma trận
 {
-  assert.deepEqual([...L.MAP_EDITS], ['ledMapSave', 'ledMapRemove', 'setLedMapActive', 'setLedFit']); assert.equal(L.HOLD_MS, 2000);
+  assert.deepEqual([...L.MAP_EDITS], ['ledMapSave', 'ledMapRemove', 'setLedMapActive', 'setLedFit', 'setLedSize', 'setLedOffset', 'ledFitDisplay']); assert.equal(L.HOLD_MS, 2000);
   assert.ok(Object.isFrozen(L.MAP_EDITS));
   const locked = { reason: 'SHOW_LOCK' };
   for (const m of L.MAP_EDITS) {

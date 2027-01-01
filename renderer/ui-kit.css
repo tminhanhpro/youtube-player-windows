@@ -1,0 +1,43 @@
+/* S1.2: nút dùng chung (cần token từ ui-tokens.css). .is-hover/.is-active/.is-focus chỉ để trang xem thử. */
+.s-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:34px;padding:0 var(--s-4);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg);font:600 var(--s-font) "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.s-btn:hover,.s-btn.is-hover{filter:brightness(1.2)}
+.s-btn:active,.s-btn.is-active{transform:translateY(1px);filter:brightness(.85)}
+.s-btn:focus-visible,.s-btn.is-focus{outline:2px solid var(--s-orange);outline-offset:2px}
+.s-btn:disabled{opacity:.4;cursor:default;filter:none;transform:none}
+.s-btn--primary{background:var(--s-orange);border-color:var(--s-orange);color:#111}
+:root[data-theme=light] .s-btn--primary{color:#fff}
+.s-btn--danger{background:var(--s-red);border-color:var(--s-red);color:#fff}
+.s-btn--icon{width:34px;padding:0}
+.s-btn--tile{min-width:26px;min-height:22px;padding:0 var(--s-1);font-size:var(--s-font-sm);border-radius:6px}
+body.s-kit{overflow:auto;height:auto;padding:var(--s-4)}
+.s-kit .row{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:center;margin-bottom:var(--s-4)}
+/* S1.3: thành phần nhập */
+.s-input{box-sizing:border-box;min-height:34px;padding:0 var(--s-3);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel);color:var(--fg);font:var(--s-font) "Segoe UI",system-ui,sans-serif}
+.s-input:focus-visible,.s-range:focus-visible,.s-check input:focus-visible,.s-tab:focus-visible,.s-chip:focus-visible{outline:2px solid var(--s-orange);outline-offset:2px}
+.s-input:disabled,.s-chip:disabled{opacity:.4;cursor:default}
+.s-check{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--s-font);color:var(--fg);cursor:pointer}
+.s-check input{width:16px;height:16px;margin:0;accent-color:var(--s-orange)}
+.s-slider{display:grid;grid-template-columns:110px minmax(0,1fr) 76px 34px;align-items:center;gap:var(--s-3);width:100%;max-width:460px;color:var(--fg);font-size:var(--s-font)}
+.s-range{width:100%;accent-color:var(--s-orange)}
+.s-num{width:76px;padding:0 var(--s-2);text-align:right}
+.s-tabs{display:inline-flex;gap:var(--s-1);padding:var(--s-1);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel)}
+.s-tab{min-height:28px;padding:0 var(--s-3);border:0;border-radius:6px;background:transparent;color:var(--fg);font:600 var(--s-font-sm) "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.s-tab[aria-selected=true]{background:var(--s-orange);color:#111}
+.s-chip{min-height:28px;padding:0 var(--s-3);border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--fg);font:var(--s-font-sm) "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.s-chip[aria-pressed=true]{border-color:var(--s-orange);color:var(--s-orange)}
+.s-pill{display:inline-block;padding:2px var(--s-2);border-radius:999px;background:var(--s-blue);color:#fff;font:600 var(--s-font-sm) "Segoe UI",system-ui,sans-serif}
+:root[data-theme=light] .s-tab[aria-selected=true]{color:#fff}
+/* S1.5: hộp thoại */
+.s-dlg{box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:var(--s-4);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--pop);color:var(--fg);box-shadow:var(--s-shadow);font:var(--s-font)/1.5 "Segoe UI",system-ui,sans-serif}
+.s-dlg[open]{display:flex;flex-direction:column;gap:var(--s-3)}
+.s-dlg:not(:modal){position:fixed;inset:auto var(--s-4) var(--s-4) auto;margin:0;z-index:9000}
+.s-dlg::backdrop{background:#0009}
+.s-dlg-head{display:flex;align-items:center;gap:var(--s-2)}
+.s-dlg-title{margin:0;font-size:var(--s-font-lg)}
+.s-dlg-head .s-btn{margin-left:auto}
+.s-dlg-body{flex:1 1 auto;min-height:0;overflow:auto;white-space:pre-line}
+.s-dlg-ok{flex:none;width:100%}
+/* S1.6: popover */
+.s-pop{position:fixed;z-index:8500;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--s-3);width:min(360px,calc(100vw - 16px));overflow:auto;padding:var(--s-3);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--pop);color:var(--fg);box-shadow:var(--s-shadow);font:var(--s-font) "Segoe UI",system-ui,sans-serif}
+.s-pop-title{font-weight:600;font-size:var(--s-font-lg)}
+.s-pop-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3);padding-top:var(--s-2);border-top:1px solid var(--border);font-size:var(--s-font-sm)}

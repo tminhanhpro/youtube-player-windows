@@ -54,6 +54,7 @@
   }
   function failText(why) {
     switch (why) {
+      case 'license': return 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.';
       case 'running': return 'Đang ghi hình rồi.';
       case 'busy': return 'Đang bắt đầu ghi, đợi một chút.';
       case 'dir': return 'Không tạo được thư mục lưu video.';
@@ -172,7 +173,7 @@
         if (old.id && !(res && res.removed) && oldBytes > 0) r.parts.push({ file: oldFile, bytes: oldBytes });
         r.seg = g2;                                           // từ giờ đoạn mới là đoạn hiện tại (hỏng thì finish dừng đúng nó)
         if (old.failed) { g2.failed = true; g2.open(); finish(r, 'write'); return; }
-        const s = await call('recStart', [{ ext: r.ext }]);
+        const s = await call('recStart', [{ ext: r.ext, cont: true }]);
         if (!s || s.ok !== true) { g2.failed = true; g2.open(); finish(r, 'cut'); return; }
         g2.id = s.id; g2.file = s.file; g2.open();
         r.segs++;

@@ -120,7 +120,13 @@ function renderList() {
     b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('sel', on);
     b.appendChild(el('i')); b.appendChild(el('span', '', (isLocked(z.id) ? '🔒 ' : '') + z.name)); b.appendChild(el('small', '', z.w + '×' + z.h));
     b.addEventListener('click', ev => (ev.shiftKey ? toggleGroup(z.id) : select(z.id, false)));
-    box.appendChild(b);
+    const row = el('div', 'zrow'), i = d.zones.indexOf(z); row.appendChild(b);
+    for (const [act, text, tip, off] of [['lock', isLocked(z.id) ? '🔒' : '🔓', 'Khoá / mở khoá vùng', false], ['eye', '👁', 'Ẩn / hiện vùng khi soạn (không lưu)', false], ['up', '▲', 'Đưa vùng lên trên', i === 0], ['down', '▼', 'Đưa vùng xuống dưới', i === d.zones.length - 1]]) {
+      const x = el('button', 'zmini nav', text); x.type = 'button'; x.dataset.act = act; x.title = tip; x.setAttribute('aria-label', tip + ': ' + z.name); x.disabled = off;
+      x.addEventListener('click', () => { if (act === 'lock') { select(z.id, false); toggleLock(); } else if (act === 'up') moveZone(z.id, -1); else if (act === 'down') moveZone(z.id, 1); else box.dispatchEvent(new CustomEvent('zeye', { detail: z.id })); });
+      row.appendChild(x);
+    }
+    box.appendChild(row);
   }
   $('zAdd').disabled = d.zones.length >= C.MAX_ZONES;
 }
@@ -205,6 +211,23 @@ function placeZone(z) {
   const sh = C.shapeOf(z), shp = e.querySelector('.shp'); e.classList.toggle('shaped', sh !== 'rect'); if (shp) shp.style.clipPath = window.sledZoneShape.clipPath(sh);
   const lb = e.firstChild; lb.textContent = (isLocked(z.id) ? '🔒 ' : '') + z.name; const sm = el('small', '', z.x + ',' + z.y + ' · ' + z.w + '×' + z.h); lb.appendChild(sm);
   e.setAttribute('aria-label', (isLocked(z.id) ? 'khoá, ' : '') + z.name + ': x ' + z.x + ', y ' + z.y + ', ' + z.w + ' × ' + z.h);
+  stackLabels();
+}
+/** Nhãn hai vùng đụng nhau (vd «Toàn màn» và «Vùng 2» cùng góc trên-trái): nhãn của vùng đứng sau lùi xuống dưới nhãn trước. */
+function stackLabels() {
+  const used = [], range = document.createRange();
+  for (const z of S.draft.zones) {
+    const e = $('cvs').querySelector('.zn[data-id="' + z.id + '"]'); if (!e || e.style.visibility === 'hidden') continue;
+    const lb = e.firstChild; lb.style.top = '';
+    const box = lb.getBoundingClientRect(); range.selectNodeContents(lb);
+    const right = Math.min(range.getBoundingClientRect().right, box.right);
+    let y = box.top, hit;
+    const dots = [...$('cvs').querySelectorAll('.hd')].filter(h => h.parentNode !== e).map(h => h.getBoundingClientRect());   // chấm đổi cỡ của vùng khác cũng không được che chữ
+    const busy = used.concat(dots);
+    while ((hit = busy.find(u => box.left < u.right && right > u.left && y < u.bottom && y + box.height > u.top))) y = hit.bottom + 1;
+    if (y > box.top) lb.style.top = (2 + y - box.top) + 'px';
+    used.push({ left: box.left, right, top: y, bottom: y + box.height });
+  }
 }
 /** Chọn vùng. focusNode: đưa phím vào đúng vùng (mũi tên dời vùng ngay); dựng lại các phần tử nên phải đặt focus lại sau khi dựng. */
 function select(id, focusNode) {
@@ -277,7 +300,7 @@ function onMove(ev) {
   const thr = 6 / S.k;
   if (d.mode === 'group') {   // dời cả nhóm: khung bao hít lưới/mép, cả nhóm đi cùng một độ dời
     const bb = C.bbox(d.zs0, d.ids); let r = C.moveZone(bb, dx, dy, size);
-    if (!ev.altKey) { if (S.grid && !S.cabOn) r = C.gridSnapMove(r, S.grid, size); r = C.clampZone(C.snapMove(r, C.snapTargets(d.zs0.filter(q => !d.ids.includes(q.id)), '', size), thr), size); if (S.cabOn) r = CB.snapMove(r, S.cab.cabin, size); }
+    if (!ev.altKey && !S.noSnap) { if (S.grid && !S.cabOn) r = C.gridSnapMove(r, S.grid, size); r = C.clampZone(C.snapMove(r, C.snapTargets(d.zs0.filter(q => !d.ids.includes(q.id)), '', size), thr), size); if (S.cabOn) r = CB.snapMove(r, S.cab.cabin, size); }
     d.moved = r.x !== bb.x || r.y !== bb.y;
     S.draft.zones = C.moveGroup(d.zs0, d.ids, r.x - bb.x, r.y - bb.y, size);
     for (const q of S.draft.zones) if (d.ids.includes(q.id)) placeZone(q);
@@ -285,8 +308,8 @@ function onMove(ev) {
   }
   const tg = C.snapTargets(S.draft.zones, d.id, size);
   let r;
-  if (d.mode === 'move') { r = C.moveZone(d.z0, dx, dy, size); if (!ev.altKey) { if (S.grid && !S.cabOn) r = C.gridSnapMove(r, S.grid, size); r = C.clampZone(C.snapMove(r, tg, thr), size); if (S.cabOn) r = CB.snapMove(r, S.cab.cabin, size); } }
-  else { r = C.resizeZone(d.z0, d.mode, dx, dy, size); if (!ev.altKey) { if (S.grid && !S.cabOn) r = C.gridSnapResize(r, d.mode, S.grid, size); r = C.snapResize(r, d.mode, tg, thr, size); if (S.cabOn) r = CB.snapResize(r, d.mode, S.cab.cabin, size, C.MIN_ZONE); } }
+  if (d.mode === 'move') { r = C.moveZone(d.z0, dx, dy, size); if (!ev.altKey && !S.noSnap) { if (S.grid && !S.cabOn) r = C.gridSnapMove(r, S.grid, size); r = C.clampZone(C.snapMove(r, tg, thr), size); if (S.cabOn) r = CB.snapMove(r, S.cab.cabin, size); } }
+  else { r = C.resizeZone(d.z0, d.mode, dx, dy, size); if (!ev.altKey && !S.noSnap) { if (S.grid && !S.cabOn) r = C.gridSnapResize(r, d.mode, S.grid, size); r = C.snapResize(r, d.mode, tg, thr, size); if (S.cabOn) r = CB.snapResize(r, d.mode, S.cab.cabin, size, C.MIN_ZONE); } }
   if (r.x !== d.z0.x || r.y !== d.z0.y || r.w !== d.z0.w || r.h !== d.z0.h) d.moved = true;
   setZone(d.id, r);
 }
@@ -363,6 +386,12 @@ function canvasChange0(w, h) {
   if (r.canvas.w !== Math.round(Number(w)) || r.canvas.h !== Math.round(Number(h))) say('Cỡ đã được giới hạn về ' + r.canvas.w + ' × ' + r.canvas.h + '.');
 }
 
+function moveZone0(id, dir) {
+  const a = S.draft && S.draft.zones; if (!a) return;
+  const i = a.findIndex(z => z.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]]; renderList(); layout(true); touch();
+}
+const moveZone = hist(moveZone0);
 const commitField = hist(commitField0), addZone = hist(addZone0), fullZone = hist(fullZone0), quickSplit = hist(quickSplit0), canvasChange = hist(canvasChange0);
 // ---------------------------------------------------------------- U7.5 Cabin LED & raster
 // Cabin + số cột × hàng nhớ theo MÁY (localStorage), không vào cấu hình/dự án; «Áp dụng cabin» chỉ là công cụ soạn (như lưới), không lưu.
@@ -428,7 +457,7 @@ function calSpotRect() {
   const b = zs.length ? C.bbox(S.draft.zones, ids) : null;
   return b ? { ...b, shape: 'rect' } : null;
 }
-const calPayload = () => ({ layers: TP.CALIB_IDS.filter(id => S.cal.layers.has(id)), num: S.cal.num, spot: S.cal.spot ? calSpotRect() : null });   // luôn theo thứ tự vẽ cố định
+const calPayload = () => ({ layers: TP.CALIB_IDS.filter(id => S.cal.layers.has(id)), num: S.cal.num, spot: S.cal.spot ? calSpotRect() : null, ...(S.cal.frames && S.draft ? { zones: S.draft.zones.map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, shape: C.shapeOf(z), name: z.name })) } : {}) });   // luôn theo thứ tự vẽ cố định
 /** Cảnh báo khi toạ độ vùng soi có thể lệch hình đang chiếu (canvas bản nháp ≠ canvas đang dùng, hoặc canvas Tự động). */
 function calWarnText() {
   if (!S.cal.spot || !S.draft || !S.info) return '';
@@ -443,7 +472,8 @@ function calRender() {
   $('calNum').value = c.num; $('calNum').disabled = !c.layers.has('cabnum');
   $('calSpot').setAttribute('aria-pressed', String(c.spot)); $('calSpot').disabled = !S.draft;
   $('calShow').setAttribute('aria-pressed', String(c.on)); $('calShow').textContent = c.on ? 'Đang chiếu (bấm để dừng)' : 'Chiếu lên màn LED';
-  $('calClear').disabled = !n && !c.spot;
+  $('calClear').disabled = !n && !c.spot && !c.frames;
+  const fr = document.getElementById('zFrames'); if (fr) fr.checked = !!c.frames;
   const w = calWarnText(), info = $('calInfo');
   info.textContent = (n ? n + ' lớp đang bật' : 'Chưa bật lớp nào') + (c.spot ? ' · Soi vùng' : '') + (c.on ? ' · đang chiếu lên màn LED' : '') + (c.live ? ' · ĐANG DIỄN: không chiếu mẫu được' : '') + (w ? ' — ' + w : '');
   info.classList.toggle('bad', !!w || c.live);
@@ -469,7 +499,7 @@ async function calShowToggle() {
 async function calPull(first) {
   let g = null; try { g = await bridge.call('getLedCalib'); } catch (e) { /* bỏ qua */ }
   if (g && typeof g === 'object') {
-    if (first) { const k = TP.normCalib(g.calib); if (k) { S.cal.layers = new Set(k.layers); S.cal.num = k.num; } S.cal.sent = JSON.stringify(calPayload()); }
+    if (first) { const k = TP.normCalib(g.calib); if (k) { S.cal.layers = new Set(k.layers); S.cal.num = k.num; S.cal.frames = !!k.zones; } S.cal.sent = JSON.stringify(calPayload()); }
     S.cal.on = g.on === true; S.cal.live = g.live === true;
   }
   calRender();
@@ -484,7 +514,7 @@ function calInit() {
   for (const n of TP.NUM_STYLES) { const o = el('option', '', n.name); o.value = n.id; $('calNum').appendChild(o); }
   $('calNum').addEventListener('change', () => { S.cal.num = TP.NUM_IDS.includes($('calNum').value) ? $('calNum').value : 'seq'; calSync(); });
   $('calSpot').addEventListener('click', () => { S.cal.spot = !S.cal.spot; calSync(); say(S.cal.spot ? 'Soi vùng: chỉ vùng đang chọn sáng trên màn LED (bấm «Chiếu lên màn LED» để xem).' : 'Đã tắt Soi vùng.'); });
-  $('calClear').addEventListener('click', () => { S.cal.layers.clear(); S.cal.spot = false; calSync(); say('Đã tắt hết lớp hiệu chuẩn.'); });
+  $('calClear').addEventListener('click', () => { S.cal.layers.clear(); S.cal.spot = false; S.cal.frames = false; calSync(); say('Đã tắt hết lớp hiệu chuẩn.'); });
   $('calShow').addEventListener('click', calShowToggle);
   calPull(true);   // theo trạng thái đang có ở main (mở lại cửa sổ Map LED khi lớp vẫn đang bật)
   window.addEventListener('focus', () => calPull(false));   // quay lại cửa sổ: cập nhật «đang chiếu» / «ĐANG DIỄN» (có thể đã đổi ở cửa sổ chính)
@@ -549,7 +579,7 @@ function endMarq(ev, cancel) {
 }
 $('cvs').addEventListener('pointerdown', ev => {
   if (ev.target !== $('cvs') || ev.button !== 0 || !S.draft) return;
-  if (!ev.shiftKey) { if (S.group.size) select(S.sel, false); return; }   // bấm nền: về chọn một vùng
+  if (!ev.shiftKey && !S.lasso) { if (S.group.size) select(S.sel, false); return; }   // bấm nền: về chọn một vùng
   ev.preventDefault();
   const [x, y] = marqPoint(ev), node = el('div'); node.id = 'mq'; $('box').appendChild(node);
   S.marq = { x0: x, y0: y, x1: x, y1: y, base: selIds(), pid: ev.pointerId, node };
@@ -574,7 +604,7 @@ async function save(asNew) {
   try { r = await bridge.call('ledMapSave', [draft]); } catch (e) { r = null; }
   S.busy = false;
   if (!r || r.error) {
-    say(r && r.error === 'SHOW_LOCK' ? LOCK_MSG : r && r.error === 'FULL' ? 'Đã đủ ' + C.MAX_MAPS + ' cấu hình. Hãy xoá bớt một cấu hình rồi lưu lại.' : 'Không lưu được cấu hình (dữ liệu không hợp lệ).', true);
+    say(r && r.error === 'LICENSE' ? PRO_MSG : r && r.error === 'SHOW_LOCK' ? LOCK_MSG : r && r.error === 'FULL' ? 'Đã đủ ' + C.MAX_MAPS + ' cấu hình. Hãy xoá bớt một cấu hình rồi lưu lại.' : 'Không lưu được cấu hình (dữ liệu không hợp lệ).', true);
     if (r) absorb(r); renderBar(); return null;
   }
   absorb(r);
@@ -608,12 +638,13 @@ async function useMap() {
   S.busy = true; renderBar();
   let r = null; try { r = await bridge.call('setLedMapActive', [id]); } catch (e) { r = null; }
   S.busy = false;
-  if (!r || r.error) { say(r && r.error === 'SHOW_LOCK' ? LOCK_MSG : 'Không đổi được cấu hình đang dùng.', true); if (r) absorb(r); renderBar(); return; }
+  if (!r || r.error) { say(r && r.error === 'LICENSE' ? PRO_MSG : r && r.error === 'SHOW_LOCK' ? LOCK_MSG : 'Không đổi được cấu hình đang dùng.', true); if (r) absorb(r); renderBar(); return; }
   absorb(r); renderBar(); say('Màn LED đang dùng "' + S.draft.name + '".');
 }
 
 // ---------------------------------------------------------------- U7.7: xuất / nhập sơ đồ
-const XP_ERR = { BAD_MAP: 'Cấu hình không hợp lệ.', BAD_PNG: 'Không tạo được ảnh PNG.', SIZE: 'Ảnh PNG không đúng cỡ canvas.', TOO_BIG: 'File quá lớn.', WRITE: 'Không ghi được file (kiểm tra ổ đĩa/quyền ghi).', READ: 'Không đọc được file.',
+const PRO_MSG = 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.';
+const XP_ERR = { LICENSE: PRO_MSG, BAD_MAP: 'Cấu hình không hợp lệ.', BAD_PNG: 'Không tạo được ảnh PNG.', SIZE: 'Ảnh PNG không đúng cỡ canvas.', TOO_BIG: 'File quá lớn.', WRITE: 'Không ghi được file (kiểm tra ổ đĩa/quyền ghi).', READ: 'Không đọc được file.',
   BAD_JSON: 'File không phải JSON hợp lệ.', NOT_MAP: 'File này không phải sơ đồ Map LED.', IS_PROJECT: 'Đây là file dự án (.ytp.json): dùng nút «Mở» dự án, không nhập ở đây.', VERSION: 'File sơ đồ từ phiên bản khác, chưa đọc được.' };
 const xpMap = () => { const d = C.draftOf(S.draft); d.name = C.cleanName(d.name, 'Cấu hình'); return d; };
 function xpBusy(on) { S.busy = on; renderBar(); for (const id of ['xpPng', 'xpJson', 'xpImp']) $(id).disabled = on || (id !== 'xpImp' && !S.draft); }
@@ -623,9 +654,9 @@ async function xpRun(fn) {
   try { r = await fn(); } catch (e) { r = { ok: false, reason: 'WRITE' }; }
   xpBusy(false); return r;
 }
-async function xpExport(kind) {
-  if (!S.draft) return;
-  const m = xpMap();
+async function xpExport(kind, src) {
+  if (!src && !S.draft) return;
+  const m = src || xpMap();
   const r = await xpRun(async () => {
     if (kind === 'json') return bridge.call('ledMapExportJson', [m]);
     const plan = { name: m.name, w: m.canvas.w, h: m.canvas.h, rows: m.zones.map((z, i) => ({ n: i + 1, name: z.name, x: z.x, y: z.y, w: z.w, h: z.h, shape: z.shape || 'rect' })) };
@@ -881,7 +912,7 @@ function liveInit() {
   pull(); window.addEventListener('focus', pull);
 }
 // U15.4b-b: TV 2 — nguồn + màn hình. Chỉ hỏi main khi người dùng mở khối (không gọi lệnh nào lúc mở cửa sổ).
-const TV2_ERR = { SOURCE: 'Nguồn không hợp lệ (Map có thể vừa bị xoá).', DISPLAY: 'Màn hình này không còn trống.', EMPTY: 'Không có gì để đổi.' };
+const TV2_ERR = { LICENSE: 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.', SOURCE: 'Nguồn không hợp lệ (Map có thể vừa bị xoá).', DISPLAY: 'Màn hình này không còn trống.', EMPTY: 'Không có gì để đổi.' };
 function tv2Render(i) {
   const src = $('tv2Src'), dsp = $('tv2Disp'); src.textContent = ''; dsp.textContent = '';
   for (const s of i.sources) { const o = el('option', '', s.name); o.value = s.id; src.appendChild(o); }

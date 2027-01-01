@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const T = require('../main/templates');
 const G = require('./tpl-gen');   // U12.5: 12 mẫu do bộ sinh tạo (renderer/templates/<occasion>-<layout>-<palette>-<motif>.json)
 
-const ROOT = path.join(__dirname, '..', 'renderer'), SHOTS = path.join(__dirname, '..', 'docs', 'nghiem-thu');
+const ROOT = path.join(__dirname, '..', 'renderer'), SHOTS = path.join(require('os').tmpdir(), 'sled-nghiem-thu');
 const GEN = [...G.TRIAL, ...Object.values(G.LOTS).flat()].map(r => [r.occasion, r.layout, r.palette, r.motif].join('-'));   // 12 mẫu thử + các lô (U12.6: lô 1 = 20 mẫu)
 const IDS = [...GEN, 'vuquy-do-hy', 'tan-hon-vang', 'chao-mung-quy-khach', 'an-hoi-hong', 'dam-ngo-ruou-vang', 'dinh-hon-xanh-ngoc', 'gia-tien-nau-do', 'thanh-hon-xanh-navy', 'sinh-nhat-hong-kem', 'thoi-noi-xanh-nang', 'cam-on-do-vang'];
 const GROUPS = { 'vuquy-do-hy': 'Vu Quy', 'tan-hon-vang': 'Tân Hôn', 'chao-mung-quy-khach': 'Chào mừng', 'an-hoi-hong': 'Ăn Hỏi', 'dam-ngo-ruou-vang': 'Đạm Ngõ', 'dinh-hon-xanh-ngoc': 'Đính Hôn', 'gia-tien-nau-do': 'Gia Tiên', 'thanh-hon-xanh-navy': 'Thành Hôn', 'sinh-nhat-hong-kem': 'Sinh nhật', 'thoi-noi-xanh-nang': 'Thôi nôi', 'cam-on-do-vang': 'Cảm ơn' };

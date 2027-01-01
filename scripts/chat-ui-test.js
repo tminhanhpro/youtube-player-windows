@@ -2,6 +2,7 @@
 // U19.2c (Chromium thật) — hộp Chat với điện thoại ở cửa sổ chính (FULL/SMIX): nút trong ngăn CHUẨN BỊ, mở/đóng (nút ✕, Esc, bấm lại), tin từ điện thoại
 // hiện bằng textContent (chèn HTML không chạy), huy hiệu chưa đọc ở nút CHUẨN BỊ + mục Chat, mở hộp → báo đã đọc, gửi bằng Enter/nút Gửi, quá nhanh thì báo và giữ chữ,
 // tin trùng không hiện hai lần, báo «xoá sạch» thì hộp trống, phím trong ô nhập không lọt ra phím tắt, lệnh `chat` trong sổ lệnh, KARAOKE không có gì (R15), không lỗi JS.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 (async () => {

@@ -139,8 +139,15 @@
         const z = ZSH(); spot = { x: v[0], y: v[1], w: v[2], h: v[3], shape: z ? z.normShape(q.shape) : 'rect' };
       }
     }
-    if (!layers.length && !spot) return null;
-    return { layers, num, spot };
+    // S10.2: khung các vùng (tên + cỡ) chiếu lên LED để căn
+    const zones = (Array.isArray(c.zones) ? c.zones.slice(0, 64) : []).map(r => {
+      if (!r || typeof r !== 'object') return null;
+      const v = [r.x, r.y, r.w, r.h].map(a => Math.round(Number(a)));
+      if (!v.every(Number.isFinite) || v[2] < 1 || v[3] < 1 || !v.every(a => Math.abs(a) <= SPOT_LIM)) return null;
+      const z = ZSH(); return { x: v[0], y: v[1], w: v[2], h: v[3], shape: z ? z.normShape(r.shape) : 'rect', name: String(r.name || '').slice(0, 30) };
+    }).filter(Boolean);
+    if (!layers.length && !spot && !zones.length) return null;
+    return { layers, num, spot, ...(zones.length ? { zones } : {}) };
   }
   function drawCalib(ctx, w, h, o) {
     const on = new Set(o.calib.layers), cab = o.cab, g = cabGrid(w, h, cab), m = Math.min(w, h);
@@ -175,6 +182,19 @@
     }
     if (on.has('edge1')) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, 1); ctx.fillRect(0, h - 1, w, 1); ctx.fillRect(0, 0, 1, h); ctx.fillRect(w - 1, 0, 1, h); }
   }
+  /** S10.2: viền từng vùng + nhãn «tên · rộng×cao». */
+  function drawZones(ctx, zones) {
+    const sh = ZSH();
+    for (const r of zones) {
+      ctx.save(); ctx.strokeStyle = '#29b6f6'; ctx.lineWidth = 2;
+      if (sh) sh.tracePath(ctx, r.shape, r.x + 1, r.y + 1, Math.max(1, r.w - 2), Math.max(1, r.h - 2)); else { ctx.beginPath(); ctx.rect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
+      ctx.stroke();
+      const fs = Math.max(8, Math.min(28, Math.floor(Math.min(r.w, r.h) / 8)));
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 ' + fs + 'px "Segoe UI",system-ui,sans-serif';
+      ctx.fillText(r.name + ' · ' + r.w + '×' + r.h, r.x + r.w / 2, r.y + r.h / 2);
+      ctx.restore();
+    }
+  }
   /** Soi vùng: giữ lại nội dung ĐÃ VẼ chỉ trong hình của vùng, ngoài vùng đen (dùng được cả với putImageData của ô cờ). */
   function maskSpot(ctx, w, h, sp) {
     const z = ZSH(); ctx.save();
@@ -193,7 +213,9 @@
     if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = false;
     const calib = normCalib(o.calib);
     if (!calib) { drawBase(ctx, w, h, pattern, o); return { pattern, w, h }; }
-    if (calib.layers.length) drawCalib(ctx, w, h, { ...o, calib }); else drawBase(ctx, w, h, pattern, o);
+    if (calib.layers.length) drawCalib(ctx, w, h, { ...o, calib });
+    else if (calib.zones && !calib.spot) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); } else drawBase(ctx, w, h, pattern, o);
+    if (calib.zones) drawZones(ctx, calib.zones);
     if (calib.spot) maskSpot(ctx, w, h, calib.spot);
     return { pattern, w, h, calib };
   }

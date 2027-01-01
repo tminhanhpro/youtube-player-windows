@@ -1,4 +1,5 @@
 'use strict';
+require('./_mapled-tab');
 // U15.4b-b (giao diện) — khối «TV 2» trong tab Output của Map LED: Chromium thật + "main" giả dùng ĐÚNG main/tv2conf.js.
 // Kiểm: mở cửa sổ KHÔNG gọi lệnh TV 2 nào · mở khối mới hỏi tv2Get · danh sách nguồn (Program + Map) và màn trống · đổi nguồn/màn gọi tv2Set đúng ·
 // «Hỏi khi mở» = quên màn · không có màn trống thì khoá ô + báo · Khóa show chặn đổi · lỗi từ main hiện rõ, không ném lỗi.

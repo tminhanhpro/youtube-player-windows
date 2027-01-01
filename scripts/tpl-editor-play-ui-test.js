@@ -15,7 +15,7 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   page.on('pageerror', e => errors.push(String(e))); page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   await page.exposeFunction('__main', async (m, a) => { switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); default: throw new Error('lệnh không được phép: ' + m); } });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250); if (id) { await page.locator('#list .item[data-id="' + id + '"]').click(); await page.waitForTimeout(300); } };
+  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250); if (id) { await page.locator('#list .item[data-id="' + id + '"]').click(); await page.waitForTimeout(300); } };
   const wait = ms => page.waitForTimeout(ms);
   const cur = () => page.evaluate(() => S.scene), playing = () => page.evaluate(() => !!S.play);
   const dis = id => page.locator('#' + id).isDisabled(), status = () => page.locator('#status').textContent();
@@ -37,18 +37,20 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   await page.locator('.stab').nth(0).click(); await wait(100);
   assert.deepEqual(await page.evaluate(() => S.draft.scenes.map(s => s.ms)), [3000, 1500, 1500]);
   const before = await scenes(), dirtyBefore = await page.evaluate(() => S.dirty);
-  await page.evaluate(() => { S.timeScale = 0.1; });
+  await page.evaluate(() => { S.timeScale = 0.2; });   // U22.1: ×0,2 để máy 1 nhân không trễ quá dung sai 90 ms
   assert.equal(await dis('sPlay'), false); await page.locator('#sPlay').click();
   assert.equal(await playing(), true); assert.equal(await page.locator('#sPlay').textContent(), '■ Dừng'); assert.equal(await page.locator('#sPlay').getAttribute('aria-pressed'), 'true'); assert.ok(await page.evaluate(() => document.body.classList.contains('playing')));
   assert.ok(/Đang phát thử · cảnh 1\/3/.test(await status()), await status());
-  const seq = await record(1300);
+  const seq = await record(2600);
   const order = seq.map(x => x.i); console.log('   dãy cảnh đã phát:', JSON.stringify(seq));
   assert.deepEqual(order.slice(0, 6), [0, 1, 2, 0, 1, 2], 'phát lần lượt 1 -> 2 -> 3 rồi tự lặp về 1');
-  // thời gian giữa các lần đổi: 300 (cảnh 1) rồi 150 (cảnh 2) rồi 150 (cảnh 3) ± dung sai
-  const gap = k => seq[k + 1].t - seq[k].t;
-  assert.ok(Math.abs(gap(0) - 300) < 90, 'cảnh 1 hiện ~300 ms (3 giây ×0,1): ' + gap(0)); assert.ok(Math.abs(gap(1) - 150) < 90, 'cảnh 2 ~150 ms: ' + gap(1)); assert.ok(Math.abs(gap(2) - 150) < 90, 'cảnh 3 ~150 ms: ' + gap(2));
+  // thời gian giữa các lần đổi: 600 (cảnh 1) rồi 300 (cảnh 2) rồi 300 (cảnh 3) ± dung sai
+  const gap = k => seq[k + 4].t - seq[k + 3].t;   // S11.8: đo ở vòng lặp thứ 2 (vòng đầu bị hụt vì bấm giờ sau khi đã bấm Phát thử)
+  assert.ok(Math.abs(gap(0) - 600) < 90, 'cảnh 1 hiện ~600 ms (3 giây ×0,2): ' + gap(0)); assert.ok(Math.abs(gap(1) - 300) < 90, 'cảnh 2 ~300 ms: ' + gap(1)); assert.ok(Math.abs(gap(2) - 300) < 90, 'cảnh 3 ~300 ms: ' + gap(2));
   assert.ok(gap(0) > gap(1) + 60, 'cảnh 1 (3 giây) hiện lâu hơn cảnh 2 (1,5 giây)');
-  assert.equal(await onNow(), await cur(), 'khung xem luôn đúng cảnh đang phát'); assert.equal(await page.locator('#scenes .stab[aria-selected=true]').getAttribute('data-scene'), String(await cur()), 'tab sáng theo cảnh đang phát');
+  // U22.1: đọc cảnh, khung xem, tab trong CÙNG một lần (đọc rời thì cảnh có thể đổi giữa hai lần đọc)
+  const at = await page.evaluate(() => ({ cur: S.scene, on: [...tp.stage.children].findIndex(n => n.classList.contains('on')), tab: document.querySelector('#scenes .stab[aria-selected=true]').getAttribute('data-scene') }));
+  assert.equal(at.on, at.cur, 'khung xem luôn đúng cảnh đang phát'); assert.equal(at.tab, String(at.cur), 'tab sáng theo cảnh đang phát');
   console.log('16.8c phát thử: đúng thứ tự, đúng thời gian từng cảnh, hết cảnh cuối tự lặp về cảnh đầu, tab + khung xem theo: đạt');
 
   // 2) lúc phát: khoá sửa
@@ -62,7 +64,7 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   // 3) Esc dừng, ở nguyên cảnh hiện tại, cảnh không bị trôi tiếp
   await page.keyboard.press('Escape'); await wait(30);
   const stopAt = await cur(); assert.equal(await playing(), false); assert.equal(await page.locator('#sPlay').textContent(), '▶ Phát thử'); assert.ok(!(await page.evaluate(() => document.body.classList.contains('playing'))));
-  assert.ok(/Đã dừng phát thử ở cảnh \d\/3/.test(await status()), await status()); await wait(700); assert.equal(await cur(), stopAt, 'dừng rồi thì không đổi cảnh nữa'); assert.equal(await onNow(), stopAt);
+  assert.ok(/Đã dừng phát thử ở cảnh \d\/3/.test(await status()), await status()); await wait(900); assert.equal(await cur(), stopAt, 'dừng rồi thì không đổi cảnh nữa'); assert.equal(await onNow(), stopAt);
   assert.equal(await scenes(), before, 'phát thử không làm đổi bản nháp'); assert.equal(await page.evaluate(() => S.dirty), dirtyBefore, 'phát thử không đổi nhãn "đã sửa"');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('sAdd').closest('.grp')).pointerEvents), 'auto', 'hết khoá');
   console.log('16.8c Esc dừng đúng chỗ, không trôi tiếp, không đổi nhãn đã sửa, nút mở khoá lại: đạt');

@@ -3,6 +3,7 @@
 // Kiểm: KARAOKE không thấy thanh (R1) và không hỏi projectState định kỳ; FULL/SMIX thấy; tên + dấu * theo projectState; sự kiện project-state cập nhật ngay;
 // Mới/Lưu/Mở gọi đúng projectNew/projectSave/projectOpen (không tham số), dùng state main trả kèm để đổi dấu * ngay; thông báo đúng (Đã tạo dự án mới…, huỷ = im lặng);
 // bấm dồn khi đang chạy chỉ gọi một lệnh; Ctrl+S/Ctrl+O vẫn chạy; tên dài bị cắt mà không đẩy nút ra ngoài; không lỗi JS.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

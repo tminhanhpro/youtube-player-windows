@@ -1,6 +1,7 @@
 'use strict';
 // UX.7 (Chromium thật) — hộp «Kiểm tra trước khi diễn»: mở từ ngăn CHUẨN BỊ, có dòng ỔN/CHÚ Ý/LỖI kèm nút Sửa, Esc đóng, KIỂM LẠI chạy lại,
 // tự kiểm một lần mỗi ngày khi Mở LED (tắt được), KARAOKE không có nút (R15). Chạy: node scripts/preflight-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);

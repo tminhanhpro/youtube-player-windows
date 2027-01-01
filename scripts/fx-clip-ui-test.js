@@ -115,7 +115,7 @@ const FX = require('../renderer/fx-gen');
   await page.keyboard.press('Escape'); await wait(60);
 
   // 6) tab đầy -> báo, không mở hộp
-  for (let i = 0; i < 12; i++) if (!clips.list().tabs[0].slots[i]) clips.clipSet(tab, i, { type: 'fx', fxId: 'grid' }); await push(); await wait(100);
+  for (let i = 0; i < 16; i++) if (!clips.list().tabs[0].slots[i]) clips.clipSet(tab, i, { type: 'fx', fxId: 'grid' }); await push(); await wait(100);
   await page.locator('#clipFxAdd').click(); await wait(150);
   assert.equal(await vis('#modal .dlg'), false, 'tab đầy: không mở hộp'); assert.ok(/đã đầy/.test(await toast()), await toast());
 

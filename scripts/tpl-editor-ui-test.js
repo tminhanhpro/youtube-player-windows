@@ -8,7 +8,7 @@ const { Templates } = require('../main/templates');
 
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
 const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ngay: '2026-12-20' };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font đọc danh sách font nạp từ máy (chỉ đọc)
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font đọc danh sách font nạp từ máy (chỉ đọc)
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (được ' + a + ', mong ' + b + ')');
 
 (async () => {
@@ -31,13 +31,13 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
     });
     await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
     await page.goto(edUrl);
-    await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+    await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
     return page;
   }
 
   const page = await openEditor(1280, 780), wait = ms => page.waitForTimeout(ms);
   const rectOf = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 }; }, sel);
-  const pressed = () => page.evaluate(() => [...document.querySelectorAll('#layers .item[aria-pressed=true]')].map(b => b.dataset.id));
+  const pressed = () => page.evaluate(() => [...document.querySelectorAll('#lbox .item[aria-pressed=true]')].map(b => b.dataset.id));
   const selVisible = () => page.locator('#sel').isVisible();
   const stageText = () => page.evaluate(() => document.querySelector('#stage .tp-stage').textContent);
 
@@ -51,8 +51,8 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   assert.equal(await page.locator('#scenes .stab').count(), vq.scenes.length, 'một tab cho mỗi cảnh');
   assert.equal(await page.locator('#scenes .stab[aria-selected=true]').count(), 1);
   const n1 = vq.scenes[0].layers.length;
-  assert.equal(await page.locator('#layers .item').count(), n1, 'danh sách lớp = số lớp của cảnh 1');
-  assert.equal(await page.locator('#layers .item').first().getAttribute('data-id'), vq.scenes[0].layers[n1 - 1].id, 'lớp trên cùng đứng đầu danh sách');
+  assert.equal(await page.locator('#lbox .item').count(), n1, 'danh sách lớp = số lớp của cảnh 1');
+  assert.equal(await page.locator('#lbox .item').first().getAttribute('data-id'), vq.scenes[0].layers[n1 - 1].id, 'lớp trên cùng đứng đầu danh sách');
   assert.equal(await page.locator('#stage .tp-stage .tp-scene').count(), vq.scenes.length, 'khung xem đã vẽ mẫu');
   assert.equal((await pressed()).length, 0, 'chưa chọn lớp nào'); assert.equal(await selVisible(), false, 'chưa có khung chọn');
   assert.ok(/Bấm vào chữ hoặc hình/.test(await page.locator('#status').textContent()), 'dòng trạng thái gợi ý');
@@ -78,18 +78,18 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   console.log('16.7a chọn bằng chuột (lớp trên cùng, chỗ trống, cạnh khung, Esc): đạt');
 
   // 3) chọn từ danh sách lớp: khung chọn dời theo; bấm lớp khác thì chuyển
-  await page.locator('#layers .item[data-id="t1"]').click(); await wait(60);
+  await page.locator('#lbox .item[data-id="t1"]').click(); await wait(60);
   assert.deepEqual(await pressed(), ['t1']); const t1 = await rectOf('#stage .tp-scene:nth-child(1) [data-id="t1"]'), s1 = await rectOf('#sel');
   near(s1.cx, t1.cx, 2.5, 'khung chọn theo lớp t1 (tâm x)'); near(s1.cy, t1.cy, 2.5, '(tâm y)');
-  await page.locator('#layers .item[data-id="d2"]').click(); await wait(60);
+  await page.locator('#lbox .item[data-id="d2"]').click(); await wait(60);
   assert.deepEqual(await pressed(), ['d2'], 'chọn lớp khác thì bỏ lớp cũ');
-  assert.equal(await page.locator('#layers .item[data-id="d2"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#lbox .item[data-id="d2"]').getAttribute('aria-pressed'), 'true');
   console.log('16.7a chọn từ danh sách lớp: đạt');
 
   // 4) tab cảnh 2: danh sách lớp đổi, bỏ chọn, khung xem đúng cảnh
   await page.locator('#scenes .stab').nth(1).click(); await wait(80);
   assert.equal(await page.locator('#scenes .stab[aria-selected=true]').getAttribute('data-scene'), '1');
-  assert.equal(await page.locator('#layers .item').count(), vq.scenes[1].layers.length, 'danh sách lớp của cảnh 2');
+  assert.equal(await page.locator('#lbox .item').count(), vq.scenes[1].layers.length, 'danh sách lớp của cảnh 2');
   assert.equal((await pressed()).length, 0, 'đổi cảnh -> bỏ chọn'); assert.equal(await selVisible(), false);
   assert.equal(await page.evaluate(() => tp.sceneIndex()), 1, 'khung xem đang ở cảnh 2');
   const u1 = await rectOf('#stage .tp-scene:nth-child(2) [data-id="u1"]'); await page.mouse.click(u1.cx, u1.cy); await wait(60);
@@ -101,7 +101,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   // 5) đổi mẫu: dữ liệu mẫu mới, bỏ chọn, tên mới; mẫu hỏng không làm sập
   await page.locator('#list .item[data-id="sinh-nhat-hong-kem"]').click(); await page.waitForFunction(() => /Sinh nhật/.test(document.getElementById('tname').textContent)); await wait(150);
   const sn = T.get('sinh-nhat-hong-kem');
-  assert.equal(await page.locator('#layers .item').count(), sn.scenes[0].layers.length, 'danh sách lớp của mẫu mới');
+  assert.equal(await page.locator('#lbox .item').count(), sn.scenes[0].layers.length, 'danh sách lớp của mẫu mới');
   assert.equal(await page.locator('#list .item[aria-current=true]').getAttribute('data-id'), 'sinh-nhat-hong-kem');
   assert.equal(await page.locator('#list .item[aria-current=true]').count(), 1, 'chỉ một mẫu đang mở');
   assert.equal((await pressed()).length, 0);
@@ -116,13 +116,13 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   assert.ok(/Thành Đạt & Ngọc Quyên/.test(await stageText()), 'bật: chữ đã điền');
   assert.ok(/đang xem chữ đã điền/.test(await page.locator('#status').textContent()), 'trạng thái báo đang xem đã điền');
   assert.ok(calls.filter(c => c === 'tplResolve').length > calls0, 'có gọi tplResolve');
-  assert.ok((await page.locator('#layers').textContent()).includes('{chuRe}'), 'danh sách lớp vẫn hiện chữ gốc (bản nháp không đổi)');
+  assert.ok((await page.locator('#lbox').textContent()).includes('{chuRe}'), 'danh sách lớp vẫn hiện chữ gốc (bản nháp không đổi)');
   await page.click('#viewFilled'); await page.waitForFunction(() => /\{chuRe\}/.test(document.querySelector('#stage .tp-stage').textContent)); await wait(60);
   assert.equal(await page.getAttribute('#viewFilled', 'aria-pressed'), 'false');
   console.log('16.7a Xem chữ đã điền (bật/tắt, bản nháp giữ nguyên): đạt');
 
   // 7) vừa khung ở nhiều cỡ cửa sổ; không tràn ngang
-  if (shots) { await page.locator('#layers .item[data-id="t1"]').click(); await wait(80); await page.screenshot({ path: path.join(shots, '16.7a-trinh-soan-1280x780.png') }); }
+  if (shots) { await page.locator('#lbox .item[data-id="t1"]').click(); await wait(80); await page.screenshot({ path: path.join(shots, '16.7a-trinh-soan-1280x780.png') }); }
   await page.close();
   for (const [w, h] of [[980, 600], [1100, 700], [1600, 900], [1920, 1080]]) {
     const p = await openEditor(w, h);

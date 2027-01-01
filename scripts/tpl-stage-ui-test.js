@@ -103,10 +103,11 @@ const clipOf = id => tplClip(T.resolveDraft(draftOf(id)));
       calls.push([m, a]);
       switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
         case 'tplToPreview': if (delay) await new Promise(r => setTimeout(r, delay)); return stager.toPreview(a[0]);
-        default: throw new Error('lệnh không được phép: ' + m); }
+        case 'tplEventGet': return {};   // S7.3: khối «Thông tin lễ cưới» đọc lúc mở
+      default: throw new Error('lệnh không được phép: ' + m); }
     });
     await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-    await page.goto('file://' + R('tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+    await page.goto('file://' + R('tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
     await page.locator('#list .item[data-id="vuquy-do-hy"]').click(); await page.waitForTimeout(300);
     const status = () => page.locator('#status').textContent(), bad = () => page.locator('#status.bad').count();
     const prevCalls = () => calls.filter(c => c[0] === 'tplToPreview');
@@ -114,11 +115,11 @@ const clipOf = id => tplClip(T.resolveDraft(draftOf(id)));
     // 1) bấm -> gửi bản nháp (đủ id, name, group, bg, scenes), main điền chữ, báo thành công
     assert.equal(await page.locator('#sPrev').isDisabled(), false);
     await page.locator('#sPrev').click(); await page.waitForTimeout(300);
-    assert.equal(prevCalls().length, 1); const sent = prevCalls()[0][1][0]; assert.deepEqual(Object.keys(sent).sort(), ['bg', 'group', 'id', 'name', 'scenes']); assert.equal(sent.id, 'vuquy-do-hy'); assert.equal(sent.scenes.length, 2);
+    assert.equal(prevCalls().length, 1); const sent = prevCalls()[0][1][0]; assert.deepEqual(Object.keys(sent).sort(), ['ambient', 'bg', 'group', 'id', 'name', 'scenes']); assert.equal(sent.id, 'vuquy-do-hy'); assert.equal(sent.scenes.length, 2);
     assert.ok(/Đã đưa "Lễ Vu Quy · Đỏ hỷ" lên Preview của Bàn LED \(2 cảnh, tự lặp\)\. Chưa lên màn hình LED/.test(await status()), await status()); assert.equal(await bad(), 0);
     assert.equal(mx.state().preview.clipId.slice(0, 4), 'tpl:'); assert.equal(mx.state().onAir, 'K'); assert.ok(JSON.stringify(mx.previewClip.tpl.scenes).includes('Thành Đạt'), 'main đã điền chữ theo Thông tin lễ');
     // 2) gửi bản đang sửa dở (chưa lưu)
-    await page.locator('#layers .item[data-id="t3"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Chữ sửa dở {gio}'); await page.keyboard.press('Control+Enter'); await page.waitForTimeout(300);
+    await page.locator('#lbox .item[data-id="t3"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Chữ sửa dở {gio}'); await page.keyboard.press('Control+Enter'); await page.waitForTimeout(300);
     await page.locator('#sPrev').click(); await page.waitForTimeout(300);
     assert.equal(prevCalls().length, 2); assert.ok(JSON.stringify(prevCalls()[1][1][0].scenes).includes('Chữ sửa dở {gio}'), 'gửi cả chỗ chưa lưu'); assert.ok(JSON.stringify(mx.previewClip.tpl.scenes).includes('Chữ sửa dở 10:30'), 'main điền {gio}');
     // 3) đang gửi: nút khoá, bấm dồn chỉ tính một lần

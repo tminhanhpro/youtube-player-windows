@@ -143,7 +143,7 @@ async function scenario(noGl) {
   calls.length = 0; await openKey(0); await page.click('#csKeyOn'); await wait(250);
   assert.deepEqual(previewTakes(), [clipNow(0).id], 'clip đang ở Preview: nạp lại một lần'); await page.keyboard.press('Escape'); await wait(150);
   calls.length = 0; await openKey(1); await page.click('#csKeyOn'); await wait(250);
-  assert.deepEqual(previewTakes(), [], 'clip khác: không đụng Preview'); assert.equal(clipNow(1).key.on, true); assert.equal(clipNow(0).key.on, true === clipNow(0).key.on ? true : false);
+  assert.deepEqual(previewTakes(), [clipNow(1).id], 'clip khác: chỉ lên Preview một lần do mở hộp (S5.1)'); assert.equal(clipNow(1).key.on, true); assert.equal(clipNow(0).key.on, true === clipNow(0).key.on ? true : false);
   await page.keyboard.press('Escape'); await wait(100);
 
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join(' | '));

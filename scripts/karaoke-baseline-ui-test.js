@@ -20,6 +20,11 @@ const SIZES = [[1920, 1080], [1366, 768]], update = process.argv.includes('--upd
     await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html')); await page.waitForTimeout(500);
     await page.evaluate(() => window.__emit('state', { snap: { state: 'IDLE', nowPlaying: null, positionMs: 0, durationMs: 0, karaoke: true, netWait: false, dlVer: 0, queue: [], searchFilters: [] }, info: { ip: '1.2.3.4', port: 8080, qr: null, host: '', remoteConnected: false, who: null, net: { text: 'Wi-Fi', icon: 'wifi' }, cfg: { gridCols: 3, fullscreenSec: 0, qrHidden: false, maxHeight: 720, backend: 'AUTO' } }, ui: {} }));
     await page.waitForTimeout(400);
+    // Đồng hồ đổi bề rộng theo giờ chạy, dòng «điện thoại» đổi theo phông của máy chạy test: ghim hai ô này bằng bề rộng trong đường chuẩn để chỉ bắt thay đổi bố cục thật.
+    if (!update) {
+      const ref = JSON.parse(fs.readFileSync(FILE, 'utf8')).sizes[w + 'x' + h].filter(x => x[0] === '#clock' || x[0] === '#remote');
+      await page.addStyleTag({ content: ref.map(x => x[0] + '{box-sizing:border-box!important;width:' + x[3] + 'px!important;min-width:' + x[3] + 'px!important;max-width:' + x[3] + 'px!important;flex:none!important;overflow:hidden!important;white-space:nowrap!important}').join('') });
+    }
     out[w + 'x' + h] = await page.evaluate(() => {
       const r = [], seen = new Set();
       for (const e of document.querySelectorAll('body *')) {

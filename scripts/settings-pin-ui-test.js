@@ -28,7 +28,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     assert.equal(await page.getAttribute('#pin-on', 'aria-checked'), 'true'); assert.ok((await page.textContent('#pin-on')).startsWith('✓'));
     assert.deepEqual(await rows(page, '#pinSet .pinrow'), ['Tải Sẵn Về MáyBỏ ghim', 'Soạn mẫu TemplateBỏ ghim'], 'đang ghim: tên lệnh tiếng Việt, đúng thứ tự');
     const top = await rows(page, '#pinTop .toprow'); assert.equal(top.length, 3); assert.ok(/^Tải Sẵn Về Máy ?12 lần · đã ghim$/.test(top[0]), top[0]); assert.ok(/9 lần · đã ghim/.test(top[1])); assert.ok(/3 lần$/.test(top[2]) && !/đã ghim/.test(top[2]));
-    assert.deepEqual(calls.filter(c => c[0] !== 'getUiUsage' && c[0] !== 'getStatusBar' && c[0] !== 'getSections' && c[0] !== 'uiLayoutInfo' && c[0] !== 'getUiTopbar'), [], 'mở mục không ghi gì (chỉ đọc; UX.10c thêm đọc uiLayoutInfo, UX.11e thêm đọc getUiTopbar)');
+    assert.deepEqual(calls.filter(c => c[0] !== 'getUiUsage' && c[0] !== 'getStatusBar' && c[0] !== 'getSections' && c[0] !== 'uiLayoutInfo' && c[0] !== 'getUiTopbar' && c[0] !== 'getKarLayout'), [], 'mở mục không ghi gì (chỉ đọc; UX.10c thêm đọc uiLayoutInfo, UX.11e thêm đọc getUiTopbar)');
     // công tắc gợi ý
     calls.length = 0; await page.click('#pin-on'); await wait(page, 120);
     assert.deepEqual(calls, [['setUiUsageOn', false]]); assert.equal(await page.getAttribute('#pin-on', 'aria-checked'), 'false'); assert.ok(!(await page.textContent('#pin-on')).startsWith('✓'));

@@ -2,6 +2,7 @@
 // UX.11e (Chromium thật, main giả) — mở menu ở thanh trên bằng DI CHUỘT / CHUỘT PHẢI (CHUẨN BỊ, LED ▾, Chế độ, Danh Mục, «… Thêm»).
 // Kiểm: kiểu «bấm» không đổi gì · «di chuột» mở sau ~0,25 s và đóng sau ~0,4 s, lướt qua nhanh không mở, mở menu này thì đóng menu kia, đang gõ chữ không mở, bấm trái ngay sau khi tự mở KHÔNG đóng lại
 // · «chuột phải» mở/đóng, Shift+chuột phải không bị chiếm · đổi kiểu từ Cài đặt có hiệu lực ngay ('ui-topbar') · KARAOKE: không mở, không chặn chuột phải (R15). Chạy: node scripts/topbar-open-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
@@ -113,7 +114,8 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
     const page = await dash('SMIX', 'hover', { width: 1920, height: 1080 });
     await page.evaluate(() => { document.getElementById('clock').textContent = '21:34'; document.getElementById('netText').textContent = 'Wi-Fi 192.168.100.25'; document.getElementById('remote').textContent = 'Chờ điện thoại kết nối'; window.ytpTopbarUi.fit(); }); await wait(page, 200); const more = await page.evaluate(() => document.getElementById('tMore').getClientRects().length > 0);
     if (more) { await hoverOn(page, 'tMore'); await wait(page, 600); assert.equal(await page.evaluate(() => !document.getElementById('tMorePop').hidden), true, '«… Thêm» mở bằng di chuột'); await away(page); await wait(page, 800); assert.equal(await page.evaluate(() => document.getElementById('tMorePop').hidden), true, '«… Thêm» đóng khi rời'); }
-    assert.ok(more, 'SMIX 1920 với nội dung thật: có nút «… Thêm»');
+    // S2.3: nút gọn lại nên có thể đủ chỗ, khi đó không cần «… Thêm» nhưng không được mất nút nào (R18).
+    await page.evaluate(() => window.ytpCmdBar.open()); assert.ok(more || await page.evaluate(() => [...document.querySelectorAll('.tools .tbtn:not(.tmore):not(#t-dl)')].every(b => b.getBoundingClientRect().width > 0)), 'SMIX 1920: có «… Thêm» hoặc mọi nút công cụ đều hiện');
     await page.close();
   }
 

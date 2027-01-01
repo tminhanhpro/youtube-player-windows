@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { Clips, srcFromPath, sanitizeClip, MAX_TABS, SLOTS, TAB_COLORS, RATE_MIN, RATE_MAX } = require('../main/clips');
 
-assert.equal(MAX_TABS, 8); assert.equal(SLOTS, 12);
+assert.equal(MAX_TABS, 8); assert.equal(SLOTS, 16);
 const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); }, raw: m }; };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clips-'));
 const mk = n => { const p = path.join(dir, n); fs.writeFileSync(p, 'x'); return p; };
@@ -16,9 +16,9 @@ const vid = mk('nen_hoa_tim.mp4'), vid2 = mk('b.webm'), img = mk('anh.png'), mp3
 const store = mem();
 const cl = new Clips(store);
 let L = cl.list();
-assert.equal(L.tabs.length, 3, '3 tab mặc định'); assert.deepEqual(L.max, { tabs: 8, slots: 12 });
+assert.equal(L.tabs.length, 3, '3 tab mặc định'); assert.deepEqual(L.max, { tabs: 8, slots: 16 });
 assert.deepEqual(L.tabs.map(t => t.name), ['Tab 1', 'Tab 2', 'Tab 3']);
-for (const t of L.tabs) { assert.equal(t.slots.length, 12); assert.ok(t.slots.every(s => s === null)); assert.equal(t.count, 0); assert.ok(/^#[0-9a-f]{6}$/.test(t.color)); }
+for (const t of L.tabs) { assert.equal(t.slots.length, 16); assert.ok(t.slots.every(s => s === null)); assert.equal(t.count, 0); assert.ok(/^#[0-9a-f]{6}$/.test(t.color)); }
 assert.equal(new Set(L.tabs.map(t => t.color)).size, 3, 'mỗi tab một màu');
 assert.deepEqual(cl.list().tabs.map(t => t.id), L.tabs.map(t => t.id), 'id tab không đổi giữa các lần đọc (đã lưu ngay)');
 assert.ok(store.raw.clips && store.raw.clips.tabs.length === 3, 'đã lưu vào store');
@@ -43,7 +43,7 @@ assert.equal(cl.clipSet(T1, 4, { type: 'fx', fxId: '../etc' }).reason, 'INVALID'
 assert.equal(cl.clipSet(T1, 4, { type: 'fx', fxId: '' }).reason, 'INVALID');
 assert.equal(cl.clipSet(T1, 4, { type: 'sfx', sfxId: 'sAbc12345' }).reason, 'INVALID', 'loại lạ');
 assert.equal(cl.clipSet(T1, 4, null).reason, 'INVALID'); assert.equal(cl.clipSet(T1, 4, 'x').reason, 'INVALID');
-assert.equal(cl.clipSet(T1, 12, { type: 'local', file: vid }).reason, 'BAD_SLOT'); assert.equal(cl.clipSet(T1, -1, { type: 'local', file: vid }).reason, 'BAD_SLOT');
+assert.equal(cl.clipSet(T1, 16, { type: 'local', file: vid }).reason, 'BAD_SLOT'); assert.equal(cl.clipSet(T1, -1, { type: 'local', file: vid }).reason, 'BAD_SLOT');
 assert.equal(cl.clipSet(T1, 1.5, { type: 'local', file: vid }).reason, 'BAD_SLOT'); assert.equal(cl.clipSet(T1, 'a', { type: 'local', file: vid }).reason, 'BAD_SLOT');
 assert.equal(cl.clipSet('tkhongco', 0, { type: 'local', file: vid }).reason, 'NO_TAB');
 assert.equal(cl.getTab(T1).count, 4, 'ô hỏng không làm đổi lưới');
@@ -86,7 +86,7 @@ assert.equal(cl.find(t3.slots[0].id).clip.missing, true);
 
 // ---- xoá clip
 assert.deepEqual(cl.clipClear(T3, 0), { ok: true, reason: null }); assert.equal(cl.getTab(T3).slots[0], null);
-assert.equal(cl.clipClear(T3, 0).reason, 'EMPTY'); assert.equal(cl.clipClear(T3, 12).reason, 'BAD_SLOT'); assert.equal(cl.clipClear('tkhongco', 0).reason, 'NO_TAB');
+assert.equal(cl.clipClear(T3, 0).reason, 'EMPTY'); assert.equal(cl.clipClear(T3, 16).reason, 'BAD_SLOT'); assert.equal(cl.clipClear('tkhongco', 0).reason, 'NO_TAB');
 
 // ---- kéo (chuyển / hoán đổi) cùng tab và khác tab
 const a0 = cl.getTab(T1).slots[0].id, a1 = cl.getTab(T1).slots[1].id;
@@ -98,10 +98,10 @@ const n1 = cl.getTab(T1).count, n2 = cl.getTab(T2).count;
 cl.clipMove(T1, 1, T2, 11); assert.equal(cl.getTab(T2).slots[11].id, a0, 'sang tab khác'); assert.equal(cl.getTab(T1).count, n1 - 1); assert.equal(cl.getTab(T2).count, n2 + 1);
 cl.clipMove(T2, 11, T1, 7); assert.equal(cl.getTab(T1).slots[7].id, a0); assert.equal(cl.getTab(T2).slots[11].id, a1, 'hoán đổi khác tab');
 assert.equal(cl.getTab(T1).count, n1 - 1); assert.equal(cl.getTab(T2).count, n2 + 1, 'hoán đổi không làm đổi số clip mỗi tab');
-assert.equal(cl.clipMove(T1, 6, T1, 0).reason, 'EMPTY', 'nguồn trống'); assert.equal(cl.clipMove(T1, 0, T1, 12).reason, 'BAD_SLOT'); assert.equal(cl.clipMove(T1, 0, 'tkhongco', 0).reason, 'NO_TAB');
+assert.equal(cl.clipMove(T1, 6, T1, 0).reason, 'EMPTY', 'nguồn trống'); assert.equal(cl.clipMove(T1, 0, T1, 16).reason, 'BAD_SLOT'); assert.equal(cl.clipMove(T1, 0, 'tkhongco', 0).reason, 'NO_TAB');
 
 // ---- tab: thêm, trùng tên, đổi tên, màu, thứ tự, xoá, giới hạn 8
-let ta = cl.tabAdd('', '#123abc'); assert.equal(ta.reason, null); assert.equal(ta.tab.name, 'Tab 4', 'tên tự đặt: số nhỏ nhất chưa dùng'); assert.equal(ta.tab.color, '#123abc'); assert.equal(ta.tab.slots.length, 12);
+let ta = cl.tabAdd('', '#123abc'); assert.equal(ta.reason, null); assert.equal(ta.tab.name, 'Tab 4', 'tên tự đặt: số nhỏ nhất chưa dùng'); assert.equal(ta.tab.color, '#123abc'); assert.equal(ta.tab.slots.length, 16);
 assert.equal(cl.tabAdd('  tab   4 ').reason, 'DUP_NAME', 'trùng tên, không phân biệt hoa thường/khoảng trắng thừa');
 assert.equal(cl.tabAdd('TAB 1').reason, 'DUP_NAME');
 const T4 = ta.tab.id;
@@ -139,7 +139,7 @@ const cb = new Clips(bad);
 let LB = cb.list();
 assert.equal(LB.tabs.length, 8, 'cắt còn 8 tab'); assert.equal(LB.tabs[0].id, 'tAAAA111');
 assert.equal(LB.tabs[0].color, TAB_COLORS[0], 'màu hỏng về màu mặc định theo vị trí');
-assert.equal(LB.tabs[0].slots.length, 12, 'ô thừa bị cắt, đủ 12');
+assert.equal(LB.tabs[0].slots.length, 16, 'ô thừa bị cắt, đủ 16');
 assert.equal(LB.tabs[0].slots[0].id, 'kAAAAA11'); assert.equal(LB.tabs[0].slots[1], null, 'clip trùng id bị bỏ');
 assert.equal(LB.tabs[0].slots[2], null, 'clip đường dẫn tương đối bị bỏ'); assert.equal(LB.tabs[0].slots[3].rate, RATE_MAX); assert.equal(LB.tabs[0].slots[4], null);
 assert.equal(LB.tabs[1].id, 'tBBBB222'); assert.equal(LB.tabs[1].name, 'trùng 2', 'tên trùng tự thêm số'); assert.ok(LB.tabs[1].slots.every(s => s === null));
@@ -160,13 +160,13 @@ assert.equal(sanitizeClip({ id: 'x' }), null); assert.equal(sanitizeClip(null), 
   fr = c2.clipFill(A, 3, [vid, vid2]);
   assert.deepEqual(fr.added.map(x => x.index), [3, 5], 'thay ô 3, ô 4 đã có nên sang ô 5'); assert.equal(c2.getTab(A).count, 4);
   // vòng lại đầu tab
-  fr = c2.clipFill(B, 10, [vid, vid, vid, vid]); assert.deepEqual(fr.added.map(x => x.index), [10, 11, 0, 1], 'hết cuối tab thì vòng về ô 0');
+  fr = c2.clipFill(B, 14, [vid, vid, vid, vid]); assert.deepEqual(fr.added.map(x => x.index), [14, 15, 0, 1], 'hết cuối tab thì vòng về ô 0');
   // hết chỗ: phần còn lại bị bỏ
-  for (let i = 0; i < 12; i++) if (!c2.getTab(B).slots[i]) c2.clipSet(B, i, { type: 'local', file: vid });
+  for (let i = 0; i < 16; i++) if (!c2.getTab(B).slots[i]) c2.clipSet(B, i, { type: 'local', file: vid });
   fr = c2.clipFill(B, 0, [vid2, vid2, vid2]); assert.equal(fr.added.length, 1, 'chỉ thay được ô đầu'); assert.equal(fr.full, 2);
   assert.equal(c2.clipFill(B, 0, [txt]).added.length, 0); assert.equal(c2.clipFill(B, 0, []).added.length, 0); assert.equal(c2.clipFill(B, 0, 'x').added.length, 0);
-  assert.equal(c2.clipFill('tkhongco', 0, [vid]).reason, 'NO_TAB'); assert.equal(c2.clipFill(B, 12, [vid]).reason, 'BAD_SLOT');
-  assert.equal(c2.clipFill(A, 0, new Array(50).fill(vid)).added.length <= 12, true, 'tối đa 12 file mỗi lần');
+  assert.equal(c2.clipFill('tkhongco', 0, [vid]).reason, 'NO_TAB'); assert.equal(c2.clipFill(B, 16, [vid]).reason, 'BAD_SLOT');
+  assert.equal(c2.clipFill(A, 0, new Array(50).fill(vid)).added.length <= 16, true, 'tối đa 16 file mỗi lần');
 }
 
 // ---- lưu rồi đọc lại bằng đối tượng mới: giữ nguyên

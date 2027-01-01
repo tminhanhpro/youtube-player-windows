@@ -25,7 +25,7 @@ const FX = require('../renderer/fx-gen');   // GĐ19.4: danh sách hiệu ứng 
 
 const KEY = 'clips';
 const MAX_TABS = 8;
-const SLOTS = 12;
+const SLOTS = 16;
 const MAX_TAB_NAME = 20;
 const MAX_CLIP_NAME = 40;
 const DEFAULT_TAB_COUNT = 3;
@@ -275,7 +275,7 @@ class Clips {
   /**
    * U10.2c-3b: đảm bảo mỗi nguồn trong `srcs` có một clip trong lưới. Nguồn đã có clip -> dùng lại clip đó (created:false, không tạo bản trùng);
    * chưa có -> đặt vào ô TRỐNG đầu tiên của tab đầu tiên còn chỗ (created:true). Hết chỗ ở mọi tab -> bỏ nguồn đó (full++); nguồn hỏng -> skipped++.
-   * Ghi MỘT lần cho cả lô. Tối đa 12 nguồn mỗi lần. Trả { items:[{ clipId, name, created, tabId, index }], full, skipped, reason:null }.
+   * Ghi MỘT lần cho cả lô. Tối đa SLOTS (16) nguồn mỗi lần. Trả { items:[{ clipId, name, created, tabId, index }], full, skipped, reason:null }.
    */
   ensureSrcs(srcs) {
     const tabs = this._load(), items = []; let full = 0, skipped = 0, dirty = false;

@@ -58,7 +58,7 @@ for (const m of ['controller', 'mixer', 'player', 'clips', 'electron', 'screen']
 // 8) nối main.js: chỉ nhận từ cửa sổ chủ khi đang xem, chỉ đẩy cho cửa sổ SMIX, tắt thì xoá số liệu
 const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
 assert.ok(/ipcMain\.on\('kmix-fps'[\s\S]{0,200}kmixFpsOn[\s\S]{0,120}tv\.masterId\(\)/.test(mainSrc), 'kmix-fps chỉ nhận từ cửa sổ chủ khi đang xem');
-assert.ok(/kmixWin\.webContents\.send\('kmix-fps', info\)/.test(mainSrc), 'chỉ đẩy cho cửa sổ SMIX');
+assert.ok(/kmixViewSend\('kmix-fps', info\)/.test(mainSrc), 'chỉ đẩy cho cửa sổ SMIX và ma trận nhúng (S9.4)');
 assert.ok(/settings\.uiMode === 'SMIX'/.test(mainSrc.slice(mainSrc.indexOf('function kmixFpsWatchOn'), mainSrc.indexOf('function kmixFpsWatchOn') + 200)), 'chỉ đo ở chế độ SMIX');
 assert.ok(/modeApi\.set = m => \{ const r = setM\(m\); kmixFpsWatchPush\(\); return r; \}/.test(mainSrc), 'đổi chế độ thì cập nhật bật/tắt đo');
 assert.ok(/kmixFpsGet:/.test(mainSrc) && /e\.sender\.send\('kmix-fps-watch', true\)/.test(mainSrc), 'cửa sổ SMIX lấy được số liệu; TV mở sau vẫn nhận lệnh đo');

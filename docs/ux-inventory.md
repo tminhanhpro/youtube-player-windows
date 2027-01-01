@@ -5,7 +5,7 @@
 
 ## Cửa sổ chính (renderer/dashboard.html)
 
-Tổng: 153 dòng — Tầng 1: 76 · Tầng 2: 63 · Tầng 3: 6 · phụ: 8
+Tổng: 157 dòng — Tầng 1: 79 · Tầng 2: 64 · Tầng 3: 6 · phụ: 8
 
 | id | Tên hiện tại | Nơi đang đặt | Chế độ | Tầng | Mã lệnh | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Tổng: 153 dòng — Tầng 1: 76 · Tầng 2: 63 · Tầng 3: 6 · phụ: 8
 | `prepDl` | Tải Sẵn Về Máy… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `download` | UX.5a; cùng lệnh với t-dl (ở FULL/SMIX nút t-dl trên thanh trên bị ẩn) |
 | `prepTest` | Test pattern… | Ngăn CHUẨN BỊ | FULL | 2 | `prep-test` | UX.5a; mở menu LED ▾ với Test pattern đã bung |
 | `prepCheck` | Kiểm tra trước khi diễn | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `prep-check` | UX.5a chỉ đặt chỗ (nút khoá, chữ "Sắp có"); chạy thật ở UX.7 |
-| `prepSupport` | Hỗ trợ… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `support` | U19.3; mở trang hỗ trợ (https), chỉ hiện khi đã đặt địa chỉ |
+| `prepSupport` | Hỗ trợ… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `support` | U19.3; mở trang hỗ trợ, chỉ hiện khi đã đặt địa chỉ |
 | `prepChat` | Chat với điện thoại… | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `chat` | U19.2c; hộp chat với điện thoại đang kết nối remote (chỉ RAM, chữ gắn bằng textContent); số tin chưa đọc hiện cạnh nút CHUẨN BỊ và trong mục; ghim ra ngoài được (UX.9); KARAOKE không có (R15) |
 | `prepSizeLock` | Khoá / mở khoá kích thước bố cục | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `layout-lock` | UX.10b; khoá thanh chia + nút thu gọn Hàng đợi; ĐANG DIỄN tự khoá; KARAOKE không có (R15) |
 | `prepSizeReset` | Về kích thước mặc định | Ngăn CHUẨN BỊ | FULL+SMIX | 2 | `layout-reset` | UX.10b; chỉ chế độ đang dùng; không chạy khi đang khoá / ĐANG DIỄN |
@@ -163,6 +163,9 @@ Tổng: 153 dòng — Tầng 1: 76 · Tầng 2: 63 · Tầng 3: 6 · phụ: 8
 | `lampRec` | Đèn ● GHI mm:ss (bấm = dừng ghi) | Dải «Đang lên LED» (chỉ hiện khi đang ghi) | FULL+SMIX | 1 | `lamp-rec` | UX.4a; dừng luôn có hộp xác nhận, nút an toàn lấy tiêu điểm |
 | `lampLive` | Đèn ● LIVE mm:ss (bấm = dừng phát) | Dải «Đang lên LED» (chỉ hiện khi đang phát trực tiếp) | FULL+SMIX | 1 | `lamp-live` | UX.4a; dừng luôn có hộp xác nhận, nút an toàn lấy tiêu điểm |
 | `goCool` | Khoảng nghỉ sau mỗi lần GO | Hàng GO (dưới hàng ĐANG DIỄN) | FULL+SMIX | 1 |  | UX.2b; mặc định 0,4 s, nhớ trên máy |
+| `sinkBarTemp` | Phát tạm ra loa máy (khi mất loa ra) | Dải cảnh báo mất loa | cả 3 | 1 |  |  |
+| `b-stopall` | Dừng mọi âm thanh (giữ 0,5 giây) | Thanh trên | FULL+SMIX | 1 | `stop-all` |  |
+| `b-stopend` | Hết bài: Phát tiếp / Dừng | Hàng đợi | FULL+SMIX | 1 |  |  |
 
 ### Lệnh đang đặt ở nhiều chỗ (cần gộp ở UX.2 / UX.5)
 

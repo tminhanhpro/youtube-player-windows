@@ -41,7 +41,7 @@ function sanitize(o) {
 }
 
 class Soundboard {
-  constructor(store) { this.store = store; }
+  constructor(store) { this.store = store; this.limit = () => Infinity; }   // K13: main.js gắn giới hạn bản Free
 
   _load() {
     const raw = this.store.get(KEY, []);
@@ -71,15 +71,17 @@ class Soundboard {
    */
   addFiles(paths) {
     const list = this._load(), added = [];
-    let skipped = 0, full = false;
+    let skipped = 0, full = false, limited = 0;
+    const max = this.limit();
     for (const p of Array.isArray(paths) ? paths : []) {
       if (!isAudioPath(p) || !fileExists(p) || list.some(x => x.file === p)) { skipped++; continue; }
       if (list.length >= MAX_ITEMS) { full = true; skipped++; continue; }
+      if (list.length >= max) { limited++; continue; }   // hiệu ứng đã có vượt giới hạn vẫn giữ và phát được
       const it = sanitize({ id: newId(), name: titleOf(p), file: p, vol: 100 });
       if (it) { list.push(it); added.push(it); } else skipped++;
     }
     if (added.length) this._save(list);
-    return { added, skipped, full };
+    return { added, skipped, full, ...(limited ? { limited } : {}) };
   }
 
   /** Gói gửi tới cửa sổ phát: { key, id, name, url, vol }. urlFor(file) đổi đường dẫn thành URL cục bộ. Null nếu không phát được. */

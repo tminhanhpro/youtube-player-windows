@@ -2,6 +2,7 @@
 // GĐ13.6 — ngăn kéo "Bàn LED" trong dashboard (Chromium thật + main/mixer.js THẬT làm bộ não giả): chỉ ở FULL, đóng sẵn = một thanh mỏng, mở nhớ lại,
 // Preview nhỏ, CUT / FADE / FTB / Karaoke ↔ LED, menu thời gian, bàn phím, về KARAOKE khi đang chiếu clip, mở cửa sổ giữa chừng, không tràn ở nhiều cỡ.
 const path = require('path'), http = require('http'), fs = require('fs'), assert = require('assert');
+require('./lib-old-layout');
 const { chromium } = require('playwright');
 const { Mixer, normClip } = require('../main/mixer');
 

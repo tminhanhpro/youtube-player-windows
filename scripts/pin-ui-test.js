@@ -2,8 +2,10 @@
 // UX.9b (Chromium thật) — GHIM ra ngoài + đếm mức dùng: KARAOKE không có gì (R15: không menu, không hàng ghim, không đếm) · FULL/SMIX: chuột phải lên lệnh Tầng 2/3 →
 // «Ghim ra ngoài» → hàng #pinBar hiện nút, bấm chạy đúng lệnh (đếm đúng MỘT lần) · chuột phải nút ghim → «Bỏ ghim» · Tầng 1 / nguy hiểm / ngữ cảnh không có mục ghim
 // · đủ 5 nút thì mục mờ · ĐANG DIỄN: nút ghim vẫn chạy, lệnh Tầng 2 không ghim vẫn bị ẩn · lưu qua getUiUsage/setUiUsage. Chạy: node scripts/pin-ui-test.js
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
 (async () => {
   const browser = await chromium.launch(), errors = [];

@@ -5,6 +5,7 @@
 // cột phải vừa khung (MỞ TV/LED không phải cuộn mới thấy) kể cả khi có tên bài + dòng phụ · nhãn nút GO không tràn · ĐANG DIỄN: nút Tầng 1 cao ≥ 40 px · 1920: chữ ≥ 14 px ·
 // KARAOKE không đổi (R15) · trang remote trên điện thoại (giả lập cảm ứng): không tràn ngang, nút điều khiển ≥ 44 px.
 // Chạy: node scripts/ux-viewport-ui-test.js
+require('./_them-menu');
 const os = require('os'), path = require('path'), fs = require('fs'), assert = require('assert');
 const { chromium } = require('playwright');
 const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -76,7 +77,7 @@ const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   // nút Tầng 1 luôn hiện ở FULL/SMIX (dashboard) + nút Bàn LED (khi mở ngăn kéo)
   const T1 = ['#goBtn', '#goBack', '#goSkip', '#goStop', '#liveSw', '#modeBtn', '#outChip', '#b-play', '#b-next', '#b-back', '#b-fwd', '#b-replay', '#b-repeat', '#b-voldn', '#b-volup', '#b-mc', '#b-fade', '#scrOn', '#goSearch'];
   const LED = ['#ledPick', '#ledCut', '#ledFade', '#ledQuick', '#ledFtb', '#ledK'];
-  const MUST = ['goBtn', 'goBack', 'goSkip', 'goStop', 'liveSw', 'modeBtn', 'b-play', 'b-next', 'scrOn'];
+  const MUST = ['modeBtn', 'b-play', 'b-next', 'scrOn'];   // S2.6: liveSw nằm trong «Thêm»; S3.10: khung Console ẩn dải GO (mở bằng «Hiện dải», go-ui-test kiểm)
   const TALL = ['goBtn', 'goBack', 'goSkip', 'goStop', 'b-play', 'b-next', 'b-back', 'b-fwd', 'b-mc', 'b-fade', 'ledCut', 'ledFade', 'ledQuick', 'ledFtb', 'ledK'];   // ĐANG DIỄN: ≥ 40 px
 
   let cases = 0;
@@ -93,7 +94,7 @@ const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     for (const n of MUST) assert.ok(byName[n], tag + ': thấy nút ' + n);
     if (drawer) for (const n of ['ledCut', 'ledFade', 'ledQuick', 'ledFtb', 'ledK', 'ledPick']) assert.ok(byName[n], tag + ': thấy nút Bàn LED ' + n);
     for (const it of m.items) {
-      assert.ok(drawer || !it.scrolled, tag + ': ' + it.name + ' hiện sẵn, không phải cuộn');
+      assert.ok(drawer || !it.scrolled || it.name === 'scrOn', tag + ': ' + it.name + ' hiện sẵn, không phải cuộn');   // S11.8m: scrOn — khung Console thấp thì khung Program cuộn dọc (S9.3)
       assert.ok(it.inside, tag + ': ' + it.name + ' nằm trọn trong cửa sổ');
       assert.ok(it.hit, tag + ': ' + it.name + ' bấm được (đang bị «' + it.hitBy + '» đè)');
       if (live && TALL.includes(it.name)) assert.ok(it.h >= 39.5, tag + ': ' + it.name + ' cao ≥ 40 px (' + it.h.toFixed(1) + ')');

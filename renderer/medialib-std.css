@@ -1,0 +1,29 @@
+/* S8.2: Thư viện Video theo kiểu chuẩn S1. Chỉ FULL/SMIX (lớp trên <body> do main/settingsskin.js gắn). */
+/* S8.2a: màu nền, chữ, khung */
+body:is(.m-full,.m-kmix){--cyan:var(--s-orange);--fg:#fff;--txt2:#d6d6e2;--muted:#9fb0bb;--dim:#7d8f9b;--s-tint:#ff8a1f22;--bad:#ff8a80;--warn:#ffcc80;--ok:#81c784;background:var(--bg);color:var(--fg)}
+:root[data-theme=light] body:is(.m-full,.m-kmix){--fg:#101a20;--txt2:#27363f;--muted:#4a5c67;--dim:#5b6c76;--s-tint:#b4570018;--bad:#b3192d;--warn:#8a5a00;--ok:#15803d;color-scheme:light}
+body:is(.m-full,.m-kmix) :is(.row,#side,#msg){background:var(--panel)}
+/* S8.2b: nút */
+body:is(.m-full,.m-kmix) :is(button,select,input):focus-visible{box-shadow:none;outline:2px solid var(--s-orange);outline-offset:2px}
+body:is(.m-full,.m-kmix) .tbtn{border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg);font-weight:600;min-height:32px}
+body:is(.m-full,.m-kmix) .tbtn.sm{min-height:26px}
+body:is(.m-full,.m-kmix) .tbtn:hover:not(:disabled){border-color:var(--s-orange);filter:brightness(1.15)}
+body:is(.m-full,.m-kmix) .tbtn[aria-pressed=true]{border-color:var(--s-orange);color:var(--s-orange);background:var(--s-tint)}
+body:is(.m-full,.m-kmix) :is(#bDone,#camOk,#newGroupOk){background:var(--s-orange);border-color:var(--s-orange);color:#111}
+:root[data-theme=light] body:is(.m-full,.m-kmix) :is(#bDone,#camOk,#newGroupOk){color:#fff}
+/* S8.2c: nhóm, danh sách mục */
+body:is(.m-full,.m-kmix) :is(.g,#items li){border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) :is(.g[aria-current=true],#items li[aria-selected=true]){background:var(--s-tint);border-color:var(--s-orange)}
+body:is(.m-full,.m-kmix) #items li:hover:not([aria-selected=true]){background:var(--panel2)}
+body:is(.m-full,.m-kmix) #items .ic{border-color:var(--border);background:var(--page);border-radius:6px}
+body:is(.m-full,.m-kmix) #content.drop{outline-color:var(--s-orange);background:var(--s-tint)}
+/* S8.2d: ô nhập, menu, hộp camera, Thư viện Mẫu */
+body:is(.m-full,.m-kmix) :is(select,input[type=search],input[type=text]){min-height:32px;border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg)}
+body:is(.m-full,.m-kmix) input[type=checkbox]{accent-color:var(--s-orange)}
+body:is(.m-full,.m-kmix) :is(#addMenu,#ctx,#camDlg .box,#tplStore){background:var(--pop);color:var(--fg);border:1px solid var(--border);border-radius:var(--s-radius);box-shadow:var(--s-shadow)}
+body:is(.m-full,.m-kmix) :is(#addMenu button:hover,#addMenu button:focus-visible,#ctx button:hover:not(:disabled),#ctx button:focus-visible){background:var(--s-tint)}
+body:is(.m-full,.m-kmix) #tplStore::backdrop{background:#0009}
+body:is(.m-full,.m-kmix) :is(#tplStore button,#tplStoreOpen){min-height:32px;padding:0 var(--s-3);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg);font-weight:600}
+body:is(.m-full,.m-kmix) :is(#tplStore button,#tplStoreOpen):disabled{opacity:.4;cursor:default}
+body:is(.m-full,.m-kmix) #tplStore #tplRefresh{background:var(--s-orange);border-color:var(--s-orange);color:#111}
+:root[data-theme=light] body:is(.m-full,.m-kmix) #tplStore #tplRefresh{color:#fff}

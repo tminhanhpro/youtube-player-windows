@@ -40,6 +40,7 @@
       case 'mc': return 'MC đang bấm M: thả phím M rồi thử lại';
       case 'running': return 'Đang tự chạy rồi';
       case 'idle': return 'Tự chạy đã dừng sẵn';
+      case 'LICENSE': return 'Tự chạy là tính năng Pro. Hãy dùng thử hoặc nhập Key.';
       default: return 'Không bật / tắt được Tự chạy';
     }
   }

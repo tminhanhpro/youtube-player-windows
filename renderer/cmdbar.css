@@ -1,0 +1,40 @@
+/* S2.5 + S2.6: nhóm lệnh phải và menu «Thêm» (chỉ FULL/SMIX). */
+.cmdbar{display:flex;align-items:center;gap:2px;flex:none;padding-left:6px;border-left:1px solid var(--border)}
+body.m-karaoke:not(.kn) .morebox{display:none}
+body.m-kmix .cmdbar .full-only{display:none}
+body:not(.m-karaoke) header.top .cmdbar .topfx.nav .topfx-ic svg{width:22px;height:22px;fill:currentColor;vertical-align:middle}
+body:not(.m-karaoke) header.top .topfx.nav>span+span{font:600 11px/1.15 "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+body:not(.m-karaoke) header.top .nav.tb-purple .topfx-ic{color:var(--s-purple)}
+body:not(.m-karaoke) header.top .nav.tb-blue .topfx-ic{color:var(--s-blue)}
+body:not(.m-karaoke) header.top .nav.tb-red .topfx-ic{color:var(--s-red)}
+body:not(.m-karaoke) header.top .cmdbar [aria-pressed=true],body:not(.m-karaoke) header.top #cmdMore[aria-expanded=true]{background:#8884}
+.morebox{position:absolute;top:100%;right:8px;z-index:60;box-sizing:border-box;width:min(440px,calc(100vw - 16px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--s-radius);background:var(--pop);color:var(--fg);box-shadow:var(--s-shadow)}
+.morebox[hidden]{display:none}
+.morebox>.tools{display:flex;flex-wrap:wrap;width:100%;margin:0;padding:0;border:0}
+.morebox>:is(#projBar,.tools){flex-basis:100%}
+body:not(.m-karaoke) #qrPop{z-index:70}
+/* menu CHUẨN BỊ canh theo mép phải của «Thêm» để không tràn, vẫn nằm dưới nút */
+.morebox #prepBar{position:static;display:block}
+.morebox #prepPop{position:absolute;top:auto;bottom:auto;left:auto;right:0;margin-top:4px;max-height:calc(100vh - 200px);overflow:auto}
+/* S9.2g: KARAOKE mới */
+.cmdbar.kn-bar>button:not(#cmdLed,#cmdTv2,#cmdStandby,#cmdLong,#cmdOff,#cmdChat,#cmdMore){display:none}
+/* S9.2k: Chat và «Thêm» ở KARAOKE mới (ui-tokens, dlg-std chỉ áp cho FULL/SMIX) */
+body.m-karaoke.kn :is(.morebox,.chatbox){--s-orange:#ff8a1f;--s-radius:10px;--s-shadow:0 6px 18px #0008}
+body.m-karaoke.kn header.top [aria-expanded=true]#cmdMore{background:#8884}
+@media (min-width:1280px){body.m-karaoke.kn .chatbox:not([hidden]){display:flex}}
+@media (max-width:1279px){body.m-karaoke .morebox{display:none}}
+body.m-karaoke.kn header.top{flex-wrap:wrap}
+.cmdbar.kn-bar .topfx.nav .topfx-ic svg{width:22px;height:22px;fill:currentColor}
+/* S9.2k: cụm trái như FULL (logo → chế độ → Hot, LED FX, Map LED, Template); menu chế độ không còn tràn mép phải */
+@media (min-width:1280px){
+  body.m-karaoke.kn .top>#homeBtn{order:-4}
+  body.m-karaoke.kn .top>.modewrap{order:-3;flex:none}
+  body.m-karaoke.kn .top>.topfx{order:-2;flex:none}
+  body.m-karaoke.kn .top>:is(.brand,.tag){display:none}
+}
+@media (min-width:1280px){body.m-karaoke.kn #masterPop.docked{z-index:auto}}
+/* S11.7m: đang ghi / đang LIVE / Tự chạy — nền đậm để thấy cả khi thanh hẹp ẩn nhãn */
+body:not(.m-karaoke) header.top .cmdbar .topfx.nav.run{background:var(--s-red,#c62828);color:#fff}
+body:not(.m-karaoke) header.top .cmdbar .topfx.nav.run .topfx-ic{color:#fff}
+body:not(.m-karaoke) header.top .cmdbar .topfx.nav.run.run-wait{background:var(--s-orange,#e65100)}
+body:not(.m-karaoke) header.top .cmdbar .topfx.nav.tb-purple.run{background:var(--s-purple)}

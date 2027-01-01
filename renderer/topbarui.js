@@ -46,7 +46,7 @@
     try {
       const m = mode();
       reset(); decorate(T.MODES.includes(m));
-      if (!T.MODES.includes(m)) { last = { mode: m, labels: false, hide: [], overflow: [], fits: true }; return; }
+      if (!T.MODES.includes(m) || tl.parentElement !== top) { last = { mode: m, labels: false, hide: [], overflow: [], fits: true }; return; }
       // 1) đo
       const list = tools().filter(shown);
       const wIcon = list.map(b => b.offsetWidth);

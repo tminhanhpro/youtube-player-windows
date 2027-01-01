@@ -26,7 +26,9 @@
   let busy = false, timer = null, lastNone = null;   // lastNone: chế độ mà main đã trả 'none' → không hỏi lại mỗi lần body đổi class
 
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const shown = sel => { const n = doc.querySelector(sel); return !!n && !n.hidden && n.getClientRects().length > 0; };
+  // S2.6: phần tử nằm trong menu «Thêm» đang đóng thì chỉ vào nút «Thêm».
+  const target = sel => { const n = doc.querySelector(sel); return n && n.closest('#moreBox') && !n.getClientRects().length ? doc.getElementById('cmdMore') : n; };
+  const shown = sel => { const n = target(sel); return !!n && !n.hidden && n.getClientRects().length > 0; };
   const vp = () => ({ w: root.innerWidth || doc.documentElement.clientWidth, h: root.innerHeight || doc.documentElement.clientHeight });
 
   function build(kind) {
@@ -45,7 +47,7 @@
   function place(step) {
     const u = ui; if (!u) return;
     let rect = null;
-    if (step && step.target && shown(step.target)) { const n = doc.querySelector(step.target); try { n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* bỏ qua */ } rect = n.getBoundingClientRect(); }
+    if (step && step.target && shown(step.target)) { const n = target(step.target); try { n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* bỏ qua */ } rect = n.getBoundingClientRect(); }
     const V = vp(), h = O.hole(rect, 6, V);
     u.hole.hidden = !h; u.dim.hidden = !!h;                 // có khung sáng thì khung tự làm mờ phần còn lại (box-shadow); không có thì mờ cả màn
     if (h) { u.hole.style.left = h.left + 'px'; u.hole.style.top = h.top + 'px'; u.hole.style.width = h.width + 'px'; u.hole.style.height = h.height + 'px'; }

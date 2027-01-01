@@ -4,6 +4,7 @@
 // chọn màn gọi tvPick đúng id (Tự động = null), lỗi thì báo; ⟳ gọi tvDisplays; Bật/Tắt dùng lại đúng đường «MỞ TV/LED» và «Tắt LED»;
 // sự kiện tv-output cập nhật chip (Chưa xuất / Đang xuất 1920×1080), dữ liệu lạ bị bỏ; cùng dữ liệu thì không dựng lại danh sách (đang mở không bị đóng);
 // Mở TV/LED mà chỉ có một màn -> thông báo Win+P; có màn -> «Đang mở TV/LED trên …»; màn đã chọn mất -> ghi chú; không lỗi JS, không hộp thoại của trình duyệt.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 
@@ -123,7 +124,7 @@ const mk = (o) => {
   calls.length = 0; tvOutput = 'AUTO'; openRes = { ok: false, noScreen: true, info: mk({ targetIdx: null }) }; await clearToast();
   await page.click('#scrOn'); await wait(300);
   assert.ok(calls.some(c => c[0] === 'tvOpen'), 'MỞ TV/LED gọi tvOpen');
-  assert.equal(await toastText(), 'Chưa thấy màn hình TV/LED thứ hai. Cắm HDMI, nhấn Win+P và chọn Mở rộng, rồi bấm lại.');
+  assert.equal(await toastText(), 'Chưa thấy màn hình TV/LED thứ hai. Cắm HDMI, nhấn Windows + P và chọn Mở rộng, rồi nhấn PHÁT lại.');
   assert.equal(await page.textContent('#outChip'), 'Chưa xuất'); assert.equal((await opts())[0].t, 'Tự động (chưa thấy màn ngoài)');
   // main cũ/giả không có tvOpen: thông báo mặc định, không lỗi
   calls.length = 0; openRes = null; await clearToast(); await page.click('#scrOn'); await wait(300);

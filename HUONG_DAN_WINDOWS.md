@@ -64,8 +64,8 @@ Windows sẽ hỏi cho phép **Tường lửa** → chọn **Cho phép trên m�
   - [x] U19 Zoom, Chat, Hỗ trợ
   - [x] U20 Cập nhật
   - [x] U21 Bản quyền
-  - [x] U22 Nghiệm thu
-  - Còn mở: U12.2b «+ Chữ/+ Hình» (chờ duyệt) · U21.1c dùng thử có đăng ký (cần chốt số ngày, nơi nhận) · U23 đang làm.
+  - [ ] U22 Nghiệm thu (U22.2 tài liệu đã xong; U22.1 còn đỏ 2 bài FPS nhóm «Tia tâm»)
+  - Còn mở: U21.1c dùng thử có đăng ký (cần chốt số ngày, nơi nhận) · U23.4 đã xong (chưa chạy trên runner); U22.1 chờ đo FPS nhóm «Tia tâm» trên Windows thật.
 
 ## Chạy thử khi phát triển
 `npm install`, `npm run check` (kiểm tra nền, gồm cả test bộ bài, tải sẵn và chế độ giao diện), `npm start`. Test giao diện (cần Playwright): `npm run check:ui`. Cần đặt `yt-dlp.exe` và `deno.exe` vào thư mục `bin/` để lấy link video.
@@ -221,7 +221,7 @@ Nút **LED ▾** nằm ở hàng dưới của ngăn Bàn LED, cạnh nút ⚙ (
 | **Cài đặt…** | Mở cửa sổ **Cài đặt** (menu trái 9 mục). Xem mục **Cài đặt (cửa sổ riêng)** bên dưới. |
 | **Test pattern ▸** | Hiện hình kiểm tra lên màn LED, nhạc vẫn phát. Bấm vào để mở danh sách ngay trong menu: *Ô cờ 1 điểm ảnh*, *Lưới cabinet đánh số*, *Thanh màu*, *Dải chuyển sắc*, *Viền biên + đường chéo*, Trắng, Đỏ, Lục, Lam. Chọn mẫu khác để đổi ngay, menu vẫn mở. Ô **Cabinet** là cỡ một tấm LED (16–1024 điểm ảnh, mặc định 128 × 128) dùng cho lưới cabinet; gõ số ngoài khoảng thì tự ép về khoảng cho phép. **Dừng test** để màn LED hiện lại hình đang phát. |
 | **Tự chạy…** | Mở hộp thoại Tự chạy: danh sách các ô clip lần lượt lên LED (số giây mỗi mục, 0 = video chạy hết rồi sang mục kế; ảnh hiện 10 giây), chọn Chuyển cảnh, Lặp lại, Trộn ngẫu nhiên, Bắt đầu/Dừng, Sang mục kế. Đóng hộp không dừng Tự chạy. Chỉ có ở FULL. | (21A.4) Ô **Chạy theo** chọn danh sách ô clip hoặc một bộ bài; bộ bài chỉ chạy lá clip và mẫu theo đúng thứ tự, mỗi lá giữ số giây ghi ở ô **Giữ … giây** trong Kịch Bản (trống/0 = video chạy hết, ảnh và mẫu 10 giây). Nhạc, chữ, hiệu ứng, ô trống không tự chạy.
-| **Ghi hình…** | Mở hộp thoại Ghi hình: ghi màn LED kèm tiếng đang ra loa thành file video (MP4, hoặc WebM nếu máy không có H.264). Chọn **Chất lượng** (Mbps), **Tự cắt file mỗi N phút** (0 = không cắt) và **Thư mục lưu** (mặc định `Videos\Youtube Player`), bấm **BẮT ĐẦU GHI / DỪNG GHI**. Đóng hộp không dừng ghi; rời chế độ FULL thì tự dừng. Cần đang mở màn LED. |
+| **Ghi hình…** | Mở hộp thoại Ghi hình: ghi màn LED kèm tiếng đang ra loa thành file video (MP4, hoặc WebM nếu máy không có H.264). Chọn **Chất lượng** (Mbps), **Tự cắt file mỗi N phút** (0 = không cắt) và **Thư mục lưu** (mặc định `Videos\Youtube Player`), bấm **BẮT ĐẦU GHI / DỪNG GHI**. Đóng hộp không dừng ghi; ở SMIX bấm **● GHI HÌNH** ở hàng nhịp để mở cùng hộp này; chuyển sang KARAOKE thì tự dừng. Cần đang mở màn LED. |
 | **Phát lại…** | Mở hộp thoại Phát lại: bật **bộ đệm** giữ vài chục giây gần nhất của màn LED để chiếu lại chậm (chọn số giây giữ 10–60 và tốc độ 0,25× / 0,5× / 0,75× / 1×). Đóng hộp không tắt bộ đệm; rời chế độ FULL thì bộ đệm tự tắt. Cần đang mở màn LED. |
 | **Phát trực tiếp…** | Mở hộp thoại Phát trực tiếp: phát màn LED kèm tiếng đang ra loa lên **YouTube Live**. Dán **khoá luồng** (lấy trong YouTube Studio) rồi bấm **LƯU KHOÁ**: khoá được mã hoá, ô nhập xoá ngay và khoá không bao giờ hiện lại. Chọn **Chất lượng** (Mbps), **Khung hình**, file **ffmpeg.exe** (hoặc để vào thư mục `bin`), bấm **BẮT ĐẦU PHÁT / DỪNG PHÁT**. Đóng hộp không dừng phát; rời chế độ FULL thì tự dừng. Cần đang mở màn LED. |
 | **Long View (L)** | Mở lớp phủ đếm ngược bài đang phát (chữ lớn cho người đứng xa). Menu này chỉ có ở FULL; ở KARAOKE/SMIX dùng phím `L` hoặc bấm vào thời gian ở khung phát. |
@@ -403,22 +403,22 @@ Kịch Bản có thể chia thành **đoạn** (Đón khách · Khai tiệc · P
 - **Lưu ở đâu:** dấu đoạn nằm trong từng lá bài (`section`, trường tuỳ chọn) nên **đi theo bộ bài / file Dự án**; bảng đoạn và nút gợi ý (`sectionsConf` trong `settings.json`) là tuỳ chọn của **máy này** — không đi theo file Dự án, không bị «Về mặc định» đụng tới, không có trên điện thoại. Đoạn đã xoá thì lá đã đánh dấu coi như chưa có đoạn (dấu vẫn nhớ, khôi phục lại đoạn thì hiện lại nếu trùng mã).
 - Test: `scripts/sections-test.js`, `scripts/sections-hint-test.js` (logic, chạy được bằng node), `scripts/sections-ui-test.js` (cần Playwright).
 
-## Lưới clip 12 ô (trong ngăn Bàn LED)
-Chỉ có ở chế độ **FULL**, và chỉ hiện khi ngăn **Bàn LED đang mở**: ngăn đóng sẵn thì dashboard vẫn chỉ hơn KARAOKE một thanh mỏng. Lưới là bảng **12 ô (4 × 3)** chia theo **tab**; bấm một ô là đưa clip lên LED, không cần chọn từng lần như nút **CHỌN CLIP…**.
-- **Tab:** mặc định có 3 tab (Tab 1, 2, 3), tối đa **8 tab**, mỗi tab đúng 12 ô. Nút **+** cạnh tab để thêm tab. Nút **⋯** của tab mở menu: gõ tên mới (tối đa 20 ký tự) rồi **Lưu**, chọn màu, **← Dời sang trái**, **Dời sang phải →**, **Xoá tab**. Xoá tab phải **bấm hai lần** (lần đầu nút đổi thành \"Xoá? Bấm lần nữa\"); phải còn ít nhất 1 tab. Xoá tab chỉ bỏ clip khỏi lưới, **không xoá file trên máy**. Tên tab trùng nhau thì app tự thêm số phía sau.
-- **Thêm clip vào ô:** bấm ô trống (dấu **+**) rồi chọn **một hoặc nhiều** video/hình trong máy: clip đầu vào ô đã bấm, các clip sau vào các ô trống kế tiếp (quá 12 ô thì dừng ở ô cuối). Hoặc **kéo file từ Explorer thả vào ô** (dòng gợi ý \"Thả video / hình vào ô clip này\"). Kéo một ô sang ô khác để **đổi chỗ**. Clip lưu **đường dẫn tuyệt đối** tới file (như thư viện nhạc trong máy), tên lấy từ tên file (tối đa 40 ký tự).
+## Lưới clip 16 ô (trong ngăn Bàn LED)
+Chỉ có ở chế độ **FULL**, và chỉ hiện khi ngăn **Bàn LED đang mở**: ngăn đóng sẵn thì dashboard vẫn chỉ hơn KARAOKE một thanh mỏng. Lưới là bảng **16 ô (8 × 2)** chia theo **tab**; bấm một ô là đưa clip lên LED, không cần chọn từng lần như nút **CHỌN CLIP…**.
+- **Tab:** mặc định có 3 tab (Tab 1, 2, 3), tối đa **8 tab**, mỗi tab đúng 16 ô. Nút **+** cạnh tab để thêm tab. Nút **⋯** của tab mở menu: gõ tên mới (tối đa 20 ký tự) rồi **Lưu**, chọn màu, **← Dời sang trái**, **Dời sang phải →**, **Xoá tab**. Xoá tab phải **bấm hai lần** (lần đầu nút đổi thành \"Xoá? Bấm lần nữa\"); phải còn ít nhất 1 tab. Xoá tab chỉ bỏ clip khỏi lưới, **không xoá file trên máy**. Tên tab trùng nhau thì app tự thêm số phía sau.
+- **Thêm clip vào ô:** bấm ô trống (dấu **+**) rồi chọn **một hoặc nhiều** video/hình trong máy: clip đầu vào ô đã bấm, các clip sau vào các ô trống kế tiếp (quá 16 ô thì dừng ở ô cuối). Hoặc **kéo file từ Explorer thả vào ô** (dòng gợi ý \"Thả video / hình vào ô clip này\"). Kéo một ô sang ô khác để **đổi chỗ**. Clip lưu **đường dẫn tuyệt đối** tới file (như thư viện nhạc trong máy), tên lấy từ tên file (tối đa 40 ký tự).
 - **Mỗi ô có clip có đúng 3 chỗ bấm:**
   - **Mặt ô** (hình thu nhỏ + tên): **soi trước**, clip vào khung Preview, **chưa lên LED**.
   - **GO**: đưa clip lên LED bằng hiệu ứng đang chọn ở nút **FADE** (mặc định Fade 0,8 giây).
   - **⋯**: menu **Cut** (lên LED ngay, không hiệu ứng) · **Lặp** (clip chạy lại từ đầu khi hết; mặc định BẬT) · **Tiếng** (bật tiếng của clip; mặc định tắt tiếng, tiếng đi theo âm lượng đang dùng) · **Đổi tên** · **Xoá khỏi lưới** (không xoá file trên máy). Bật/tắt Lặp, Tiếng không đóng menu. Escape đóng menu; bấm ra ngoài cũng đóng.
   - Ô **đang chiếu trên LED** tô **đỏ** (nút GO sáng), ô **đang soi trước** tô **xanh**; về Karaoke thì hết tô đỏ.
-- **Phím tắt:** **Alt+1 … Alt+9, Alt+0, Alt+Q, Alt+W** = GO ô 1 … 12 của tab đang mở. Chỉ chạy khi đang ở FULL, ngăn Bàn LED mở và không có hộp thoại nào đang mở; ô trống thì app báo \"Ô … còn trống\". Các phím này **không** kích hoạt phím cũ (1–9 hiệu ứng riêng, W chữ chào mừng).
+- **Phím tắt:** **Alt+1 … Alt+8, Alt+Q, W, E, R, T, Y, U, I** = GO ô 1 … 16 của tab đang mở. Chỉ chạy khi đang ở FULL, ngăn Bàn LED mở và không có hộp thoại nào đang mở; ô trống thì app báo \"Ô … còn trống\". Các phím này **không** kích hoạt phím cũ (1–8 hiệu ứng riêng, W chữ chào mừng).
 - **Ảnh thu nhỏ:** app tự chụp một khung ở khoảng giây thứ 0,5 của clip (ảnh nhỏ 160×90) và lưu thành file `.jpg` trong thư mục dữ liệu của app (`thumbs`), **không** nhét vào `settings.json`. Chưa có ảnh thì ô hiện biểu tượng loại clip. Ảnh của clip đã xoá khỏi lưới tự được dọn.
 - **Tải sẵn cho mượt:** app tải sẵn clip **soi trước** và **ô kế tiếp** trong tab, nên bấm GO lên LED không bị khựng. Mỗi cửa sổ chỉ giải mã **tối đa 4 video cùng lúc**; clip không dùng thì được dừng và giải phóng.
 - **Khi có sự cố:** clip mà file bị mất (xoá file, rút ổ đĩa) ghi **Bị mất**; chỉ báo khi bấm (\"File của clip này bị mất…\"), cảnh đang chiếu giữ nguyên, cắm lại ổ đĩa thì dùng được trở lại. Nhạc, hàng đợi, âm lượng và vị trí phát **không bao giờ bị đụng** khi bấm lưới.
 - **Điện thoại:** ở FULL/SMIX, trang remote có thêm nút **LED** (ở KARAOKE thì không có). Bấm vào mở bảng clip theo tab giống trên máy tính: bấm một clip để lên LED, có nút **Về Karaoke**; ô đang chiếu có **viền đỏ** (tự cập nhật mỗi 3 giây, ngừng hỏi máy chủ khi đóng bảng). Điện thoại chỉ thấy **tên, loại và trạng thái** của clip, **không** thấy đường dẫn file hay ảnh thu nhỏ, và chỉ lên LED được clip video/hình còn file. Tối đa 5 lần bấm mỗi giây từ tất cả điện thoại cộng lại (bấm dồn thì báo \"Bấm quá nhanh, thử lại\"). Cho người làm tích hợp: `GET /api/mixer` (tab, ô, `onAir`, `programClipId`, `ftb`); `POST /api/mixer/take` với `{\"clipId\":\"…\",\"how\":\"take\"|\"cut\"}`; `POST /api/mixer/tok` về Karaoke. Ở KARAOKE các lệnh POST trả lỗi 409 `NOT_LED_MODE`; clip không có thì 404 `CLIP_MISSING`.
 - **Kịch bản:** lá bài có thêm loại **Clip LED**. Trong bảng chọn nguồn của Kịch bản, thẻ **Clip LED** liệt kê các clip theo lưới (tên · tab · Video/Hình, clip hỏng bị khoá). Chạy lá bài này (bấm trong chế độ dùng hoặc Space/Enter) là đưa clip lên LED, y như bấm GO. Ở chế độ KARAOKE không có Bàn LED nên app báo cần đổi sang FULL, lá không bị đánh dấu \"đã chạy\". Clip bị xoá khỏi lưới hoặc mất file thì lá ghi **Bị mất**. Hàng đợi \"Nạp cả bộ vào hàng đợi\" bỏ qua lá clip.
-- **Tải về làm clip LED:** ở chế độ **FULL/SMIX**, bấm **chuột phải** vào một thẻ kết quả tìm kiếm YouTube sẽ có thêm mục **Tải về làm clip LED** (ở KARAOKE menu giữ nguyên như cũ). Bài được đưa vào hàng tải của mục \"Tải sẵn về máy\"; tải xong tự vào **ô trống đầu tiên của tab đang mở** trên lưới, app báo ở dòng thông báo ngắn (không mở hộp thoại). Gợi ý: dùng mục **Nền LED** trong menu Danh Mục (chưa có thì bấm **Thêm thể loại gợi ý**) để tìm nền LED. Nếu tab đã đầy 12 ô thì xoá bớt một ô rồi bấm lại mục này (không phải tải lại); bài chỉ có tiếng thì không dùng làm clip được. Chỉ dùng file **đã tải về máy**, không phát luồng YouTube trực tiếp làm lớp LED (dễ giật, dễ lỗi 403). Bạn tự lo quyền sử dụng với video của người khác.
+- **Tải về làm clip LED:** ở chế độ **FULL/SMIX**, bấm **chuột phải** vào một thẻ kết quả tìm kiếm YouTube sẽ có thêm mục **Tải về làm clip LED** (ở KARAOKE menu giữ nguyên như cũ). Bài được đưa vào hàng tải của mục \"Tải sẵn về máy\"; tải xong tự vào **ô trống đầu tiên của tab đang mở** trên lưới, app báo ở dòng thông báo ngắn (không mở hộp thoại). Gợi ý: dùng mục **Nền LED** trong menu Danh Mục (chưa có thì bấm **Thêm thể loại gợi ý**) để tìm nền LED. Nếu tab đã đầy 16 ô thì xoá bớt một ô rồi bấm lại mục này (không phải tải lại); bài chỉ có tiếng thì không dùng làm clip được. Chỉ dùng file **đã tải về máy**, không phát luồng YouTube trực tiếp làm lớp LED (dễ giật, dễ lỗi 403). Bạn tự lo quyền sử dụng với video của người khác.
 - **Lưu ở đâu:** lưới lưu trong `settings.json` khoá `clips` (tên, đường dẫn, Lặp, Tiếng… của từng ô); nếu dữ liệu lưới bị hỏng hết thì app tạo lại 3 tab trống (ô nào hỏng riêng lẻ chỉ bị bỏ ô đó), không làm hỏng việc mở app. Cập nhật app không làm mất lưới.
 - **Bàn phím:** mọi nút của lưới có `nav` nên đi được bằng mũi tên; menu ⋯ của ô và của tab: ↑/↓ chuyển mục, Enter hoặc Space chọn, Escape đóng và trả con trỏ về nút mở nó.
 - **GĐ14 đã xong.** Master âm thanh, Loa ra và tai nghe nghe trước nằm ở mục riêng ngay bên dưới (GĐ15).
@@ -627,7 +627,7 @@ Dùng khi muốn **lưu lại buổi tiệc**: app ghi đúng **cửa sổ LED**
 7. **Đang ghi thì khoá đổi thư mục.** Đổi chất lượng hoặc số phút vẫn lưu được nhưng **chỉ áp dụng từ lần ghi sau** (hộp có ghi chú).
 8. **MP4 hay WebM:** máy có H.264 thì ghi **MP4**; không có thì ghi **WebM**. ⚠️ File **WebM** phát được nhưng **không có thời lượng và mục lục tua**, nên tua kém trên một số trình phát (VLC thường tua được, một số phần mềm khác thì không); muốn tua tốt hãy dùng máy có MP4 hoặc đổi định dạng bằng phần mềm chuyển file video.
 9. **Ba lưu ý luôn hiện trong hộp:** (a) app ghi đúng **cửa sổ LED**, cửa sổ lớn hơn canvas thì file có cả **phần đen** xung quanh, nên đặt cửa sổ LED đúng cỡ canvas; (b) tiếng ghi vào file là tiếng đang ra loa của máy, **kể cả tiếng hệ thống Windows** (thông báo, ứng dụng khác), nên tắt thông báo trước buổi tiệc; (c) máy không cho bắt tiếng hệ thống (loopback) thì bản ghi **không có tiếng**, hộp báo thêm dòng này, hình vẫn được ghi.
-10. **Tự dừng khi cần:** đổi sang **KARAOKE** hoặc **SMIX** thì ghi tự dừng (vì ở đó không còn chỗ để dừng), báo "Đã dừng ghi hình vì rời chế độ FULL". **Đóng màn LED**, đầy ổ đĩa, mất ổ lưu hoặc bộ ghi hình lỗi cũng làm ghi dừng. Mọi trường hợp đều **giữ phần đã ghi** và báo đúng lý do kèm số file đã lưu. Bản ghi dừng quá sớm (0 byte) thì **xoá file rỗng**. Tắt app thì file được đóng gọn; hộp điều khiển bị tải lại giữa chừng thì sau **15 giây** không có dữ liệu, app tự đóng file.
+10. **Tự dừng khi cần:** đổi sang **KARAOKE** thì ghi tự dừng (vì ở đó không còn chỗ để dừng), báo "Đã dừng ghi hình vì chuyển sang KARAOKE"; sang **SMIX** thì vẫn ghi tiếp, dừng bằng nút **● ĐANG GHI**. **Đóng màn LED**, đầy ổ đĩa, mất ổ lưu hoặc bộ ghi hình lỗi cũng làm ghi dừng. Mọi trường hợp đều **giữ phần đã ghi** và báo đúng lý do kèm số file đã lưu. Bản ghi dừng quá sớm (0 byte) thì **xoá file rỗng**. Tắt app thì file được đóng gọn; hộp điều khiển bị tải lại giữa chừng thì sau **15 giây** không có dữ liệu, app tự đóng file.
 11. **Kết thúc:** hiện thông báo nổi 6 giây, ví dụ "Đã lưu 3 file (… , 1:30) trong …", và giữ chữ đó ở dòng trạng thái của hộp.
 
 Ghi hình **nặng máy** (mã hoá video khi đang chiếu LED): laptop yếu có thể giật, hãy thử trước buổi thật và hạ **Chất lượng** nếu cần. Chỉ cửa sổ trên máy tính dùng được, **không có đường nào từ điện thoại**. Ghi hình **không đụng nhạc và hàng đợi**. Cài đặt Ghi hình lưu trong máy này, **không đi theo file Dự án** và **không bị Về mặc định xoá**. Kiểm thử: `node scripts/capture-test.js` · `node scripts/capture-src-test.js` · `node scripts/recorder-test.js` · `node scripts/recorder-src-test.js` · `node scripts/recconf-test.js` · `node scripts/reccut-test.js` · `node scripts/recui-test.js` · `node scripts/rec-doc-test.js` · giao diện `node scripts/capture-ui-test.js` · `node scripts/recorder-ui-test.js` · `node scripts/reccut-ui-test.js` · `node scripts/recui-dlg-ui-test.js` (cần Playwright).
@@ -654,7 +654,7 @@ Phát lại **nặng máy** hơn bình thường (mã hoá video liên tục khi
 - **Phát lại (21R) đã xong.**
 
 ## Phát trực tiếp (phát màn LED lên YouTube Live)
-Dùng khi muốn **phát buổi tiệc lên YouTube Live**: app gửi đúng **cửa sổ LED** kèm **tiếng đang ra loa** tới kênh YouTube gắn với **khoá luồng** của bạn. Chỉ có ở chế độ **FULL** (KARAOKE không có Bàn LED, SMIX không có menu LED ▾) và **cần đang mở màn LED** (chưa mở thì bấm **MỞ TV/LED** trước). Cần chuẩn bị **một lần**: file **`ffmpeg.exe`** và **khoá luồng**. App **không đóng gói ffmpeg** (nặng 80–100 MB và bộ mã hoá x264 có ràng buộc giấy phép GPL), nên bạn tự tải bản **\"full\" hoặc \"essentials\"** (có H.264 và AAC) về máy.
+Dùng khi muốn **phát buổi tiệc lên YouTube Live**: app gửi đúng **cửa sổ LED** kèm **tiếng đang ra loa** tới kênh YouTube gắn với **khoá luồng** của bạn. Chỉ có ở chế độ **FULL** (KARAOKE không có Bàn LED, SMIX không có menu LED ▾) và **cần đang mở màn LED** (chưa mở thì bấm **MỞ TV/LED** trước). Cần chuẩn bị **một lần**: file **`ffmpeg.exe`** và **khoá luồng**. Bản build trên GitHub **mặc định đóng gói sẵn ffmpeg** (bản GPL, xem mục U23.4). Nếu build với `bundle_ffmpeg` tắt hoặc chạy từ mã nguồn, bạn tự tải bản **\"full\" hoặc \"essentials\"** (có H.264 và AAC) về máy.
 
 1. **Lấy khoá luồng:** vào YouTube Studio → **Phát trực tiếp** → copy **Khoá luồng** (stream key). Cũng ở đó đặt buổi phát là công khai / không công khai / riêng tư; app **không** quyết định ai xem được.
 2. **Mở:** ở Bàn LED bấm **LED ▾ → Phát trực tiếp…**. Hộp thoại riêng, không có nút mới ở thanh trên. Đóng bằng **Esc** hoặc **ĐÓNG**; **đóng hộp không dừng phát**, mở lại vẫn thấy đang phát.
@@ -874,6 +874,7 @@ Bước này làm **phần logic và nơi lưu** của bố cục; nút thu gọ
 - Kênh IPC (chỉ cửa sổ chủ): `getUiLayout`, `setUiLayout(state)`, `resetUiLayout(mode)`; sự kiện `ui-layout`. Logic thuần: `renderer/layout.js`. Test: `layout-test.js`.
 
 ### Bố cục giao diện — nút, thanh chia, bố cục mẫu (UX.10b–10c, chỉ FULL/SMIX)
+> **Lưu ý (khung Console):** cửa sổ rộng từ 1280 px trở lên **không có** hai thanh chia kéo và nút ◀ của Playlist; thu gọn cột trái bằng nút «◀ Thu gọn» (rail dọc). Hai mục «Thu gọn Hàng đợi» và «Kéo thanh chia» dưới đây chỉ áp dụng khi cửa sổ hẹp hơn 1280 px.
 - **Thu gọn Hàng đợi:** nút ◀ ở đầu thẻ «Hàng đợi tiếp theo» (bấm ▶ để mở lại); thu gọn còn dải mỏng có số bài, cột tìm bài rộng ra.
 - **Kéo thanh chia:** hai thanh dọc (giữa cột tìm bài và Hàng đợi; giữa phần giữa và khối bên phải). Kéo chuột, hoặc ←/→ (±16, giữ Shift ±64), nhấp đúp = về mặc định. Cột tìm bài luôn còn ≥ 520 điểm.
 - **Khoá kích thước / Về kích thước mặc định:** ở ngăn **CHUẨN BỊ** và ở **Cài đặt → Giao diện → «Bố cục & kích thước»**; cũng tìm được bằng Ctrl+Shift+P. Khi **ĐANG DIỄN** bố cục tự khoá.
@@ -2031,7 +2032,7 @@ Mở **Soạn mẫu Template…**, rê chuột vào tên một mẫu ở danh s�
 - **Kho màn chờ (U12.13b–c):** xem mục «Soạn mẫu Template» (phần *Đưa mẫu lên màn hình*). Lõi: `main/standbykho.js` (khoá `standbyKho`, tối đa 12, `createService` nối IPC `tplKhoList` / `tplKhoSave` / `tplKhoUse` / `tplKhoRemove` trong `main/main.js`); giao diện: `renderer/tpl-kho.js`.
 - **Test:** `tpl-filter-test` + `standby-store-test` + `u12-doc-test` (trong `check`); `tpl-filter-ui-test` + `standby-kho-ui-test` (trong `check:ui`). Ảnh: `docs/nghiem-thu/u12.13a-loc-nhom.jpg`, `docs/nghiem-thu/u12.13c-kho-man-cho.jpg`.
 - **Chưa kiểm chứng trên Windows thật:** hộp Kho màn chờ trong cửa sổ Electron thật; màn chờ đổi đúng trên màn LED/TV thật khi chọn từ kho (đường đi dùng chung với «Đặt làm màn chờ» đã có test).
-- **Đang làm:** U12.2b — «+ Chữ», «+ Chữ lồng» (a) và bảng «Thuộc tính chữ» (b) đã xong; còn «+ Hình…» (c: lớp ảnh, d: kho ảnh + gói dự án).
+- **Đã xong:** U12.2b — «+ Chữ», «+ Chữ lồng», «+ Hình…», lớp ảnh, kho ảnh + gói dự án, bảng thuộc tính chữ và hình ảnh. Chưa thử Windows.
 
 ## U13.1 — Cắt đoạn phát bài trong máy (đã xong lõi + bộ phát + hộp giao diện)
 - **Lõi hàng đợi (U13.1a):** mục hàng đợi là **nhạc/video trong máy** có thể có `trim:{in?,out?}` (giây). Bài YouTube không cắt được. Phát bắt đầu ở điểm vào, tới điểm ra thì sang bài kế (đang **Lặp** thì về điểm vào); «Phát lại từ đầu» và tua đều nằm trong đoạn đã cắt. Đoạn cắt được lưu cùng hàng đợi.
@@ -2057,7 +2058,7 @@ Mở **Soạn mẫu Template…**, rê chuột vào tên một mẫu ở danh s�
 - Đang phát thì không đổi đích, địa chỉ hay khoá. Mặc định vẫn là YouTube nên app chạy y như trước.
 - **Dựng lệnh theo đích (14.1b):** ffmpeg gửi tới máy chủ của đích đang chọn + khoá của đích đó (không bao giờ lẫn khoá đích khác). «RTMP khác» chưa nhập địa chỉ thì không phát (`noserver`). Dòng lệnh hiện/ghi log che khoá ở mọi máy chủ; câu báo lỗi nói đúng tên đích (YouTube / Facebook / RTMP khác).
 - **Lệnh cho cửa sổ chủ (14.1c):** `liveSetTarget`, `liveSetCustomUrl`, `liveClearCustomUrl` (chỉ cửa sổ máy tính gọi được; điện thoại và file Dự án không có đường vào). Lưu/xoá khoá luồng là khoá của đích đang chọn.
-- **Chưa xong:** ô chọn trong hộp «Phát trực tiếp…» (14.1d). Hiện **chưa có chỗ nào trên giao diện để chọn Facebook / RTMP khác**. Test: `live-target-test.js`. Chưa thử Facebook/RTMP thật (cần tài khoản).
+- **Ô chọn (14.1d):** hộp «Phát trực tiếp…» có ô **Phát lên** (YouTube · Facebook · RTMP khác). Test: `live-target-test.js`, `liveui-dlg-ui-test.js`. Chưa thử Facebook/RTMP thật (cần tài khoản).
 
 ## U14.2 — Đổi file ghi sang MP4
 
@@ -2299,9 +2300,18 @@ Mỗi lần Run workflow, Release có thêm `latest.json` (phiên bản `1.N.0`,
 3. Dán toàn bộ `update-public.pem` vào giữa hai dấu ` trong `main/updatekey.js`, rồi commit.
 4. Cất `update-private.pem` ở nơi an toàn (có bản sao). Mất khoá thì app đã phát hành không nhận bản cập nhật ký bằng khoá mới. Không gửi khoá riêng cho ai, kể cả Claude.
 
+Ký file trên máy của bạn (Windows PowerShell), ví dụ `templates.json` của Thư viện Mẫu:
+
+```
+$env:UPDATE_PRIVATE_KEY = Get-Content D:\khoa-sled\update-private.pem -Raw
+node scripts/sign-manifest.js D:\mau\templates.json
+```
+
+Phải làm bước 3 **rồi build lại** thì app mới kiểm được chữ ký; chưa làm thì cả cập nhật lẫn Thư viện Mẫu đều báo chưa cài khoá công khai.
+
 ## U20.3 — Kiểm tra cập nhật
 
-Cài đặt → Thông tin → **Địa chỉ latest.json** (dạng `https://github.com/<tài khoản>/<kho>/releases/latest/download/latest.json`) → **Kiểm tra cập nhật**. App chỉ tin file có chữ ký đúng (xem U20.2). Kho GitHub riêng tư thì app không tải được.
+Cài đặt → Thông tin → **Địa chỉ latest.json** (dạng `https://github.com/<tài khoản>/<kho>/releases/latest/download/latest.json`) → **Kiểm tra cập nhật**. App chỉ tin file có chữ ký đúng (xem U20.2). Kho GitHub riêng tư thì app không tải được. Bản build bằng GitHub Actions đã điền sẵn địa chỉ của chính kho đó.
 
 ## U20.4 — Tải và cài bản mới
 
@@ -2311,25 +2321,57 @@ Khi **Kiểm tra cập nhật** báo có bản mới, bấm **Tải và cài b�
 
 Mở **Thư viện Video** → **Thư viện Mẫu** → nhập địa chỉ `templates.json` → **Cập nhật danh sách** → **Tải về**. File lưu ở `Videos\SLED Control Center\Thư viện Mẫu` và tự vào Thư viện.
 
+**Ảnh xem trước:** mỗi thẻ mẫu hiện ảnh nếu mục có thêm `thumb` (địa chỉ https), `thumbSha256`, `thumbSize`; ảnh JPG/PNG/WebP không quá 300 KB (nên 320×180). Không có hoặc tải lỗi thì thẻ hiện biểu tượng, mẫu vẫn tải được.
+
+**Tạo `templates.json` tự động** (khỏi gõ mã SHA-256):
+
+1. Xếp video/hình vào một thư mục; mỗi thư mục con là một danh mục.
+2. Chạy `node scripts/make-templates-json.js <thư mục> <địa chỉ https nơi bạn sẽ đăng thư mục đó>`. Máy có **ffmpeg** thì ảnh xem trước tự tạo; chưa có thì tự đặt ảnh `<tên file>.thumb.jpg` cạnh file.
+3. Ký bằng `sign-manifest.js`, rồi đăng cả thư mục **giữ nguyên cấu trúc**. Chỗ đăng không có thư mục con (như GitHub Release) thì đừng dùng thư mục con: để hết ở một cấp và sửa `category` trong `templates.json`.
+
+Đổi ảnh xem trước thì chạy lại và ký lại. Thay video mà giữ tên file thì xoá ảnh `.thumb.jpg` cũ trước khi chạy lại. Sửa tay `name`, `category` được giữ khi chạy lại. Tên file nên không dấu cách nếu chỗ đăng tự đổi tên file.
+
 Bạn tự đăng 2 file `templates.json` và `templates.json.sig` (ký bằng `node scripts/sign-manifest.js templates.json`, khoá ở biến `UPDATE_PRIVATE_KEY`). Mỗi mục: `{"id":"cuoi-01","name":"…","category":"Cưới","ext":"mp4","url":"https://…","sha256":"…","size":123,"seconds":10,"width":1920,"height":1080}`, đặt trong `{"items":[…]}`.
 
-## U21.1 — Bản quyền
+## Bản quyền Free / Pro (khoá kích hoạt offline)
 
-Cài đặt → Thông tin → **Bản quyền…**: xem và sao chép **Mã máy**. Bản Pro gồm SMIX + LED FX và Ghi hình/Phát trực tiếp; dùng thử 7 ngày (việc khoá tính năng làm ở U21.3).
+Cài đặt → Thông tin → **Bản quyền…**: xem và sao chép **Mã máy**, dán Key, bấm **Kích hoạt**. Dùng thử **7 ngày** mở hết như Pro.
 
-**Kích hoạt (U21.2):** khách gửi Mã máy, bạn chạy `node scripts/make-key.js sign <Mã máy> [hạn YYYY-MM-DD]` rồi gửi lại Key. Làm MỘT lần trước khi build: `node scripts/make-key.js init` (khoá riêng nằm ở thư mục người dùng của bạn, sao lưu kỹ, không commit).
+**Bản Free** vẫn tìm bài, phát, lọc karaoke, yêu thích, remote điện thoại, mở TV/LED. Giới hạn: hàng chờ **7 bài**, cổ vũ **50 lần/ngày**, **10** mẫu Template, **10** bài tải sẵn, **5** hiệu ứng âm thanh riêng, **1** kịch bản, chữ chào mừng cơ bản.
+**Chỉ Pro:** SMIX, LED FX, Ghi hình, Phát trực tiếp, Map LED, xuất nhiều màn hình, Tự chạy, Phát lại, soạn mẫu Template, lưu/mở dự án.
 
-**Chuyển máy (U21.1b):** máy cũ bấm «Chuyển sang máy khác…», khách gửi mã `SLEDX-…` và Mã máy mới; bạn xem bằng `make-key.js doc <mã>` rồi `sign` cho máy mới. Mã chuyển không có chữ ký và xoá `license.json` sẽ mất dấu huỷ, nên chỉ coi là lời khai của khách.
+**Hết hạn hoặc lùi giờ quá 2 ngày:** về bản Free. Không cắt thứ đang chiếu, ghi hay phát; không xoá dữ liệu.
+Khi bản build chưa có khoá công khai (`main/license-pub.js` để trống) thì app không khoá gì.
 
-**Dùng thử (U21.1c):** nút «Dùng thử miễn phí 7 ngày» trong cửa sổ Bản quyền. Chưa thu thông tin cá nhân. (U21.1c.a) Lõi đăng ký đã có (`main/trialreg.js`): chỉ thu họ tên + SĐT khi bạn điền `main/trial-endpoint.js` (`url` https + `to` tên nơi nhận); để trống thì không thu, không gửi.
+### Người bán: khoá riêng (đã tạo)
+1. Khoá công khai đã có trong `main/license-pub.js`; không chạy `init` nữa.
+2. Chỉ máy bạn dùng để cấp Key mới cần `sled-private-key.seed`: chép vào thư mục người dùng (`C:\\Users\\<tên bạn>\\`). Build app không cần file này.
+3. **Không** tạo lại khoá sau khi đã bán: mọi Key cũ sẽ hỏng.
 
-**Khoá Pro (U21.3):** khi bản build đã có khoá công khai, chưa kích hoạt và không còn dùng thử thì SMIX, LED FX, Ghi hình, Phát trực tiếp bị chặn và cửa sổ Bản quyền mở ra. Thanh trạng thái (nếu đang bật) hiện số ngày còn lại.
+### Cấp Key cho khách
+`node scripts/make-key.js sign <Mã máy> <SĐT khách> [YYYY-MM-DD | vinhvien] [số máy]`
+
+Hoặc mở `tools/SLED-Key-Maker.html` bằng Chrome/Edge (chạy offline): nạp file `.seed`, **nạp sổ CSV** (lần đầu thì tích «chưa từng cấp»), nhập Mã máy + SĐT + hạn + số máy → **Tạo key** → **Tải sổ CSV**. Thư mục `tools/` không nằm trong bản build gửi khách.
+
+### Sao lưu khoá riêng và sổ
+- Sao lưu `sled-private-key.seed` và `sled-so-cap-khoa.csv` ra ít nhất 2 nơi (ví dụ USB cất riêng). Mất khoá riêng là không cấp thêm Key được.
+- Ai có file `.seed` là cấp được Key: không gửi cho ai, không để trong thư mục dự án hay zip.
+- Sổ giữ số serial tăng dần. Chỉ dùng **một** sổ: nếu cấp bằng trang HTML thì thay sổ cũ bằng file vừa tải.
+
+### Chuyển máy
+Máy cũ bấm **Chuyển sang máy khác…**, khách gửi mã `SLEDX-…` và Mã máy mới. Chạy `node scripts/make-key.js doc <mã>` đối chiếu sổ rồi `sign` cho máy mới. Mã chuyển do máy khách tự khai, không có chữ ký.
+
+### Giới hạn cần biết
+Người rành kỹ thuật vẫn sửa được app để bỏ kiểm tra. Không thu hồi khoá từ xa. Đổi tên máy phải cấp Key mới. Xoá dữ liệu app đặt lại bộ đếm, ngày dùng thử và đổi mã máy.
+
+Kiểm thử: `node scripts/license-flow-test.js` (Free → dùng thử → Pro → hết hạn → lùi giờ).
 
 ## U22 — Nghiệm thu
 
-- Test tổng: `node scripts/upd2-all-test.js`.
-- Ảnh 3 chế độ × 2 cỡ (dữ liệu giả, Chromium) ở `docs/nghiem-thu/u22/`.
-- KARAOKE: **chưa so được với bản cũ** vì gói không kèm ảnh/đường chuẩn gốc.
+- Test tổng: `node scripts/upd2-all-test.js` (chạy bộ `check`), giao diện: `npm run check:ui`. Kết quả 31/12/2026 ở CHANGELOG K63.
+- Ảnh 3 chế độ × 2 cỡ (dữ liệu trống, main giả, Chromium) ở `docs/nghiem-thu/u22/`, chụp lại bằng `node scripts/u22-shots.js`.
+- SMIX (đã sửa, K72): thẻ Program xếp video bên trái, tên bài + thanh tua + âm lượng bên phải; nút «MỞ TV/LED» nằm dưới, cuộn cột phải để tới.
+- KARAOKE: `karaoke-baseline-ui-test` đạt (73 phần tử, 2 cỡ) so với đường chuẩn chụp từ bản UX.4a; **chưa so trực tiếp với bản cũ trước U** vì gói không còn bản đó.
 - Cần thử trên máy thật: U9 hiệu năng, U14 Facebook/RTMP, U15 TV 2, U18 máy 2 card.
 
 ## U23.2 — Tên mới cho thư mục và nhật ký
@@ -2338,7 +2380,7 @@ Máy mới dùng `Nhạc\SLED Control Center`, `Videos\SLED Control Center`, `sl
 
 ## U23.4 — Build trên GitHub
 
-ffmpeg được đóng gói mặc định (bản GPL của gyan.dev, giấy phép ở `bin/FFMPEG_LICENSE.txt`); bỏ chọn `bundle_ffmpeg` để build thử nhanh. `check_blocking` mặc định **tắt**: check lỗi chỉ cảnh báo.
+ffmpeg được đóng gói mặc định (bản GPL của gyan.dev, giấy phép ở `bin/FFMPEG_LICENSE.txt`); bỏ chọn `bundle_ffmpeg` để build thử nhanh. `check_blocking` mặc định **bật**: check lỗi thì dừng build; bỏ chọn thì chỉ cảnh báo.
 
 ## U19.2d — Chat trên điện thoại
 
@@ -2398,5 +2440,54 @@ Cách làm lõi: `renderer/tpl-imgprops.js` (phần thuần `setFit/setRadius/se
 ## U7.10 — Minh hoạ 3D sân khấu
 Map LED → khối **MINH HOẠ 3D (chỉ xem)**: chọn Phẳng/Cong, góc khớp giữa hai cột (0–30°), kéo thanh góc nhìn. Hình dựng từ cấu hình **CABIN LED** đang soạn và hiện tổng góc, bán kính, dây cung, độ sâu, số cabin, diện tích. Chỉ là hình minh hoạ lắp đặt: không đổi cỡ canvas, vùng, hay hình xuất ra LED; lựa chọn chỉ nhớ theo máy, không đi cùng dự án.
 
-## U21 — Tạo key bằng giao diện (người bán)
-Mở file `tools/SLED-Key-Maker.html` bằng Chrome/Edge (bấm đúp, chạy offline, không cài gì). Mục 1: **Tạo cặp khoá** một lần → tải `sled-private-key.pem` (cất kỹ, sao lưu) và `license-pub.js` (chép đè vào `main/` rồi build lại). Mục 2: chọn file `.pem`, nhập **Mã máy** của khách (+ hạn nếu cần) → **Tạo key** → gửi cho khách. Mục 3: giải mã mã chuyển máy `SLEDX-…`. Dùng được cả khoá riêng đã tạo bằng `scripts/make-key.js`. Thư mục `tools/` không nằm trong bản build gửi khách.
+## Giai đoạn S — quy tắc riêng
+
+- **R16 Giống về bố cục / luồng thao tác / tỉ lệ / phong cách, KHÔNG chép thương hiệu.** Giữ tên **SLED Control Center**, logo SLED, icon tự vẽ (`icons.js`), không dùng chữ «KLED», «LED STUDIO», «ketx-led-karaoke», không chép ảnh/thumbnail hiệu ứng/mẫu của app mẫu. Nhãn tiếng Việt có thể trùng từ thông dụng (Tự chạy, Replay, Màn chờ, Long View…) vì app đã có sẵn.
+- **R17 KARAOKE: đổi theo Ảnh 24 nhưng giữ đường lui.** Đợt ảnh 2 cho thấy KARAOKE của app mẫu cũng có bố cục mới (3 cột + Master), nên R15 («KARAOKE bất di bất dịch») được thay bằng: bố cục cũ vẫn còn dưới tên **«Cổ điển»** (bật ở Cài đặt → Giao diện), bố cục mới là mặc định sau bước S9.2. Trước S9.2, KARAOKE vẫn y nguyên và `karaoke-baseline-ui-test.js` phải xanh; từ S9.2 test đó chạy với «Cổ điển».
+- **R18 Giữ nguyên id và hành vi cũ.** Khung mới **di chuyển / bọc** phần tử cũ (cùng `id`, cùng sự kiện) thay vì viết lại, để ~518 test hiện có không vỡ. Test nào buộc phải sửa vì vị trí đổi → ghi rõ trong nhật ký bước (ngoại lệ R14, vì bạn yêu cầu đổi giao diện).
+- **R19 Hai bộ ảnh mẫu hơi khác nhau** (Ảnh 1–5, 8–11: thanh trên có 8 nút thể loại + hàng transport rộng; Ảnh 6–7, 12–19: nút «Hot» gom thể loại + transport nằm trong khung Program). **Theo bộ mới (Ảnh 6–7, 12–19)** làm chuẩn; chi tiết ô clip và Cài đặt nguồn lấy từ Ảnh 1–5 (bộ mới không có ví dụ ô có clip).
+- **R19b Nhãn tiếng Việt.** Ảnh 25–32 (SMIX) dùng nhãn tiếng Anh (Composition, Layer, Column…), còn Ảnh 37 (SMIX, đợt 3) dùng tiếng Việt (Lớp, Cột, Hiệu ứng, Kho, Màu, Từ máy, Nhịp/phút, GÕ NHỊP, GHI HÌNH…). **Cấu trúc theo Ảnh 25–32, nhãn theo tiếng Việt như Ảnh 37** (app của bạn là tiếng Việt).
+- **R20 CSS:** sửa `dashboard.src.css` rồi sinh `dashboard.css` (R7). Token mới đặt ở file riêng `ui-tokens.css`, chỉ áp cho FULL/SMIX.
+- **R21 Không đổi dữ liệu người dùng ngoài ý muốn:** việc nâng lưới clip 12 → 16 ô (bước S4.1) phải đọc được dự án cũ (R2) và không làm mất clip.
+- **R22 Hiệu ứng sân khấu và Template phải NẰM TRONG APP và THẤY ĐƯỢC.** Mọi mẫu đóng sẵn trong file `.exe`, chạy được khi không có mạng (Thư viện Mẫu tải về chỉ là phần thêm). Một tính năng chỉ được tick khi **mở app thật (Electron) thấy nó trên màn hình và bấm dùng được**; có file trong mã nguồn hoặc test với bridge giả xanh chưa đủ. **Template và hiệu ứng phải CHUYỂN ĐỘNG, không phải ảnh tĩnh** — cả ở ô xem trước, Preview, Program và LED/TV; không dùng ảnh chụp làm thumbnail (chỉ Xuất PNG là ảnh tĩnh). Áp dụng cho cả các bước đã tick ở giai đoạn trước (ngoại lệ của «không kiểm tra lại code đã làm»).
+- **R23 Tên file zip có thời gian xuất.** Ngay sau tên bước thêm `.ngày.tháng.năm-giờ.phút`, lấy đúng **lúc xuất file zip** (giờ Việt Nam, 24 giờ, ngày/tháng/giờ/phút đủ 2 chữ số, năm 4 chữ số). Ví dụ bước SA.1 xuất lúc 14:05 ngày 29/12/2026: `youtube-player-windows-upd2-SA.1.29.12.2026-14.05.zip`. Lệnh lấy chuỗi thời gian: `TZ=Asia/Ho_Chi_Minh date +%d.%m.%Y-%H.%M`.
+
+### Cửa sổ Map LED (giai đoạn S)
+- **Map LED:** ☐ «Hiện khung vùng lên LED» để căn vùng ngoài sân khấu; «Khoanh» chọn nhiều vùng không cần Shift.
+- **Hiệu chuẩn:** «Ô cờ 1 px», «Thanh RGB», «Thang xám»; «Tắt chẩn đoán» để về hình đang phát. «PNG Program» xuất cấu hình đang dùng.
+- **3D sân khấu:** kéo chuột để xoay; chỉ là hình minh hoạ, không đổi hình xuất.
+- **Output:** đặt cỡ canvas, «Theo màn hình LED», lệch X/Y (chỉ khi chiếu đúng điểm ảnh 1:1). Đang Khóa show thì không đổi được.
+
+## Giai đoạn S: việc cần thử trên Windows trước khi chốt
+
+Đến 31/12/2026 các bước S mới được kiểm trên Linux. Build .exe bằng GitHub Actions (docs/BUILD_GITHUB.md), thử với màn LED/TV thật:
+
+1. SA.2 và S11.3: mở danh sách LED FX, Template khi đang phát; Program/LED không giật (xem FPS).
+2. SA.6: ngắt mạng, hiệu ứng và Template vẫn thấy và bật được.
+3. FULL ở 1920×1080 và 1366×768 (cả DPI 125%): không tràn, không mất nút.
+4. KARAOKE bố cục «Mới» và «Cổ điển»: tìm bài, thêm, phát.
+5. SMIX: chạy ô, tắt lớp, đổi hoà trộn, khung video Program.
+6. Cửa sổ Map LED: 4 tab, Blackout, Output.
+7. Trình soạn Template: đổi thông tin lễ, đổi nền, Hoàn tác, Lên LED.
+8. Biểu tượng trên thanh tác vụ, Alt-Tab, file .exe.
+9. Đo FPS 4 mẫu «Tia tâm» (U22.1).
+10. Chấm tay theo docs/ui-chuan/cham-tay.md.
+
+## Âm thanh khi diễn (kế hoạch T)
+- **Mất loa ra:** loa chọn tay bị rút thì nhạc tạm dừng (đổi ở Cài đặt → «Khi mất loa»). Cắm lại rồi bấm Phát, nhạc vào dần 2 giây.
+- **Dừng tiếng (giữ):** giữ 0,5 giây để tắt mọi âm thanh, hình LED giữ nguyên. Có thể gán phím tắt.
+- **Hết bài: Phát tiếp / Dừng:** công tắc trên đầu Playlist (FULL/SMIX).
+- **Hoàn tác xoá:** 10 giây sau khi xoá bài khỏi hàng đợi.
+- **Giờ hết nhạc:** hiện dưới tổng thời lượng hàng đợi.
+- **Cân độ to:** bật trong Cài đặt; chỉ hạ bài to, chỉ với file trong máy.
+- **Âm lượng riêng, ghi chú:** đặt trong hộp «Cắt đoạn cần phát».
+- **Lỡ gõ chữ khi ĐANG DIỄN:** M, O, W, L, Space bị khoá 1,5 giây. Chữ đầu của từ nếu là M/O/W/L vẫn chạy.
+
+## Nhận đăng ký dùng thử (U21.1c)
+Dùng thử 7 ngày. Khi `main/trial-endpoint.js` còn để trống, app không thu và không gửi gì.
+1. Tạo một Google Sheet mới, mở **Tiện ích mở rộng → Apps Script**, dán nội dung `tools/trial-receiver/Code.gs` rồi lưu.
+2. **Triển khai → Tạo bản triển khai mới → Ứng dụng web**: «Thực thi với tư cách: Tôi», «Ai có quyền truy cập: Bất kỳ ai».
+3. Chép địa chỉ kết thúc bằng `/exec` vào `main/trial-endpoint.js`: `url` là địa chỉ đó, `to` là tên người hoặc đơn vị nhận (hiện cho người dùng trước khi họ bấm).
+4. Build lại `.exe`, bấm «Dùng thử» trên một máy chưa dùng thử và xem Sheet có dòng mới.
+
+Địa chỉ này công khai trong app nên người khác có thể gửi dữ liệu rác vào Sheet. Sheet chứa họ tên, số điện thoại khách: đừng chia sẻ công khai.

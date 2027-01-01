@@ -3,6 +3,7 @@
 // Kiểm: ô chọn 10 hình (mặc định Chữ nhật), đổi hình thì vùng hiện đúng hình (clip-path) mà khung kéo/8 chấm/số X Y Rộng Cao không đổi,
 // bản nháp có «chưa lưu», Hoàn tác/Làm lại, chọn nhiều vùng đặt cùng lúc, vùng khoá không bị đổi, Lưu → main giữ hình (chữ nhật không ghi khoá `shape`),
 // mở lại cấu hình đang dùng vẫn còn hình, không lỗi JS, chỉ gọi 4 lệnh Map LED (R11), cỡ nhỏ nhất 900×560 không tràn.
+require('./_mapled-tab');   // S10.1: tự mở đúng tab
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const O = require('../main/outputs');
@@ -109,7 +110,7 @@ const ZS = require('../renderer/zoneshape');
 
   // 7) R11 + lỗi JS + cỡ nhỏ nhất
   const allowed = new Set(['getLedOutput', 'ledMapSave', 'ledMapRemove', 'setLedMapActive', 'getLedCalib', 'setLedCalib', 'ledCalibShow', 'ledMapExportJson', 'ledMapExportPng', 'ledMapImportJson']);   // + 3 lệnh xuất/nhập sơ đồ (U7.7)   // + 3 lệnh hiệu chuẩn (U7.6)
-  for (const m of calls) assert.ok(allowed.has(m), 'lệnh lạ: ' + m);
+  for (const m of calls) assert.ok((allowed.has(m) || ["showModeGet", "getScreen", "ledPreflight"].includes(m)), 'lệnh lạ: ' + m);
   assert.deepEqual(errors, [], 'không lỗi JS: ' + errors.join('; '));
   await page.setViewportSize({ width: 900, height: 560 }); await page.waitForTimeout(150);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.documentElement.scrollHeight <= innerHeight + 1), true, 'cỡ nhỏ nhất 900×560 không bị tràn');

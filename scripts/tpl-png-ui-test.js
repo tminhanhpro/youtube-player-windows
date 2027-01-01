@@ -83,14 +83,14 @@ const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ng
       case 'tplExportPng': calls.push(a); if (gate) await gate; return nextResult; default: throw new Error('lệnh không được phép: ' + m); }
   });
   await ed.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  await ed.goto('file://' + path.join(root, 'tpl-editor.html')); await ed.waitForSelector('#layers .item'); await ed.waitForTimeout(300);
+  await ed.goto('file://' + path.join(root, 'tpl-editor.html')); await ed.waitForSelector('#lbox .item'); await ed.waitForTimeout(300);
   const wait = ms => ed.waitForTimeout(ms), status = () => ed.locator('#status').textContent();
   assert.equal(await ed.locator('#sPng').isDisabled(), false);
   await ed.locator('#sPng').click(); await wait(150);
   assert.equal(calls.length, 1); const [dr, idx] = calls[0]; assert.equal(idx, 0); assert.equal(dr.id, 'vuquy-do-hy'); assert.equal(dr.name, 'Lễ Vu Quy · Đỏ hỷ'); assert.equal(dr.scenes.length, 2); assert.ok(!('builtin' in dr), 'chỉ gửi các trường của mẫu');
   assert.ok(/Đã xuất ảnh 1920×1080 \(cảnh 1, chữ đã điền theo Thông tin lễ cưới\): C:\\Anh\\x\.png/.test(await status()), await status()); assert.equal(await ed.locator('#status.bad').count(), 0);
   // đang sửa dở: ảnh gồm cả phần sửa (gửi bản nháp chứ không phải mẫu đã lưu) + đúng cảnh đang xem
-  await ed.locator('.stab').nth(1).click(); await wait(100); await ed.locator('#layers .item').first().click(); await ed.focus('#hit'); await ed.keyboard.press('Enter'); await ed.keyboard.press('Control+A'); await ed.keyboard.type('Chữ vừa sửa'); await ed.keyboard.press('Control+Enter'); await wait(300);
+  await ed.locator('.stab').nth(1).click(); await wait(100); await ed.locator('#lbox .item').first().click(); await ed.focus('#hit'); await ed.keyboard.press('Enter'); await ed.keyboard.press('Control+A'); await ed.keyboard.type('Chữ vừa sửa'); await ed.keyboard.press('Control+Enter'); await wait(300);
   await ed.locator('#sPng').click(); await wait(150); const [dr2, idx2] = calls[1]; assert.equal(idx2, 1, 'xuất đúng cảnh đang xem'); assert.ok(JSON.stringify(dr2.scenes).includes('Chữ vừa sửa'), 'xuất cả phần đang sửa chưa lưu');
   assert.equal(await ed.evaluate(() => S.dirty), true, 'xuất ảnh không làm mẫu thành đã lưu / không đổi nhãn');
   // các kết quả lỗi

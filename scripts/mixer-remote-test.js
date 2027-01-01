@@ -34,7 +34,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   r = await j('GET', '/api/mixer'); assert.equal(r.s, 200); assert.equal(r.b.mode, 'FULL');
   assert.deepEqual(Object.keys(r.b).sort(), ['ftb', 'mode', 'onAir', 'programClipId', 'tabs']);
   assert.equal(r.b.onAir, 'K'); assert.equal(r.b.programClipId, null); assert.equal(r.b.ftb, false);
-  assert.equal(r.b.tabs.length, 3); assert.ok(r.b.tabs.every(t => t.slots.length === 12));
+  assert.equal(r.b.tabs.length, 3); assert.ok(r.b.tabs.every(t => t.slots.length === 16));
   assert.deepEqual(Object.keys(r.b.tabs[0]).sort(), ['color', 'id', 'name', 'slots']);
   const s0 = r.b.tabs[0].slots;
   assert.deepEqual(Object.keys(s0[0]).sort(), ['id', 'live', 'missing', 'name', 'playable', 'type']);

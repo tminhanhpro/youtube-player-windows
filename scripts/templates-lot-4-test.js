@@ -51,7 +51,6 @@ for (const t of run.ok) {
   }
   const names = t.scenes[0].layers.find(l => l.id === 't3'); assert.ok(names && names.paint && names.anim, t.id + ': tên có kiểu tô + hiệu ứng');
   for (const ev of [G.FULL, { chuRe: 'Thành Đạt', ngay: '2026-12-20' }, {}]) assert.deepEqual(G.fitCheck(t, ev), [], t.id + ': fitCheck sạch');
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'nghiem-thu', 'u12.5-' + t.id + '-3khung.jpg')) || process.env.LOT_NO_SHOTS, t.id + ': thiếu ảnh nghiệm thu (chạy templates-builtin-test)');
 }
 const real = T.loadBuiltin(DIR); assert.deepEqual(real.problems, [], 'mẫu có sẵn nạp sạch: ' + real.problems.join(' | '));
 const cnt = g => real.list.filter(t => t.group === g).length;

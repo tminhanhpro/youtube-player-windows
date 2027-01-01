@@ -20,7 +20,7 @@ resolver.resolve = async vid => ({ sources: [{ video: { url: 'http://x/' + vid }
     // main.js: methods.setMode chỉ gọi modeApi.set; broadcast 'mode' là việc duy nhất onChange làm
     const m = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
     assert.ok(/setMode:\s*m\s*=>\s*modeApi\.set\(m\),/.test(m), 'setMode chỉ gọi modeApi.set');
-    assert.ok(/createModeApi\(settings,\s*m\s*=>\s*broadcast\('mode',\s*m\)\)/.test(m), 'onChange chỉ broadcast');
+    assert.ok(/createModeApi\(settings,\s*m\s*=>\s*\{\s*broadcast\('mode',\s*m\);\s*settingsSkinPush\(\);\s*\}\)/.test(m), 'onChange chỉ broadcast + đẩy giao diện cho cửa sổ phụ');
     console.log('11.7a modes.js/main.js không chạm nhạc: đạt');
   }
   // 2) onChange nhận cả chế độ trước đó (để GĐ13/GĐ18 móc vào việc rời FULL/SMIX)

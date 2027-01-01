@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
 
   // Preview: bấm → phóng; để lại chỗ trống; Bàn LED không nhảy
   await page.click('#zoomPrev'); await page.waitForTimeout(120);
-  assert.deepEqual(await zoomed(page), ['ledPrev']); r = await rect(page, '#ledPrev'); near(r.x + r.w / 2, 960, 2); near(r.y + r.h / 2, 540, 2); near(r.w / r.h, prev0.w / prev0.h, 0.02, 'giữ tỉ lệ Preview'); assert.ok(r.w > prev0.w * 3);
+  assert.deepEqual(await zoomed(page), ['ledPrev']); r = await rect(page, '#ledPrev'); near(r.x + r.w / 2, 960, 2); near(r.y + r.h / 2, 540, 2); near(r.w / r.h, prev0.w / prev0.h, 0.02, 'giữ tỉ lệ Preview'); assert.ok(r.w > prev0.w * 1.5, 'to hơn khung Preview (khung Console vốn đã lớn)');
   assert.equal(await page.locator('.zoomph').count(), 1, 'có chỗ giữ chỗ'); const ph = await rect(page, '.zoomph'); near(ph.w, prev0.w, 1.5); near(ph.h, prev0.h, 1.5);
   // bấm nền → thu nhỏ, chỗ giữ chỗ biến mất, số con của ngăn như cũ
   await page.mouse.click(30, 30); await page.waitForTimeout(100);
@@ -93,7 +93,7 @@ const { chromium } = require('playwright');
   await page.close();
 
   // ---- SMIX: Program có nút, Preview (Bàn LED, chỉ FULL) không thấy ----
-  const sm = await open('SMIX'); assert.equal(await sm.isVisible('#zoomProg'), true, 'SMIX: có nút phóng Program'); assert.equal(await sm.isVisible('#zoomPrev'), false, 'SMIX: không có Bàn LED nên không có nút Preview');
+  const sm = await open('SMIX'); assert.equal(await sm.isVisible('#zoomProg'), true, 'SMIX: có nút phóng Program'); assert.equal(await sm.isVisible('#zoomPrev'), true, 'SMIX: khung Console (S9.3) có Preview và nút phóng');
   await sm.click('#zoomProg'); await sm.waitForTimeout(100); assert.deepEqual(await zoomed(sm), ['vbox']); await sm.keyboard.press('Escape'); await sm.close();
 
   // ---- KARAOKE (R15): không nút, không nền ----

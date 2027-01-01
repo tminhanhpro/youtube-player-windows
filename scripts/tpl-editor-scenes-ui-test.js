@@ -18,7 +18,7 @@ const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ng
     switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); default: throw new Error('lệnh không được phép: ' + m); }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250); if (id) { await page.locator('#list .item[data-id="' + id + '"]').click(); await page.waitForTimeout(300); } };
+  const open = async id => { await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250); if (id) { await page.locator('#list .item[data-id="' + id + '"]').click(); await page.waitForTimeout(300); } };
   const wait = ms => page.waitForTimeout(ms), settle = () => wait(350);
   const scenes = () => page.evaluate(() => JSON.stringify(S.draft.scenes));
   const msList = () => page.evaluate(() => S.draft.scenes.map(s => s.ms));
@@ -48,11 +48,11 @@ const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ng
   assert.equal(await cur(), 1, 'nhảy sang cảnh mới'); assert.deepEqual(await msList(), [10000, 10000, 7000]); assert.deepEqual((await idsOf())[1], 't1');
   assert.equal(await domScenes(), 3, 'khung xem có 3 cảnh'); assert.ok((await page.locator('#stage .tp-scene.on').textContent()).includes('Chữ mới'), 'cảnh mới hiện "Chữ mới"');
   assert.deepEqual(await tabs(), ['Cảnh 1 · 10 giây', 'Cảnh 2 · 10 giây', 'Cảnh 3 · 7 giây']); assert.equal(await dirty(), true); assert.ok(/Đã thêm cảnh 2/.test(await status()), await status());
-  assert.equal(await page.locator('#layers .item').count(), 1, 'danh sách lớp là của cảnh mới');
+  assert.equal(await page.locator('#lbox .item').count(), 1, 'danh sách lớp là của cảnh mới');
   console.log('16.8b thêm cảnh: nằm sau cảnh đang xem, nhảy tới, có chữ mẫu, vẽ ra khung xem: đạt');
 
   // 2) sửa chữ trong cảnh mới được (không cần nút thêm lớp)
-  await page.locator('#layers .item').first().click(); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Cảm ơn quý khách'); await page.keyboard.press('Control+Enter'); await settle();
+  await page.locator('#lbox .item').first().click(); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Cảm ơn quý khách'); await page.keyboard.press('Control+Enter'); await settle();
   assert.ok((await page.locator('#stage .tp-scene.on').textContent()).includes('Cảm ơn quý khách'));
   console.log('16.8b sửa chữ trong cảnh mới: đạt');
 
@@ -86,7 +86,7 @@ const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ng
   assert.deepEqual(await msList(), [10000, 10000, 7000]); assert.equal(await cur(), 1); assert.equal((await idsOf())[0], (await idsOf())[1], 'bản sao giữ nguyên id lớp (id chỉ cần khác nhau trong từng cảnh)'); assert.ok(/Đã nhân bản thành cảnh 2/.test(await status()), await status());
   assert.equal(await domScenes(), 3);
   // sửa bản sao không đổi bản gốc
-  await page.locator('#layers .item').first().click(); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Bản sao'); await page.keyboard.press('Control+Enter'); await settle();
+  await page.locator('#lbox .item').first().click(); await page.focus('#hit'); await press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Bản sao'); await page.keyboard.press('Control+Enter'); await settle();
   assert.ok(!(await page.evaluate(() => JSON.stringify(S.draft.scenes[0]))).includes('Bản sao'), 'cảnh gốc không bị đổi');
   await press('Control+z'); await press('Control+z'); await settle(); assert.equal(await scenes(), o2, 'hoàn tác hai bước: về bản gốc');
   await page.locator('#sDup').click(); await settle(); await page.locator('.stab').nth(0).click(); await wait(80);   // 24 + 13 = 37 lớp

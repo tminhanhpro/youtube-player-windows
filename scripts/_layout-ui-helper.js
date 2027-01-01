@@ -6,6 +6,9 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
 async function open(browser, mode, saved, size, errors) {
   const page = await browser.newPage({ viewport: size || { width: 1920, height: 1080 } });
   page.on('pageerror', e => errors.push(String(e)));
+  // S11.8: thanh chia và nút ◀/▶ thuộc bố cục cũ, nay chỉ hiện khi cửa sổ < 1280 px (≥ 1280 là khung Console).
+  // Để giữ số đo của bài ở 1920×1080, chỉ giả innerWidth cho console.js không bật khung Console.
+  if (process.env.LAYOUT_OLD) await page.addInitScript(() => Object.defineProperty(window, 'innerWidth', { get: () => 1279 }));
   await page.addInitScript(([mode, saved]) => {
     let liveOn = false, store = saved || null; window.__saved = []; window.__on = {}; window.__calls = [];
     window.ytp = {

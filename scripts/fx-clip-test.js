@@ -27,7 +27,7 @@ r = cl.clipSet(tab, 3, { type: 'fx', fxId: 'stars', params: { color: 'đỏ', sp
 r = cl.clipSet(tab, 4, { type: 'fx', fxId: 'xinchao' }); assert.equal(r.reason, null, 'id hợp lệ về dạng nhưng không còn hiệu ứng: vẫn lưu được (bản app khác)'); assert.equal(r.clip.name, 'Nền LED');
 assert.equal(cl.clipSet(tab, 5, { type: 'fx', fxId: '../etc' }).reason, 'INVALID'); assert.equal(cl.clipSet(tab, 5, { type: 'fx' }).reason, 'INVALID'); assert.equal(cl.clipSet(tab, 5, { type: 'fx', fxId: 'a b' }).reason, 'INVALID');
 const t0 = cl.getTab(tab);
-assert.deepEqual(t0.slots.map(c => c && c.missing), [false, false, false, false, true, null, null, null, null, null, null, null].map(x => x === null ? null : x), 'chỉ hiệu ứng không còn mới bị "Bị mất"');
+assert.deepEqual(t0.slots.map(c => c && c.missing), [false, false, false, false, true, null, null, null, null, null, null, null, null, null, null, null].map(x => x === null ? null : x), 'chỉ hiệu ứng không còn mới bị "Bị mất"');
 assert.equal(t0.missingCount, 1); assert.equal(t0.count, 5);
 // sửa clip (menu ⋯) không đổi được loại / hiệu ứng
 let u = cl.clipUpdate(tab, 0, { name: ' Nền xanh ', type: 'local', fxId: 'grid', file: '/tmp/x.mp4' });

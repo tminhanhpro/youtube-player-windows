@@ -102,7 +102,7 @@ const MOCK = () => {
   // ---- 2) vào chế độ dùng
   await page.click('[data-k="duse"]'); await wait(300);
   assert.equal(await visible('.klive'), true); assert.equal(await visible('.kmanage'), false, 'màn hình quản lý ẩn đi');
-  assert.equal(await page.textContent('.lvtitle'), 'Đám cưới 20/12');
+  assert.equal(await page.textContent('.klive .lvtitle'), 'Đám cưới 20/12');
   assert.equal(await prog(), '0 / 7 lá đã chạy');
   assert.deepEqual(await tiles(), ['Đón khách', 'Chào mừng', 'Nhạc vào', 'Mời rượu', 'Vỗ tay', 'Hiệu ứng mất', 'Cắt bánh'], 'lưới đúng thứ tự lá bài');
   assert.ok((await nextText()).includes('Chào mừng') && (await nextText()).includes('KẾ TIẾP'), 'lá kế tiếp bỏ qua ô trống: ' + await nextText());
@@ -178,7 +178,7 @@ const MOCK = () => {
   // ---- 8) chuyển giữa các bộ: dấu đã chạy giữ riêng từng bộ
   assert.equal(await page.locator('.lvsel option').count(), 3);
   await page.selectOption('.lvsel', B); await wait(300);
-  assert.equal(await page.textContent('.lvtitle'), 'Sinh nhật'); assert.equal(await prog(), '0 / 2 lá đã chạy');
+  assert.equal(await page.textContent('.klive .lvtitle'), 'Sinh nhật'); assert.equal(await prog(), '0 / 2 lá đã chạy');
   await page.keyboard.press('Space'); await wait(); assert.equal(await prog(), '1 / 2 lá đã chạy', 'sau khi đổi bộ, Space chạy ngay (focus đã về cửa sổ)');
   await page.selectOption('.lvsel', A); await wait(300);
   assert.equal(await prog(), '2 / 7 lá đã chạy', 'quay lại bộ cũ vẫn còn dấu');

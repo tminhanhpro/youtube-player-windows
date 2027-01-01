@@ -170,7 +170,7 @@ const ra = require('../main/remoteadmin');
   // ---- 8) nối dây trong main.js + trang web
   const main = fs.readFileSync(path.join(__dirname, '..', 'main', 'main.js'), 'utf8');
   assert.ok(/adminApi:\s*require\('\.\/remoteadmin'\)\.createAdmin/.test(main), 'main.js nối adminApi');
-  assert.ok(/layerSet: \(id, patch\) => methods\.kmixLayerSet/.test(main) && /mapSave: v => methods\.ledMapSave/.test(main) && /mapActive: id => methods\.setLedMapActive/.test(main), 'dùng đúng lệnh của cửa sổ máy tính');
+  assert.ok(/layerSet: \(id, patch\) => adminPro\('kmixLayerSet'/.test(main) && /mapSave: v => adminPro\('ledMapSave'/.test(main) && /mapActive: id => adminPro\('setLedMapActive'/.test(main) && /: methods\[method\]\(\.\.\.args\)\)/.test(main), 'dùng đúng lệnh của cửa sổ máy tính (qua cổng Pro K18)');
   assert.ok(/live: \(\) => showGuard\(\)\.state\(\)\.live === true/.test(main), 'Khóa show đọc cờ ĐANG DIỄN dùng chung');
   const adm = fs.readFileSync(path.join(__dirname, '..', 'web', 'admin.js'), 'utf8');
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|localStorage\.setItem|\.style\.cssText/.test(adm), 'trang Admin không chèn HTML / không lưu PIN');

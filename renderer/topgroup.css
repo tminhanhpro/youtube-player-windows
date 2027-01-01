@@ -1,0 +1,28 @@
+/* S2.4: popover chuẩn (chép phần .s-pop của ui-kit.css) + lưới thể loại của nút Hot. */
+.s-pop{position:fixed;z-index:8500;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--s-3);width:min(360px,calc(100vw - 16px));overflow:auto;padding:var(--s-3);border:1px solid var(--border);border-radius:var(--s-radius);background:var(--pop);color:var(--fg);box-shadow:var(--s-shadow);font:var(--s-font) "Segoe UI",system-ui,sans-serif}
+.s-pop-title{font-weight:600;font-size:var(--s-font-lg)}
+.s-pop-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3);padding-top:var(--s-2);border-top:1px solid var(--border);font-size:var(--s-font-sm)}
+.s-check{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--s-font);color:var(--fg);cursor:pointer}
+.s-check input{width:16px;height:16px;margin:0;accent-color:var(--s-orange)}
+.hot{display:flex;flex-direction:column;gap:var(--s-3)}
+.hot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-2)}
+.hot-grid.editing{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hot-cell{display:flex;gap:2px;min-width:0}
+.hot :is(.hot-cat,.hot-op,.hot-act){border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg);font:600 var(--s-font-sm) "Segoe UI",system-ui,sans-serif;cursor:pointer;min-height:36px}
+.hot :is(.hot-cat,.hot-op,.hot-act):hover{filter:brightness(1.2)}
+.hot .hot-cat{flex:1;min-width:0;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hot .hot-cat.sel{border-color:var(--s-orange);color:var(--s-orange)}
+.hot .hot-op{flex:none;width:30px}
+.hot .hot-op.del{color:var(--s-red)}
+.hot-bar{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.hot .hot-act{padding:0 var(--s-3)}
+.hot-empty{grid-column:1/-1;margin:0;font-size:var(--s-font-sm)}
+/* S6.2 — bảng Map LED */
+.mappop{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:280px}
+.mappop p{grid-column:1/-1;margin:0;font-size:13px}
+.mappop button{padding:7px 8px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:inherit;font-size:13px;cursor:pointer}
+.mappop .mp-main{grid-column:1/-1;background:#ff8a1f;border-color:#ff8a1f;color:#111;font-weight:700}
+.mp-dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:#666}.mp-dot.on{background:#2fbf5b}
+/* S9.2h — KARAOKE mới: ui-tokens chỉ áp cho FULL/SMIX nên khai báo vài biến cho bảng Hot */
+body.m-karaoke.kn .s-pop{--s-orange:#ff8a1f;--s-red:#ff3b4e;--s-radius:10px;--s-shadow:0 6px 18px #0008;--s-font-sm:12px;--s-font:14px;--s-font-lg:16px;--s-1:4px;--s-2:8px;--s-3:12px}
+:root[data-theme=light] body.m-karaoke.kn .s-pop{--s-orange:#b45700;--s-red:#cc1f36;--s-shadow:0 6px 18px #0002}

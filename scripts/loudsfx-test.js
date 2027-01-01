@@ -1,0 +1,20 @@
+'use strict';
+// T6.4: bảng hiệu ứng — file hiệu ứng được đo như bài trong máy và nút phát bị hạ theo hệ số.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { Soundboard } = require('../main/sfx');
+const { LoudCache } = require('../main/loudcache');
+const { apply } = require('../main/loudsfx');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loud-')), file = path.join(dir, 'vo-tay.mp3');
+fs.writeFileSync(file, 'x');
+const mem = {}, store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = v; } };
+const board = new Soundboard(store), cache = new LoudCache(store);
+const [it] = board.addFiles([file]).added;
+board.update(it.id, { vol: 80 });
+const job = cache.next(board.list().filter(s => !s.missing).map(s => s.file));
+assert.strictEqual(job.file, file); cache.done(job.key, 0.5);
+const msg = board.playPayload(it.id, f => 'url:' + f);
+assert.strictEqual(apply(msg, cache.gain(file)).vol, 40);
+assert.strictEqual(apply(msg, null).vol, 80); assert.strictEqual(apply(null, 0.5), null);
+assert.strictEqual(board.get(it.id).vol, 80, 'âm lượng đã lưu không đổi');
+fs.rmSync(dir, { recursive: true, force: true });
+console.log('loudsfx-test: đạt');

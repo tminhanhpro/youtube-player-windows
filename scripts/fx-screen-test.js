@@ -119,7 +119,7 @@ assert.equal(panel.LAYERS['Hiệu ứng màn'].pre, 'fxsc');
 const main = rd('main/main.js'), tvh = rd('renderer/tv.html'), dh = rd('renderer/dashboard.html'), tvj = rd('renderer/tv.js'), dj = rd('renderer/dashboard.js'), pj = rd('renderer/ledfx-panel.js'), pkg = JSON.parse(rd('package.json')).scripts;
 assert.ok(main.includes("require('../renderer/fx-lot-man').register(FXGEN, require('../renderer/fx-screen'));"));
 for (const m of ["fxscGet: () => fxSc().get()", "fxscOn: (id, o) => (isScreenFx(id) ? fxSc().on(id, o) : { ok: false, why: 'fx' })", "fxscSet: o => fxSc().set(o)", "fxscOff: () => fxSc().off()"]) assert.ok(main.includes(m), m);
-assert.ok(/broadcast\('fxsc', st\)/.test(main) && /_fxSc\.onMode\(settings\.uiMode\)/.test(main));
+assert.ok(/broadcast\('fxsc', st\)/.test(main) && /_fxSc\.onMode\(fxMode\(\)\)/.test(main));
 assert.ok(main.includes("(isBorderFx(id) ? fxBd().on(id, o) : { ok: false, why: 'fx' })"), 'fxbdOn vẫn chỉ nhận mẫu viền');
 for (const [n, h] of [['tv.html', tvh], ['dashboard.html', dh]]) { assert.ok(h.indexOf('fx-lot-vien.js') < h.indexOf('fx-screen.js') && h.indexOf('fx-screen.js') < h.indexOf('fx-lot-man.js') && h.indexOf('fx-lot-man.js') < h.indexOf('fxov.js'), n + ': thứ tự script'); assert.equal((h.match(/fx-screen\.js/g) || []).length, 1); assert.equal((h.match(/fx-lot-man\.js/g) || []).length, 1); }
 assert.ok(tvh.indexOf('id="fxbdbox"') < tvh.indexOf('id="fxscbox"') && tvh.indexOf('id="fxscbox"') < tvh.indexOf('id="ftb"') && /#fxscbox\{[^}]*z-index:3/.test(tvh), 'TV: màn sau viền, trước FTB');

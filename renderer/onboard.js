@@ -30,8 +30,8 @@
   /** 5 bước (bản phác UX.0b): chọn chế độ · hàng khẩn cấp · GO + Kịch Bản · ngăn Chuẩn bị + Kiểm trước giờ G · Ctrl+Shift+P. `target` = bộ chọn CSS của phần tử được chỉ vào (null = giữa màn hình). */
   const STEPS = Object.freeze([
     Object.freeze({ id: 'mode', target: '#modeBtn', title: 'Chọn chế độ làm việc', text: 'KARAOKE giữ nguyên như cũ. FULL thêm Bàn LED và lưới clip, SMIX thêm nhiều lớp chồng nhau. Đổi chế độ bất cứ lúc nào ở nút này — nhạc không bị ngắt.' }),
-    Object.freeze({ id: 'show', target: '#showBar', title: 'Hàng lệnh khẩn cấp', text: 'BLACKOUT, MÀN CHỜ, FTB, REPLAY, CỔ VŨ… chỉ một cú bấm, không hỏi lại. Bấm BLACKOUT lần nữa là trở về đúng hình trước đó.' }),
-    Object.freeze({ id: 'go', target: '#goBar', title: 'Nút GO và Kịch Bản', text: 'Chọn một Kịch Bản (danh sách các việc theo buổi tiệc), rồi bấm GO hoặc phím Enter để chạy từng lá bài. Ô «TIẾP THEO» cho biết lá sắp chạy.' }),
+    Object.freeze({ id: 'show', target: '#showBar', alt: Object.freeze({ target: '#cmdBar', title: 'Lệnh sân khấu', text: 'Mở LED, Màn chờ, Tắt LED… nằm ngay trên thanh trên, bấm một lần là chạy.' }), title: 'Hàng lệnh khẩn cấp', text: 'BLACKOUT, MÀN CHỜ, FTB, REPLAY, CỔ VŨ… chỉ một cú bấm, không hỏi lại. Bấm BLACKOUT lần nữa là trở về đúng hình trước đó.' }),
+    Object.freeze({ id: 'go', target: '#goBar', alt: Object.freeze({ target: '#cmdMore', title: 'Nút GO và Kịch Bản', text: 'Bấm «Thêm» → «Hiện dải Kịch bản GO · Ghim». Chọn một Kịch Bản rồi bấm GO để chạy từng lá bài theo thứ tự buổi tiệc.' }), title: 'Nút GO và Kịch Bản', text: 'Chọn một Kịch Bản (danh sách các việc theo buổi tiệc), rồi bấm GO hoặc phím Enter để chạy từng lá bài. Ô «TIẾP THEO» cho biết lá sắp chạy.' }),
     Object.freeze({ id: 'prep', target: '#prepBtn', title: 'Ngăn CHUẨN BỊ', text: 'Việc làm trước giờ diễn nằm ở đây: soạn mẫu, tải sẵn bài, test pattern và «Kiểm tra trước khi diễn» (màn Output, file thiếu, mạng, ổ đĩa, âm lượng…).' }),
     Object.freeze({ id: 'palette', target: null, title: 'Tìm lệnh nhanh', text: 'Nhấn Ctrl+Shift+P rồi gõ tên lệnh, không cần dấu: «black», «replay», «mau cuoi», «tai san»… Lệnh nguy hiểm vẫn hỏi lại trước khi chạy.' })
   ]);
@@ -80,7 +80,8 @@
 
   function plan(isShown) {
     const ok = typeof isShown === 'function' ? isShown : () => true;
-    const out = STEPS.filter(st => !st.target || ok(st.target));
+    // S11.7e: khung Console ẩn hàng cũ → chỉ vào chỗ thay thế (`alt`) với chữ khớp chỗ đó
+    const out = STEPS.map(st => (!st.target || ok(st.target) ? st : st.alt && ok(st.alt.target) ? Object.assign({}, st, st.alt) : null)).filter(Boolean);
     return out.map((st, i) => Object.assign({}, st, { n: i + 1, of: out.length }));
   }
   function move(i, dir, len) {

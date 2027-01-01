@@ -4,6 +4,7 @@
 // Phía "tiến trình chính" dùng đúng Decks + runNext thật (chỉ giả việc phát nhạc/chữ).
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 const { Decks } = require('../main/decks');
 const { runNext } = require('../main/deckrun');
 

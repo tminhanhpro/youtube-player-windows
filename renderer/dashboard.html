@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <title>SLED Control Center</title>
 <link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="ui-tokens.css">
+<link rel="stylesheet" href="tooltip.css">
+<link rel="stylesheet" href="titlebar.css">
+<link rel="stylesheet" href="topleft.css">
+<link rel="stylesheet" href="topstyle.css">
+<link rel="stylesheet" href="topgroup.css">
+<link rel="stylesheet" href="cmdbar.css">
+<link rel="stylesheet" href="dlg-std.css">
+<link rel="stylesheet" href="modemenu.css">
+<link rel="stylesheet" href="karnew.css">
+<link rel="stylesheet" href="tpl-kho-std.css">
 </head>
 <body class="m-karaoke">
 <div id="dash">
@@ -95,6 +106,7 @@
     <span class="mcgrp">
       <button id="b-mc" class="cb sm nav" style="--c:#c62828" title="Giữ phím M: nhạc nhỏ lại khi MC nói, thả ra nhạc trở lại. Bấm nhanh: bật/tắt"><span class="ic" data-i="mc"></span><em id="mcLbl">MC nói · hạ nhạc (M)</em></button>
       <button id="b-fade" class="cb sm nav" style="--c:#3949ab" title="Nhạc nhỏ dần rồi dừng (phím O). Bấm Phát để vào lại từ từ"><span class="ic" data-i="fade"></span><em id="fadeLbl">Fade out (O)</em></button>
+      <button id="b-stopall" class="cb sm nav led-only stopall" style="--c:#b71c1c" title="Giữ nửa giây: tắt mọi âm thanh (nhạc, hiệu ứng, tiếng clip). Hình trên LED giữ nguyên"><span class="ic" data-i="stop"></span><em>Dừng tiếng (giữ)</em></button>
     </span>
     <span class="mcgrp tgrp">
       <button id="qrBtn" class="cb nav" style="--c:#9e9d24" aria-expanded="false"><span class="ic" data-i="qr"></span><em>Mã QR kết nối remote</em></button>
@@ -104,7 +116,7 @@
     <span class="chip"><span id="netIcon" class="ic"></span><span id="netText" data-tbsave="2">Offline</span></span>
     <span id="clock" class="clock"></span>
     <div id="fxPop" class="fxpop" hidden>
-      <div class="fxhead"><b>HIỆU ỨNG CỔ VŨ</b><span class="muted">Hiện trên khung phát nhỏ (và TV/LED)</span><button id="fxClose" class="fxx nav" aria-label="Đóng">✕</button></div>
+      <div class="fxhead"><b>HIỆU ỨNG CỔ VŨ</b><span class="muted">Hiện trên khung phát nhỏ (và TV/LED)</span><span id="fxLeft" class="muted" hidden></span><button id="fxClose" class="fxx nav" aria-label="Đóng">✕</button></div>
       <div id="fxGrid" class="scroll fxgrid"></div>
     </div>
     <div id="zoomShade" class="zoomshade led-only" role="presentation" title="Bấm để thu nhỏ" hidden></div>
@@ -179,8 +191,9 @@
         <div id="laySepQ" class="laysep led-only" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi bề rộng cột Hàng đợi (phím ← → đổi 16, giữ Shift đổi 64; nhấp đúp = mặc định)" tabindex="0" title="Kéo để đổi bề rộng Hàng đợi · nhấp đúp = mặc định"></div>
         <div class="card queue">
           <div class="qh"><b>HÀNG ĐỢI TIẾP THEO</b><span class="qhr"><span id="qcount" class="pill">0 bài</span><button id="qCollapse" class="qcbtn nav led-only" type="button" aria-expanded="true" aria-controls="qlist" title="Thu gọn cột Hàng đợi để dành chỗ cho phần tìm bài (bấm lại để mở)"><span id="qCollapseIc" aria-hidden="true">◀</span></button></span></div>
+          <button id="b-stopend" class="stopend nav led-only" type="button" aria-pressed="false" title="Bật «Dừng»: bài đang phát hết thì không tự sang bài sau (bấm «Bài tiếp» để chạy tiếp)">Hết bài: Phát tiếp</button>
           <div id="qlist" class="scroll"></div>
-          <div class="qf"><span id="qtotal" class="muted ell"></span><button id="sungBtn" class="link nav led-only" type="button" title="Danh sách 100 bài vừa hát — bấm để thêm lại vào hàng đợi">Đã hát</button><button id="addSong" class="link nav">Dán Link</button></div>
+          <div class="qf"><span class="qsum"><span id="qtotal" class="muted ell"></span><span id="qend" class="qend muted ell led-only" hidden></span></span><button id="sungBtn" class="link nav led-only" type="button" title="Danh sách 100 bài vừa hát — bấm để thêm lại vào hàng đợi">Đã hát</button><button id="addSong" class="link nav">Dán Link</button></div>
         </div>
       </div>
     </section>
@@ -199,6 +212,7 @@
             <span id="res" class="vtag"></span>
             <span id="badge" class="badge">NOW PLAYING</span>
             <div id="count" class="count" hidden></div>
+            <div id="npNote" class="npnote ell led-only" hidden></div>
             <div id="fxl" class="fxl"></div>
             <button id="fsBtn" class="fsbtn nav" title="Phóng to (F)"><span class="ic" data-i="fullscreen"></span></button>
             <button id="zoomProg" class="zoombtn nav led-only" type="button" aria-pressed="false" title="Phóng to khung Program (Esc để thu nhỏ)" aria-label="Phóng to khung Program"><span class="ic" data-i="zoom"></span></button>
@@ -334,7 +348,8 @@
           </div>
         </div></span>
     </div>
-    <div id="clipBox" class="clipbox" hidden>
+    <iframe id="smixDock" title="Ma trận SMIX" hidden></iframe>
+<div id="clipBox" class="clipbox" hidden>
       <div class="cliptabs" role="tablist" aria-label="Tab lưới clip"><span id="clipTabs" class="cliptabl"></span>
         <button id="clipTabAdd" class="cliptab add nav" title="Thêm tab clip (tối đa 8)" aria-label="Thêm tab clip">+</button>
         <button id="clipTplAdd" class="cliptab tpl nav" title="Đặt một mẫu Template cưới vào ô trống đầu tiên của tab này (chữ tự điền theo Thông tin lễ cưới mỗi lần bấm GO)" aria-label="Thêm mẫu Template vào lưới clip">💍 Mẫu</button>
@@ -445,6 +460,7 @@
 </div>
 <div id="dropHint" class="drophint" hidden>Thả file nhạc / video hoặc thư mục vào đây</div>
 <div id="toast" class="toast" hidden></div>
+<div id="sinkBar" class="sinkbar" role="alert" hidden><b>Mất loa ra</b><span id="sinkBarText"></span><button id="sinkBarTemp">Phát tạm ra loa máy</button></div>
 <div id="modal" class="modal" hidden></div>
 <div id="projProg" class="modal" role="dialog" aria-modal="true" aria-labelledby="projProgT" hidden><div id="projProgDlg" class="dlg" tabindex="-1">
   <h2 id="projProgT">Đang gói file vào thư mục dự án…</h2>
@@ -455,6 +471,7 @@
 <footer id="statusBar" class="sysbar" role="status" aria-label="Trạng thái hệ thống" hidden></footer>
 <script src="icons.js"></script>
 <script src="trimout.js"></script>
+<script src="endtime.js"></script>
 <script src="player.js"></script>
 <script src="reactions.js"></script>
 <script src="reactlist.js"></script>
@@ -462,6 +479,8 @@
 <script src="banner.js"></script>
 <script src="sinks.js"></script>
 <script src="sfx.js"></script>
+<script src="loudness.js"></script>
+<script src="loudscan.js"></script>
 <script src="tpl.js"></script>
 <script src="fx-gen.js"></script>
 <script src="fx-particles.js"></script>
@@ -493,6 +512,9 @@
 <script src="meter.js"></script>
 <script src="monitor.js"></script>
 <script src="longview.js"></script>
+<script src="modemenu.js"></script>
+<script src="smixdock.js"></script>
+<script src="karnew.js"></script>
 <script src="autorunui.js"></script>
 <script src="capture.js"></script>
 <script src="recorder.js"></script>
@@ -508,6 +530,7 @@
 <script src="usage.js"></script>
 <script src="preflight.js"></script>
 <script src="showmode.js"></script>
+<script src="typeguard.js"></script>
 <script src="sections.js"></script>
 <script src="lamps.js"></script>
 <script src="showalerts.js"></script>
@@ -520,13 +543,23 @@
 <script src="onboard.js"></script>
 <script src="topbar.js"></script>
 <link rel="stylesheet" href="ledfx-panel.css">
+<link rel="stylesheet" href="console.css">
 <script src="ledfx-panel.js"></script>
 <script src="zoompanel.js"></script>
 <script src="chatui.js"></script>
+<script src="tpl-pickthumbs.js"></script>
 <script src="dashboard.js"></script>
 <script src="topbarui.js"></script>
 <script src="topbaropen.js"></script>
 
 <script src="onboardui.js"></script>
+<script src="tooltip.js"></script>
+<script src="titlebar.js"></script>
+<script src="topleft.js"></script>
+<script src="popover.js"></script>
+<script src="topgroup.js"></script>
+<script src="cmdbar.js"></script>
+<script src="topfit.js"></script>
+<script src="console.js"></script>
 </body>
 </html>

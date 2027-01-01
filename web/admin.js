@@ -14,7 +14,7 @@
       hide: 'Ẩn', show: 'Hiện', hidden: 'đang ẩn', locked2: 'đã khoá', fullFrame: 'toàn khung', apply: 'Áp dụng',
       x: 'X', y: 'Y', w: 'Rộng', h: 'Cao',
       saved: 'Đã áp dụng.', okGroup: 'Đã đổi nhóm.',
-      e_SHOW_LOCK: 'Đang diễn: không sửa được Map/Mapping.', e_LOCKED: 'Layer đang khoá trên máy tính.', e_INVALID: 'Số không hợp lệ (ngoài canvas, quá nhỏ hoặc không phải số).', e_NOTFOUND: 'Không tìm thấy (đã bị xoá trên máy tính?). Đã làm mới.',
+      e_LICENSE: 'Tính năng Pro: nhập Key trên máy tính.', e_SHOW_LOCK: 'Đang diễn: không sửa được Map/Mapping.', e_LOCKED: 'Layer đang khoá trên máy tính.', e_INVALID: 'Số không hợp lệ (ngoài canvas, quá nhỏ hoặc không phải số).', e_NOTFOUND: 'Không tìm thấy (đã bị xoá trên máy tính?). Đã làm mới.',
       e_NOMAP: 'Chưa chọn bộ Map LED.', e_NOCANVAS: 'Canvas đang ở chế độ tự động: hãy nhập đủ X, Y, Rộng, Cao.', e_BAD_MAP: 'Không lưu được vùng này.', e_FULL: 'Đã đủ số Map tối đa.', e_AUTH: 'Phiên Admin đã hết. Hãy nhập lại PIN Admin.' },
     en: { title: 'Admin', back: '← Back', refresh: 'Refresh',
       gate: 'This page needs the Admin PIN (not the Operator PIN). Look it up on the computer: Settings → Phone remote.', pinl: 'Admin PIN (6 digits)', go: 'Unlock', busy: 'Checking…',
@@ -26,7 +26,7 @@
       hide: 'Hide', show: 'Show', hidden: 'hidden', locked2: 'locked', fullFrame: 'full frame', apply: 'Apply',
       x: 'X', y: 'Y', w: 'Width', h: 'Height',
       saved: 'Applied.', okGroup: 'Group changed.',
-      e_SHOW_LOCK: 'Live: Map/Mapping cannot be changed.', e_LOCKED: 'This layer is locked on the computer.', e_INVALID: 'Invalid numbers (outside the canvas, too small, or not numbers).', e_NOTFOUND: 'Not found (removed on the computer?). Refreshed.',
+      e_LICENSE: 'Pro feature: enter a Key on the computer.', e_SHOW_LOCK: 'Live: Map/Mapping cannot be changed.', e_LOCKED: 'This layer is locked on the computer.', e_INVALID: 'Invalid numbers (outside the canvas, too small, or not numbers).', e_NOTFOUND: 'Not found (removed on the computer?). Refreshed.',
       e_NOMAP: 'No LED Map selected.', e_NOCANVAS: 'Canvas is automatic: enter all of X, Y, Width, Height.', e_BAD_MAP: 'Could not save this zone.', e_FULL: 'Maximum number of Maps reached.', e_AUTH: 'Admin session expired. Enter the Admin PIN again.' }
   };
   var lang = 'vi';
@@ -107,6 +107,8 @@
   function row(name, tags) { var li = el('li', 'ad-row'), head = el('div', 'ad-head'); head.appendChild(el('span', 'ad-name', name)); if (tags) head.appendChild(el('span', 'ad-tag', tags)); li.appendChild(head); return { li: li, head: head }; }
 
   function renderGroup() {
+    var tag = S.free ? ' · PRO' : '';   // K21: chọn bộ Map, sửa vùng và khung layer là tính năng Pro
+    $('ad-h-group').textContent = L.hGroup + tag; $('ad-h-zones').textContent = L.hZones + tag;
     var sel = $('ad-group'); sel.textContent = '';
     var o0 = el('option', '', L.groupNone); o0.value = ''; sel.appendChild(o0);
     (S.maps || []).forEach(function (m) { var o = el('option', '', m.name); o.value = m.id; sel.appendChild(o); });

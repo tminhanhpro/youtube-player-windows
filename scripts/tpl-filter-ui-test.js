@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Templates } = require('../main/templates');
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];
 
 (async () => {
   const browser = await chromium.launch(), errors = [], calls = [];
@@ -19,7 +19,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html'));
-  await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+  await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
 
   const L = T.list(), nB = L.builtin.length;
   const opts = () => page.$$eval('#grpSel option', os => os.map(o => ({ v: o.value, t: o.textContent })));
@@ -66,9 +66,9 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
   await page.selectOption('#grpSel', 'all');
 
   // 5) bàn phím: gõ trong ô chọn nhóm không kích hoạt phím tắt của trình soạn (không xoá/dời lớp)
-  const before = await page.locator('#layers .item').count();
+  const before = await page.locator('#lbox .item').count();
   await page.focus('#grpSel'); await page.keyboard.press('Delete'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100);
-  assert.equal(await page.locator('#layers .item').count(), before, 'phím trong ô nhóm không đụng lớp');
+  assert.equal(await page.locator('#lbox .item').count(), before, 'phím trong ô nhóm không đụng lớp');
   console.log('12.13a mẫu của tôi trống, phím trong ô nhóm không đụng lớp: đạt');
 
   if (process.env.TPLED_SHOT) { await page.selectOption('#grpSel', 'g:Sinh nhật'); await page.waitForTimeout(150); const d = path.join(__dirname, '..', 'docs', 'nghiem-thu'); fs.mkdirSync(d, { recursive: true }); await page.screenshot({ path: path.join(d, 'u12.13a-loc-nhom.jpg'), type: 'jpeg', quality: 80 }); }

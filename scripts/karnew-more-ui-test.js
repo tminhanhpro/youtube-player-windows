@@ -1,0 +1,32 @@
+'use strict';
+// S9.2k — Chat và «Thêm» ở KARAOKE bố cục mới; tắt thì trả mọi thứ về chỗ cũ (main giả).
+const path = require('path'), assert = require('assert');
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }), errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  await p.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: async m => m === 'initial' ? { cats: [], favs: [], search: { results: [] } } : m === 'chatList' ? { msgs: [{ seq: 1, from: 'phone', name: 'Khách', text: 'Chào bạn', at: 1 }], seq: 1, unread: 0 } : null }; });
+  await p.goto('file://' + path.join(__dirname, '..', 'renderer', 'dashboard.html'));
+  await p.waitForTimeout(600);
+  await p.evaluate(() => { document.body.classList.remove('m-full', 'm-kmix'); document.body.classList.add('m-karaoke'); });
+  const toggle = async () => { await p.click('#modeBtn'); await p.click('#karNewBtn'); await p.click('#modeBtn'); await p.waitForTimeout(200); };
+  const gearIn = () => p.evaluate(() => document.getElementById('gear').closest('#moreBox') !== null);
+  assert.ok(await p.isHidden('#cmdChat') && await p.isHidden('#cmdMore'), 'Cổ điển không có Chat, Thêm');
+  await toggle();
+  assert.ok(await p.isVisible('#cmdChat') && await p.isVisible('#cmdMore'), 'bố cục mới có Chat, Thêm');
+  await p.screenshot({ path: '/tmp/kar-top.png' });
+  await p.click('#cmdMore');
+  assert.ok(await gearIn() && await p.isVisible('#gear'), 'Cài đặt nằm trong «Thêm»');
+  await p.screenshot({ path: '/tmp/kar-more.png' });
+  await p.keyboard.press('Escape');
+  await p.click('#cmdChat'); await p.waitForTimeout(300);
+  assert.ok(await p.isVisible('#chatBox .chatmsg'), 'hộp Chat mở và có tin');
+  await p.screenshot({ path: '/tmp/kar-chat.png' });
+  await p.click('#chatBox .chatx');
+  assert.ok(await p.isHidden('#chatBox'));
+  await toggle();
+  assert.strictEqual(await gearIn(), false, 'Cổ điển: Cài đặt về chỗ cũ');
+  assert.ok(await p.isVisible('#gear') && await p.isHidden('#cmdMore') && await p.isHidden('#cmdChat'));
+  assert.deepStrictEqual(errors, []);
+  await b.close(); console.log('karnew-more-ui-test OK');
+})().catch(e => { console.error(e.message); process.exit(1); });

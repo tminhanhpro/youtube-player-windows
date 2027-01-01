@@ -3,6 +3,7 @@
 // Blackout/Màn chờ bấm lại = về hình trước (không hộp xác nhận), khung phải hết nút trùng tên; SMIX: chỉ 3 nút hợp lệ; không tràn ngang; chữ ≥ 14 px, nút cao ≥ 40 px.
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 (async () => {
   const browser = await chromium.launch(), errors = [];
   async function open(mode, w, h) {

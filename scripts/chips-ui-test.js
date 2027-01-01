@@ -135,8 +135,8 @@ const { FILTER_CHIPS } = require('../main/search');
   await page.keyboard.press(' '); await page.waitForTimeout(150);
   assert.deepEqual(await onIds(), [], 'Space tắt chip đang focus');
 
-  // 10) chip hiện ở cả ba chế độ (không có class .led-only)
-  for (const m of ['KARAOKE', 'FULL', 'SMIX']) { await page.evaluate(x => window.__emit('mode', x), m); await page.waitForTimeout(60); assert.equal(await page.locator('#chipbar').isVisible(), true, 'chip hiện ở ' + m); }
+  // 10) chip hiện ở KARAOKE và FULL; SMIX (S9.3) không có card Tìm bài nên chip ẩn theo
+  for (const m of ['KARAOKE', 'FULL', 'SMIX']) { await page.evaluate(x => window.__emit('mode', x), m); await page.waitForTimeout(60); assert.equal(await page.locator('#chipbar').isVisible(), m !== 'SMIX', (m === 'SMIX' ? 'chip ẩn ở ' : 'chip hiện ở ') + m); }
 
   assert.deepEqual(errors, [], errors.join('|'));
   await browser.close();

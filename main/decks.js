@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { clean, ID_RE } = require('./util');
+const { freeMsg } = require('./licensegate');
 const { kindOf, titleOf } = require('./localfiles');
 const { sanitize: sanitizeBanner } = require('./banner');
 const { cleanId: cleanSection } = require('../renderer/sections');   // UX.2c: đoạn của buổi tiệc (logic thuần)
@@ -111,7 +112,7 @@ function sanitizeCard(o) {
   if (!ref) return null;
   const hold = HOLD_TYPES.includes(ref.type) ? cleanHold(o.holdSec) : 0;
   const section = cleanSection(o.section);   // UX.2c: tuỳ chọn, thiếu = không đánh dấu đoạn (bộ bài cũ mở như cũ)
-  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref, ...(hold > 0 ? { holdSec: hold } : {}), ...(section ? { section } : {}) };
+  return { id: String(o.id), label: clean(o.label, MAX_LABEL) || defaultLabel(ref), icon: customIcon(o.icon), ...ref, ...(ref.type === 'local' ? require('./trackmeta').of(o) : {}), ...(hold > 0 ? { holdSec: hold } : {}), ...(section ? { section } : {}) };
 }
 
 function sanitizeDeck(o) {
@@ -151,6 +152,7 @@ class Decks {
    */
   constructor(store, opts) {
     this.store = store;
+    this.limit = () => Infinity;   // K14: main.js gắn giới hạn bản Free
     this.sfxHas = opts && typeof opts.sfxHas === 'function' ? opts.sfxHas : null;
     this.clipOk = opts && typeof opts.clipOk === 'function' ? opts.clipOk : null;
     this.tplOk = opts && typeof opts.tplOk === 'function' ? opts.tplOk : null;
@@ -187,10 +189,14 @@ class Decks {
   static templates() { return Object.keys(TEMPLATES).map(k => ({ key: k, name: TEMPLATES[k].name, icon: TEMPLATES[k].icon, count: TEMPLATES[k].cards.length })); }
 
   // ---------------------------------------------------------------- bộ bài
+  /** Không cho tạo thêm: null | 'FULL' (trần của app) | 'FREE' (bản Free; bộ đã có vẫn giữ và dùng được). */
+  _noRoom(list) { return list.length >= MAX_DECKS ? 'FULL' : list.length >= this.limit() ? 'FREE' : null; }
+  _refuse(why) { return why === 'FREE' ? { deck: null, reason: why, message: freeMsg('scripts') } : { deck: null, reason: why }; }
   /** Tạo bộ bài trống. Trả về { deck, reason }: reason = null | 'FULL'. */
   create(name, icon) {
     const list = this._load();
-    if (list.length >= MAX_DECKS) return { deck: null, reason: 'FULL' };
+    const why = this._noRoom(list);
+    if (why) return this._refuse(why);
     const d = sanitizeDeck({ id: newDeckId(), name, icon, cards: [] });
     list.push(d); this._save(list);
     return { deck: this._viewDeck(d), reason: null };
@@ -201,7 +207,8 @@ class Decks {
     const t = Object.prototype.hasOwnProperty.call(TEMPLATES, key) ? TEMPLATES[key] : null;
     if (!t) return { deck: null, reason: 'NO_TEMPLATE' };
     const list = this._load();
-    if (list.length >= MAX_DECKS) return { deck: null, reason: 'FULL' };
+    const why = this._noRoom(list);
+    if (why) return this._refuse(why);
     const cards = t.cards.map(([label, banner]) => (banner
       ? { id: newCardId(), type: 'banner', label, banner }
       : { id: newCardId(), type: 'empty', label }));
@@ -214,7 +221,8 @@ class Decks {
   duplicate(id) {
     const list = this._load(), src = list.find(x => x.id === String(id));
     if (!src) return { deck: null, reason: 'NO_DECK' };
-    if (list.length >= MAX_DECKS) return { deck: null, reason: 'FULL' };
+    const why = this._noRoom(list);
+    if (why) return this._refuse(why);
     const base = src.name.length > MAX_DECK_NAME - 11 ? src.name.slice(0, MAX_DECK_NAME - 11).trim() : src.name;
     const d = sanitizeDeck({ ...src, id: newDeckId(), name: base + ' (bản sao)', cards: src.cards.map(c => ({ ...c, id: newCardId() })) });
     list.splice(list.indexOf(src) + 1, 0, d); this._save(list);
@@ -410,12 +418,13 @@ class Decks {
   createFromQueue(name, items) {
     const out = { deck: null, reason: null, added: 0, dup: 0, skipped: 0, truncated: 0 };
     const list = this._load();
-    if (list.length >= MAX_DECKS) { out.reason = 'FULL'; return out; }
+    const why = this._noRoom(list);
+    if (why) return { ...out, ...this._refuse(why) };
     const cards = [], seen = new Set();
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || typeof it !== 'object') { out.skipped++; continue; }
       const src = it.local
-        ? { type: 'local', file: it.local, label: it.title, mode: 'queue' }
+        ? { type: 'local', file: it.local, label: it.title, mode: 'queue', vol: it.vol, note: it.note }
         : { type: 'yt', videoId: it.videoId, title: it.title, channel: it.channel, durationSec: it.durationSec, mode: 'queue' };
       const c = sanitizeCard({ ...src, id: newCardId() });
       if (!c) { out.skipped++; continue; }

@@ -43,7 +43,7 @@ const { runAndMark, runNext, queueDeck, makeEnv } = require('./deckrun');
 const { LocalLibrary, MEDIA, BG_IMAGE, BG_VIDEO, bgKindOf, bgMimeOf, isMedia, idFor } = require('./localfiles');
 const { DownloadService } = require('./dlservice');
 const { createModeApi } = require('./modes');
-const { Mixer, prepClip, normClip, tplClip, fxClip, camClip, colorClip } = require('./mixer');
+const { Mixer, prepClip, normClip, tplClip, fxClip, camClip, colorClip, sameGridClip } = require('./mixer');
 const CFX = require('./clipfx');   // U8.1
 const recorderMod = require('./recorder');   // GĐ21G.2: bộ ghi file của Ghi hình (nối từng mảnh 1 giây thẳng vào file)
 const replaycmdMod = require('./replaycmd');   // GĐ21R.4: lệnh Phát lại gửi riêng cho cửa sổ TV
@@ -111,6 +111,40 @@ let mp4Note = '';   // U14.2b: tình trạng đổi MP4 gần nhất
 let captureCtl, recConf, replayConf, liveConf, liveCmd, liveSink, liveSweep, replayPlayer, recSink, recSweep, store, settings, ctl, server, proxy, tv, banners, library, soundboard, decks, clips, thumbs, libThumbs, dl, clipdl, modeApi, mixer, autorunCtl, templates, kmix, kmixClock, kmixFps, kmixFpsOn = false, win = null, tplWin = null, mapWin = null, mapForce = false, kmixWin = null, lmWin = null, lmGrid = false, mlWin = null;
 let lastQrUrl = null, qrData = null;
 
+// T6: cân độ to — chỉ khi bật và không ở KARAOKE; chỉ file trong máy (bài YouTube trực tuyến không đo được).
+let loudCacheObj = null;
+const loudCache = () => loudCacheObj || (loudCacheObj = new (require('./loudcache').LoudCache)(store));
+const loudOn = () => settings.loudNorm && settings.uiMode !== 'KARAOKE';
+const loudFiles = () => [...[ctl.current, ...ctl.queue].filter(i => i && i.local).map(i => i.local), ...soundboard.list().filter(s => !s.missing).map(s => s.file)];   // T6.4: cả hiệu ứng riêng
+/** T6.4: hiệu ứng riêng: hạ âm lượng của nút theo hệ số đã đo (chưa đo thì giữ nguyên). */
+function loudSfx(msg) {
+  if (!msg || !loudOn()) return msg;
+  const s = soundboard.get(msg.id);
+  return require('./loudsfx').apply(msg, s && loudCache().gain(s.file));
+}
+function loudNext() {
+  if (!loudOn()) return null;
+  const job = loudCache().next(loudFiles());
+  return job ? { key: job.key, url: proxy.localFile(job.file) } : null;
+}
+/** T6.3 + T7: hệ số của bài đang phát = âm lượng riêng × cân độ to (1 khi không phải file trong máy). */
+function loudGain() {
+  const c = ctl.current;
+  if (!c || !c.local) return 1;
+  const own = c.vol == null ? 1 : c.vol / 100;
+  return Math.round(own * (loudOn() ? loudCache().gain(c.local) || 1 : 1) * 1000) / 1000;
+}
+/** Áp (êm) cho bài đang phát: đo xong giữa bài, hoặc bật/tắt công tắc, đổi chế độ. */
+function loudApply(ms) {
+  const last = tv && tv.lastLoad;
+  if (!last || !ctl.current) return;
+  const v = loudGain();
+  if ((last.norm == null ? 1 : last.norm) === v) return;
+  tv.lastLoad = { ...last, norm: v };
+  tv.broadcastPlayer({ type: 'norm', key: last.key, v, ms: ms == null ? 1500 : ms });
+}
+function loudDone(key, gain) { const ok = loudCache().done(String(key || ''), gain); if (ok) loudApply(); return ok; }
+
 /** Đẩy danh sách hiệu ứng mới tới mọi cửa sổ (giao diện quản lý tự cập nhật). */
 function sfxPush() { try { broadcast('sfx-list', soundboard.list()); } catch (e) { /* bỏ qua */ } }
 const sfxLast = new Map(); // chống bấm dội: cùng một nút trong 150ms chỉ tính một lần
@@ -118,7 +152,7 @@ function playSfx(id) {
   const now = Date.now();
   if (now - (sfxLast.get(id) || 0) < 150) return false;
   sfxLast.set(id, now);
-  const msg = soundboard.playPayload(id, f => proxy.localFile(f));
+  const msg = loudSfx(soundboard.playPayload(id, f => proxy.localFile(f)));
   if (!msg) return false;
   broadcast('sfx', msg);
   return true;
@@ -230,10 +264,10 @@ let _showGuard = null;
 let _fxOv = null;
 // U11.9: lớp phủ VIỀN riêng (một mẫu viền chạy cùng lúc với một mẫu LED Effect); cùng logic main/fxov.js, gói 'fxbd'. Hai lớp không lẫn id: fxovOn chỉ nhận mẫu thường, fxbdOn chỉ nhận mẫu tab «LED viền».
 let _fxBd = null;
-function fxBd() { if (!_fxBd) _fxBd = require('./fxov').createFxOv({ fxDef: id => FXGEN.get(id), mode: () => settings.uiMode, send: st => broadcast('fxbd', st) }); return _fxBd; }
+function fxBd() { if (!_fxBd) _fxBd = require('./fxov').createFxOv({ fxDef: id => FXGEN.get(id), mode: fxMode, send: st => broadcast('fxbd', st) }); return _fxBd; }
 // U11.10: lớp «Hiệu ứng màn» thứ ba (gói 'fxsc'), cùng logic; mỗi lớp chỉ nhận mẫu đúng tab của nó.
 let _fxSc = null;
-function fxSc() { if (!_fxSc) _fxSc = require('./fxov').createFxOv({ fxDef: id => FXGEN.get(id), mode: () => settings.uiMode, send: st => broadcast('fxsc', st) }); return _fxSc; }
+function fxSc() { if (!_fxSc) _fxSc = require('./fxov').createFxOv({ fxDef: id => FXGEN.get(id), mode: fxMode, send: st => broadcast('fxsc', st) }); return _fxSc; }
 const isScreenFx = id => { const d = FXGEN.get(typeof id === 'string' ? id : ''); return !!d && d.tab === 'Hiệu ứng màn'; };
 const isBorderFx = id => { const d = FXGEN.get(typeof id === 'string' ? id : ''); return !!d && d.tab === 'LED viền'; };
 // U11.11b: kho «Của tôi» (userData/fxmine, lõi main/fxmine.js — U11.11a). Chỉ lớp LED Effect (fxov) nhận mẫu «Của tôi»; viền/màn vẫn chỉ nhận mẫu có sẵn. URL do proxy cục bộ cấp (không file://); file mất thì không phủ được.
@@ -258,8 +292,11 @@ function mineAfterChange(id, removed) {
 }
 /** U11.12: nền «Visual LED» (đục) phủ lên Program qua lớp LED Effect — lớp phủ coi như overlay (cửa sổ vẽ tự hoà «screen»). */
 const visualDef = id => { const d = FXGEN.get(id); return d && d.visual ? { ...d, overlay: true } : null; };
-const mineBlock = () => (settings.uiMode === 'KARAOKE' ? { ok: false, why: 'nomode' } : null);
-function fxOv() { if (!_fxOv) _fxOv = require('./fxov').createFxOv({ fxDef: id => visualDef(id) || FXGEN.get(id) || mineDef(id), mode: () => settings.uiMode, send: st => broadcast('fxov', st) }); return _fxOv; }
+// S9.2c: KARAOKE bố cục mới được phủ LED FX; cờ do cửa sổ chính báo (karNewSet), mặc định tắt = như cũ (R15).
+let karNew = null;   // null = đọc từ cài đặt khi cần (lúc nạp file thì `settings` chưa có)
+const fxMode = () => (settings.uiMode === 'KARAOKE' && (karNew ?? settings.karLayout !== 'classic') ? 'FULL' : settings.uiMode);
+const mineBlock = () => (fxMode() === 'KARAOKE' ? { ok: false, why: 'nomode' } : null);
+function fxOv() { if (!_fxOv) _fxOv = require('./fxov').createFxOv({ fxDef: id => visualDef(id) || FXGEN.get(id) || mineDef(id), mode: fxMode, send: st => broadcast('fxov', st) }); return _fxOv; }
 function showGuard() { if (!_showGuard) _showGuard = require('./showguard').createShowGuard({ blocker: powerSaveBlocker }); return _showGuard; }
 function showModePush() { const s = showGuard().state(); try { broadcast('show-mode', { live: s.live, blocking: s.blocking }); } catch (e) { /* bỏ qua */ } return s; }
 /** U2.6: Esc trên Output -> TẮT Output (như nút «Tắt Output»), huỷ phủ màn điều khiển, trả tiêu điểm về giao diện điều khiển. Công tắc «Toàn màn hình» vẫn được nhớ. */
@@ -294,7 +331,7 @@ function noScreenDialog() {
   if (noScreenAsking) return;
   noScreenAsking = true;
   const parent = win && !win.isDestroyed() ? win : undefined;
-  Promise.resolve().then(() => dialog.showMessageBox(parent, { type: 'info', buttons: ['OK'], defaultId: 0, noLink: true, title: 'Chưa có màn hình thứ hai', message: tvpickMod.NO_SCREEN_MSG, detail: tvpickMod.NO_SCREEN_DETAIL }))
+  Promise.resolve().then(() => dialog.showMessageBox(parent, { type: 'info', buttons: ['OK'], defaultId: 0, noLink: true, title: 'SLED Control Center', message: tvpickMod.NO_SCREEN_MSG, detail: tvpickMod.NO_SCREEN_DETAIL }))
     .catch(() => {}).then(() => { noScreenAsking = false; });
 }
 /** Ô T-Bar đang chọn (GĐ13.16): { fx, ms, dir } — cần T-Bar kéo tay và Quick Play "Theo T-Bar" dùng kiểu này. */
@@ -315,7 +352,16 @@ function stingerInfo() {
 /** Clip LED còn dùng được cho lá bài kịch bản (GĐ14.9): còn trong lưới, là video/hình, file còn. */
 function clipPlayable(clipId) { const f = clips.find(clipId); return !!(f && !f.clip.missing && (f.clip.type === 'tpl' || f.clip.type === 'fx' || f.clip.type === 'cam' || f.clip.type === 'color' || (f.clip.file && (f.clip.type === 'local' || f.clip.type === 'image')))); }
 /** Clip loại `tpl` trong lưới (GĐ16.10) -> clip Bàn LED: lúc bấm mới tra mẫu theo id rồi điền thông tin lễ HIỆN CÓ (sửa thông tin lễ thì lần GO sau ra chữ mới). Mẫu mất/hỏng -> null. */
-function tplLedClip(clip) { const r = templates.resolved(clip.tplId); return r ? tplClip(r, clip.name) : null; }
+/** K15: mẫu này có được đưa lên LED / màn chờ không. Không được thì báo lên màn điều khiển. Mọi đường đưa mẫu lên đều hỏi ở đây. */
+function tplAllowed(tplId) {
+  const G = require('./licensegate'), ok = freeLimit('freeTemplates') === Infinity || G.FREE_TEMPLATES.includes(String(tplId));
+  if (!ok) broadcast('limit', G.freeMsg('freeTemplates'));
+  return ok;
+}
+const tplRefusal = () => ({ ok: false, reason: 'FREE', message: require('./licensegate').freeMsg('freeTemplates') });
+/** Bản nháp từ giao diện: bản Free chỉ nhận id mẫu Free và luôn dựng theo mẫu GỐC (sửa nội dung là tính năng Pro). */
+const tplDraft = draft => (freeLimit('freeTemplates') === Infinity || !draft || !require('./licensegate').FREE_TEMPLATES.includes(String(draft.id)) ? draft : templates.get(draft.id));
+function tplLedClip(clip) { if (!tplAllowed(clip.tplId)) return null; const r = templates.resolved(clip.tplId); return r ? tplClip(r, clip.name) : null; }
 /** Clip loại `fx` trong lưới (GĐ19.4) -> clip Bàn LED: không có file/URL, cửa sổ tự vẽ bằng renderer/fx-gen.js. Hiệu ứng không còn trong app -> null. */
 function fxLedClip(clip) { return fxClip(clip, clip.name); }
 /** U10.5: clip `cam` trong lưới -> clip Bàn LED: không file/URL, cửa sổ Output/Preview tự mở camera. deviceId hỏng -> null. */
@@ -335,16 +381,18 @@ function gridLedClip(c) {
 function playClip(clipId) {
   if (settings.uiMode === 'KARAOKE') return 'nomode';
   if (!clipPlayable(clipId)) return 'missing';
+  const f = clips.find(clipId); if (f && f.clip.type === 'tpl' && !tplAllowed(f.clip.tplId)) return 'free';
   return methods.clipTake(clipId, 'take') ? 'ok' : 'missing';
 }
 /** Lá bài Template chạy (GĐ16.10c): tra mẫu theo id, điền Thông tin lễ HIỆN CÓ rồi đưa lên Bàn LED bằng kiểu chuyển cảnh ở nút FADE (như GO). KARAOKE không có Bàn LED nên từ chối. Không đụng nhạc (R11). */
 function playTpl(tplId) {
   if (settings.uiMode === 'KARAOKE') return 'nomode';
+  if (!tplAllowed(tplId)) return 'free';
   const r = templates.resolved(tplId), c = r && tplClip(r);
   return c && mixer.take(c, null) ? 'ok' : 'missing';
 }
 function deckEnv() { return makeEnv({ ctl, soundboard, banners, checkedLocal, playSfx, playClip, playTpl }); }
-function sfxChanged(res) { if (res && res.added && res.added.length) sfxPush(); return res; }
+function sfxChanged(res) { if (res && res.added && res.added.length) sfxPush(); if (res && res.limited) broadcast('limit', require('./licensegate').freeMsg('customSfx')); return res; }
 /** Đẩy danh sách bộ bài mới tới mọi cửa sổ (cửa sổ Kịch Bản tự cập nhật). */
 function decksPush() { try { broadcast('decks-list', decks.list()); } catch (e) { /* bỏ qua */ } }
 /** Đẩy trạng thái chế độ dùng (bộ đang dùng + lá đã chạy) tới mọi cửa sổ. */
@@ -377,7 +425,7 @@ function clipRestyle(res) {
   } catch (e) { /* bỏ qua */ }
   return res;
 }
-function decksChanged(res) { if (res && (res.deck || res.card)) decksPush(); return res; }
+function decksChanged(res) { if (res && (res.deck || res.card)) decksPush(); if (res && res.reason === 'FREE') broadcast('limit', res.message); return res; }
 /** GĐ18.3: đẩy trạng thái SMIX (lớp, bộ, ô, phần đang chạy) tới mọi cửa sổ. Chỉ là dữ liệu SMIX: không đụng nhạc/hàng đợi/Bàn LED (R11). */
 function kmixPush() { try { if (kmix) broadcast('kmix', kmix.view()); } catch (e) { /* bỏ qua */ } kmixRenderPush(); }
 /** GĐ18.6: sửa lớp; gán vùng LED chỉ nhận vùng có trong Map LED/canvas đang dùng (NOZONE nếu không), '' = toàn khung. Các trường khác đi thẳng vào Kmix. */
@@ -415,15 +463,19 @@ function hotkeysAfter(r) {
 function kmixDone(res) { if (res && res.reason === null) kmixPush(); return res; }
 /** U4.2: đổi cấu trúc lớp thành công (xoá/đổi chỗ/nhân bản) -> huỷ lệnh đang chờ nhịp (chúng nhớ lớp theo số thứ tự). */
 function kmixStruct(res) { if (res && res.reason === null) { try { kmixClock.cancelPending(); } catch (e) { /* bỏ qua */ } } return res; }
+/** S9.4: ma trận SMIX nhúng trong dashboard cũng được tính là «SMIX đang mở» và nhận cùng số liệu như cửa sổ riêng. */
+let kmixDock = false;
+const kmixViewOpen = () => !!(kmixDock || (kmixWin && !kmixWin.isDestroyed()));
+function kmixViewSend(channel, data) { for (const w of [kmixWin, kmixDock ? win : null]) if (w && !w.isDestroyed()) { try { w.webContents.send(channel, data); } catch (e) { /* bỏ qua */ } } }
 /** GĐ18.8: đồng hồ FPS chỉ chạy khi cửa sổ SMIX đang mở ở chế độ SMIX. Đổi trạng thái thì báo cửa sổ TV (bật/tắt bộ đo); tắt thì xoá số liệu cũ. */
-function kmixFpsWatchOn() { return !!((kmixWin && !kmixWin.isDestroyed() && settings.uiMode === 'SMIX') || statusBarConf.isOn(settings.statusBar, settings.uiMode)); }   // U3.2: thanh trạng thái đang bật ở chế độ này cũng cần số FPS của cửa sổ Output
+function kmixFpsWatchOn() { return !!((kmixViewOpen() && settings.uiMode === 'SMIX') || statusBarConf.isOn(settings.statusBar, settings.uiMode)); }   // U3.2: thanh trạng thái đang bật ở chế độ này cũng cần số FPS của cửa sổ Output
 /** U4.4: báo ngược giờ phát từng lớp (~500 ms) chỉ chạy khi cửa sổ SMIX đang mở ở chế độ SMIX; tắt thì cửa sổ Output ngừng hẹn giờ và cửa sổ SMIX xoá số liệu cũ. */
 let kmixTpOn = false;
 function kmixTpWatchPush() {
   try {
-    const on = !!(kmixWin && !kmixWin.isDestroyed() && settings.uiMode === 'SMIX'); if (on === kmixTpOn) return; kmixTpOn = on;
+    const on = !!(kmixViewOpen() && settings.uiMode === 'SMIX'); if (on === kmixTpOn) return; kmixTpOn = on;
     broadcast('kmix-tp-watch', on);
-    if (!on && kmixWin && !kmixWin.isDestroyed()) kmixWin.webContents.send('kmix-tp', null);
+    if (!on) kmixViewSend('kmix-tp', null);
   } catch (e) { /* bỏ qua */ }
 }
 function kmixFpsWatchPush() {
@@ -431,7 +483,7 @@ function kmixFpsWatchPush() {
   try {
     const on = kmixFpsWatchOn(); if (on === kmixFpsOn) return; kmixFpsOn = on;
     broadcast('kmix-fps-watch', on);
-    if (!on) { if (kmixFps) kmixFps.reset(); if (kmixWin && !kmixWin.isDestroyed()) kmixWin.webContents.send('kmix-fps', null); }
+    if (!on) { if (kmixFps) kmixFps.reset(); kmixViewSend('kmix-fps', null); }
   } catch (e) { /* bỏ qua */ }
 }
 
@@ -456,6 +508,7 @@ function bgPayload() {
 /** Đổi nền: lưu lại rồi báo cả cửa sổ laptop lẫn màn hình lớn (đang phát nhạc thì đổi ngay). */
 // Chế độ màn hình TV/LED: LIVE (hiện hình đang phát) | STANDBY (hiện video/hình chờ) | BLACK (tối đen). Nhạc luôn tiếp tục phát.
 let screenMode = 'LIVE';
+const speaker = require('./speaker').createSpeaker({ settings: { get audioSink() { return settings.audioSink; }, set audioSink(v) { settings.audioSink = v; }, get sinkLostMode() { return settings.sinkLostMode; } }, ctl: () => ctl, broadcast: (c, d) => broadcast(c, d), pushState: () => pushState() });
 let testPattern = outputs.DEFAULT_PATTERN;   // GĐ17.5: mẫu test pattern gần nhất (chỉ nhớ trong phiên, không lưu file)
 let testCalib = null;   // U7.6: lớp hiệu chuẩn + Soi vùng đang bật (chỉ trong phiên, không lưu file/dự án — R2); null = không có
 // GĐ16.9e: màn chờ có thể là một mẫu Template (ảnh chụp chữ đã điền lúc đặt), lưu ở 'standbyTpl' = { name, tpl }. Ưu tiên hơn video/hình chờ khi ở chế độ STANDBY; đặt/bỏ video/hình chờ (bgApply) thì bỏ luôn mẫu.
@@ -517,20 +570,26 @@ const updateCheck = require('./updatecheck');   // U20.3
 const updateApply = require('./updateapply');   // U20.4
 const tplStore = require('./tplstore');   // U20.5
 let licWin = null, licCode = '';
-const LIC_CONTACT = '';   // U21.1: điền tên/số điện thoại bán key; để trống thì dòng liên hệ bị ẩn
+const LIC_CONTACT = 'tanvodlk@gmail.com';   // U21.1: liên hệ bán key; để trống thì dòng liên hệ bị ẩn
 const licState = () => {
   const L = require('./licensekey'), file = path.join(app.getPath('userData'), 'license.json'), pub = require('./license-pub');
   if (!pub) return { locked: false, label: '' };
-  return require('./licensegate').state({ pub, licensed: L.status(file, machine(), pub).ok, trial: L.trial(file) });
+  const key = L.status(file, machine(), pub);
+  return require('./licensegate').state({ pub, licensed: key.ok, reason: key.reason, trial: L.trial(file) });
 };
-const machine = () => licCode || (licCode = require('./license').readMachine());
+// K10+: giới hạn Free đang áp. Nhớ trạng thái 2 giây vì snapshot gọi rất dày.
+let licMemo = null, licMemoAt = 0;
+const freeLimit = name => {
+  const G = require('./licensegate');
+  try {
+    if (!licMemo || Math.abs(Date.now() - licMemoAt) > 2000) { licMemo = licState(); licMemoAt = Date.now(); }
+    return G.limit(licMemo, name);
+  } catch (e) { return G.LIMITS[name]; }
+};
+const machine = () => licCode || (licCode = require('./license').readMachine(path.join(app.getPath('userData'), 'license.json')));
 // U21.1c.b: đăng ký dùng thử (họ tên + SĐT). Chỉ chạy khi trial-endpoint.js đã điền; không ghi nội dung vào log.
 const regFile = () => path.join(app.getPath('userData'), 'trial-reg.json');
-const regPost = (url, body) => new Promise((resolve, reject) => {
-  const u = new URL(url); if (u.protocol !== 'https:') return reject(new Error('https'));
-  const req = require('https').request(u, { method: 'POST', timeout: 10000, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } }, r => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
-  req.on('timeout', () => req.destroy(new Error('timeout'))); req.on('error', reject); req.end(body);
-});
+const regPost = (url, body) => require('./trialpost').post(url, body);
 let regTimer = null;
 const regFlush = () => require('./trialreg').flush(regFile(), require('./trial-endpoint'), regPost).catch(() => ({ sent: 0 }));
 const regSchedule = () => { if (regTimer) return; regTimer = setInterval(async () => { const r = await regFlush(); if (!r.pending && regTimer) { clearInterval(regTimer); regTimer = null; } }, 10 * 60 * 1000); if (regTimer.unref) regTimer.unref(); };
@@ -664,7 +723,7 @@ function searchPayload(s) {
 function saveFavs(list) { Favs.save(store, list); ctl.bumpFavVersion(); ctl.emit('favs'); }
 
 /** Các lệnh cửa sổ được phép gọi. */
-const SETTING_KEYS = { backend: ['AUTO', 'STREAM', 'IFRAME'], seedAutoplay: 'bool', gridCols: [1, 2, 3], fullscreenSec: 'int', qrHidden: 'bool', tvOutput: ['AUTO', 'OFF'], theme: ['dark', 'light'],
+const SETTING_KEYS = { loudNorm: 'bool', sinkLostMode: ['pause', 'auto'], backend: ['AUTO', 'STREAM', 'IFRAME'], seedAutoplay: 'bool', gridCols: [1, 2, 3], fullscreenSec: 'int', qrHidden: 'bool', tvOutput: ['AUTO', 'OFF'], theme: ['dark', 'light'],
   sfxDuck: 'bool', duckLevel: [10, 20, 30, 40, 50], fadeInSec: [0, 1, 2, 3, 5], fadeOutSec: [2, 3, 5, 8, 10] };
 const sinks = require('../renderer/sinks');
 const previewState = () => ({ on: settings.previewMonitor, sink: settings.previewSink });
@@ -776,18 +835,25 @@ const methods = {
   pause: () => ctl.pause(),
   resume: () => ctl.resume(),
   restart: () => ctl.restart(),
+  previous: () => ctl.previous(),
+  halt: () => ctl.halt(),
   setRepeat: on => ctl.setRepeat(on),
+  setRepeatList: on => ctl.setRepeatList(on),
+  setStopAtEnd: on => (settings.uiMode === 'KARAOKE' ? ctl.setStopAtEnd(false) : ctl.setStopAtEnd(on)),   // T3.2: chỉ FULL/SMIX
   seekTo: (p, d) => ctl.seekTo(p, d),
   playNow: id => ctl.playNow(id),
   remove: id => ctl.remove(id),
+  undoRemove: id => ctl.undoRemove(String(id || '')),   // T4: chỉ cửa sổ chủ
   // U13.1c: đặt/bỏ đoạn cần phát của bài trong máy (raw = { in?, out? } giây; null = phát cả bài). Chỉ cửa sổ chủ gọi được (không có đường từ điện thoại — R3)
   setTrim: (id, raw) => ctl.setTrim(String(id || ''), raw),
+  setTrack: (id, raw) => ctl.setTrack(String(id || ''), raw),   // T7
   // U13.2: danh sách «Đã hát» (100 bài vừa phát). Xem/thêm lại: cửa sổ chủ + điện thoại; xoá một dòng / xoá hết: chỉ cửa sổ chủ.
   sungList: () => ctl.sungList(),
   sungAdd: (id, next) => ctl.sungAdd(String(id || ''), next ? 'next' : 'end', 'Đã hát'),
   sungRemove: id => ctl.sungRemove(String(id || '')),
   sungClear: () => ctl.sungClear(),
-  react: id => { id = String(id || ''); if (!REACT_IDS.has(id)) return false; ctl.react(id); return true; },
+  react: id => { id = String(id || ''); if (!REACT_IDS.has(id)) return false; return ctl.react(id); },
+  cheerLeft: () => ctl.cheerLeft(),
   // Dán link: thêm bài theo link/mã video. -1 link sai · 0 đang phát · 1 đã thêm · 2 đã có · 3 đầy
   addLink: async url => {
     const id = parseVideoId(String(url || ''));
@@ -796,6 +862,7 @@ const methods = {
     return ctl.addFromTv(id, m && m.title ? m.title : 'YouTube · ' + id, m && m.channel ? m.channel : '', m ? (Number(m.durationSec) | 0) : 0, false);
   },
   prioritize: id => ctl.prioritize(id),
+  moveTo: (id, index) => { ctl.reorder(String(id), Number(index) | 0); },
   moveItem: (id, delta) => { const i = ctl.findQ(id); ctl.reorder(id, i + (Number(delta) < 0 ? -1 : 1)); },
   // GĐ15.1: đang khoá Master thì không đổi âm lượng; báo cho giao diện hiện thông báo thay vì ném lỗi
   setVolume: v => volumeGuard(() => ctl.setVolumeAbs(v)),
@@ -804,6 +871,7 @@ const methods = {
   levelWatch: on => { levelWatchOn = on === true; broadcast('level-watch', levelWatchOn); if (!levelWatchOn) broadcast('level', { peak: -90, rms: -90, ok: false }); return levelWatchOn; },
   setDuck: (on, momentary) => ctl.setDuck(on, !!momentary),
   fadeOut: () => ctl.fadeOut(),
+  audioStopAll: () => require('./audiostop').stopAllAudio({ ctl, autorun: autorunCtl, broadcast }),   // T2.1
   changeVolume: d => volumeGuard(() => ctl.changeVolume(d)),
   setKaraoke: on => ctl.setKaraoke(on),
   setSearchFilters: ids => ctl.setSearchFilters(ids),   // GĐ12: chip lọc Karaoke (Tone nam/nữ, Song ca...). Trả về danh sách đã làm sạch.
@@ -851,6 +919,12 @@ const methods = {
   mixerQuickPlay: clip => { const c = clip == null ? null : ledClip(clip); if (clip != null && !c) return null; return mixer.quickPlay(c, settings.quickPlayFx, settings.quickPlaySec, stingerFor, activeTbarSlot()); },
   // Lưới clip -> Bàn LED (GĐ14.5): giao diện chỉ gửi clipId; main tự tra clip trong lưới rồi đi qua ledClip (kiểm file, URL cục bộ, không tin đường dẫn từ cửa sổ).
   // how: 'take' (hiệu ứng đang chọn ở nút FADE) | 'cut' (cắt thẳng) | 'preview' (chỉ soi trước). File mất, mẫu tpl đã xoá hoặc hiệu ứng fx không còn -> null, không phát lệnh. Không đụng nhạc (R11).
+  // S4.4b: «Tạm dừng» riêng một ô (video / nền động) đang ở Program hoặc Preview. Tra clip trong lưới, không tin id mixer từ giao diện.
+  clipHold: (clipId, on) => {
+    const f = clips.find(clipId); if (!f) return null;
+    for (const c of [mixer.state().onAir === 'CLIP' ? mixer.programClip : null, mixer.previewClip]) if (c && sameGridClip(f.clip, c)) return mixer.holdClip(c.id, on === true);
+    return null;
+  },
   clipTake: (clipId, how) => {
     const f = clips.find(clipId); if (!f) return null;
     const c = gridLedClip(f.clip); if (!c) return null;
@@ -1094,6 +1168,8 @@ const methods = {
     return (await shell.openPath(d)) === '';   // openPath trả chuỗi rỗng nếu thành công
   },
   // bảng hiệu ứng âm thanh riêng (file mp3 của bạn). Mọi thay đổi đều đẩy danh sách mới tới các cửa sổ qua kênh 'sfx-list'.
+  loudNext: () => loudNext(),   // T6.2
+  loudDone: (key, gain) => loudDone(key, gain),
   sfxList: () => soundboard.list(),
   sfxPickFiles: async () => {
     const r = await dialog.showOpenDialog(win, {
@@ -1105,7 +1181,7 @@ const methods = {
   sfxAdd: paths => sfxChanged(soundboard.addFiles(Array.isArray(paths) ? paths.slice(0, 100) : [])),
   sfxPlay: id => playSfx(id),
   // nghe thử: trả gói phát về cho cửa sổ quản lý tự phát trên máy tính này (không gửi ra TV, không bị chống bấm dội)
-  sfxPreview: id => soundboard.playPayload(id, f => proxy.localFile(f)),
+  sfxPreview: id => loudSfx(soundboard.playPayload(id, f => proxy.localFile(f))),
   sfxStopAll: () => { ctl.sfxStop(); return true; },
   sfxUpdate: (id, patch) => { const r = soundboard.update(id, patch); if (r) sfxPush(); return r; },
   sfxRemove: id => { const r = soundboard.remove(id); if (r) sfxPush(); return r; },
@@ -1137,7 +1213,7 @@ const methods = {
     const items = [];
     if (ctl.current && ctl.current.source === 'USER') items.push(ctl.current);
     for (const i of ctl.queue) items.push(i);
-    return decksChanged(decks.createFromQueue(name, items.map(i => ({ videoId: i.videoId, title: i.title, channel: i.channel, durationSec: i.durationSec, local: i.local }))));
+    return decksChanged(decks.createFromQueue(name, items.map(i => ({ videoId: i.videoId, title: i.title, channel: i.channel, durationSec: i.durationSec, local: i.local, vol: i.vol, note: i.note }))));
   },
   cardUpdate: (deckId, cardId, patch) => { const r = decks.updateCard(deckId, cardId, patch); if (r) decksPush(); return r; },
   cardRemove: (deckId, cardId) => { const r = decks.removeCard(deckId, cardId); if (r) { decksPush(); livePush(); } return r; },
@@ -1157,7 +1233,9 @@ const methods = {
   // U11.1 Lớp phủ LED FX trên Program: fxovGet() -> state · fxovList() -> [{id,name,group,color}] (chỉ hiệu ứng nền trong suốt) · fxovOn(fxId, {density?,speed?,color?}) -> {ok,state}|{ok:false,why:'nomode'|'fx'}
   // · fxovSet({density?,speed?,color?}) -> {ok,state}|{ok:false,why:'nomode'|'off'} · fxovOff() -> {ok,state}. Chỉ cửa sổ máy tính gọi (không có đường từ điện thoại — R3); không đụng nhạc/Bàn LED/SMIX; không lưu dự án (R9).
   fxovGet: () => fxOv().get(),
-  fxovList: () => (settings.uiMode === 'KARAOKE' ? FXGEN.visualList().concat(FXGEN.overlayList()) : FXGEN.visualList().concat(FXGEN.overlayList(), mineList())),   // U11.11b: thêm mẫu «Của tôi» (nhóm 'Của tôi') · U11.12: 5 nền tab «Visual LED»
+  getKarLayout: () => settings.karLayout || 'new',   // S9.2f: chưa chọn thì dùng bố cục mới (R17)
+  karNewSet: v => { karNew = v === true; settings.karLayout = karNew ? 'new' : 'classic'; for (const o of [_fxOv, _fxBd, _fxSc]) if (o) o.onMode(fxMode()); broadcast('kar-layout', settings.karLayout); return karNew; },
+  fxovList: () => (fxMode() === 'KARAOKE' ? FXGEN.visualList().concat(FXGEN.overlayList()) : FXGEN.visualList().concat(FXGEN.overlayList(), mineList())),   // U11.11b: thêm mẫu «Của tôi» (nhóm 'Của tôi') · U11.12: 5 nền tab «Visual LED»
   fxovOn: (id, o) => (isBorderFx(id) || isScreenFx(id) ? { ok: false, why: 'fx' } : fxOv().on(id, o)),
   fxovSet: o => fxOv().set(o),
   fxovOff: () => fxOv().off(),
@@ -1201,10 +1279,12 @@ const methods = {
   // U4.4: điều khiển phát RIÊNG từng lớp (tạm dừng/lặp = trạng thái đi theo kế hoạch vẽ; chạy lại/tua = lệnh một lần tới cửa sổ Output; trước/kế = chạy clip kế trong hàng). Chỉ cửa sổ chủ gọi được (không có đường từ điện thoại).
   kmixTransportSet: (id, patch) => kmixDone(kmix.transportSet(id, patch)),
   kmixTransportCmd: (id, op, arg) => { const r = kmix.transportCmd(id, op, arg); if (r.reason) return { reason: r.reason }; broadcast('kmix-transport', r.cmd); return { reason: null }; },
+  kmixDockSet: on => { kmixDock = !!on; kmixFpsWatchPush(); return kmixDock; },
   kmixStepClip: (id, dir) => kmixDone(kmix.stepClip(id, dir)),
   // U4.6: Pause tất cả · Master opacity · Resync (chỉ cửa sổ chủ gọi được; không có đường từ điện thoại). Nút A của lớp đi qua kmixLayerSet({ audio }).
   kmixPauseAll: paused => kmixDone(kmix.transportAll(paused)),
   kmixMasterSet: v => kmixDone(kmix.setMaster(v)),
+  kmixBypassSet: on => kmixDone(kmix.setBypass(on)),   // S9.5b: tắt hình ra của cả SMIX; chỉ cửa sổ chủ, không có đường từ điện thoại
   kmixCompFxSet: v => kmixDone(kmix.setCompFx(v)),   // U9.6: hiệu ứng toàn composition (nhóm Màu, ≤ 8) — chỉ cửa sổ chủ; không có đường từ điện thoại
   kmixResync: () => { const r = kmix.resyncCmds(); if (r.reason) return { reason: r.reason }; for (const c of r.cmds) broadcast('kmix-transport', c); return { reason: null, count: r.cmds.length }; },
   kmixWingModeSet: v => kmixDone(kmix.setWingMode(v)),   // U5.3: Cài đặt → Chế độ cánh gà (Độc lập / Nhân đôi / Chia). Chỉ cửa sổ chủ gọi được; không có đường từ điện thoại. Đổi chế độ KHÔNG đụng Mapping/ô và không tự phát.
@@ -1226,6 +1306,12 @@ const methods = {
   kmixQuantSet: v => kmixClock.setQuant(v),
   // GĐ17.6: cửa sổ Map LED (soạn vùng, lưu nhiều cấu hình). Chỉ mở cửa sổ, không đụng nhạc/hàng đợi/Bàn LED (R11).
   ledMapOpen: () => openMapLed(),
+  // S10.8: chuyển cửa sổ Map LED (đã mở) sang tab chỉ định; đang tải dở thì gửi khi tải xong. Không tự mở cửa sổ.
+  ledMapTab: tab => {
+    if (!['map', 'cal', '3d', 'out'].includes(tab) || !mapWin || mapWin.isDestroyed()) return false;
+    mapTab = tab; if (!mapWin.webContents.isLoading()) { mapWin.webContents.send('map-tab', tab); mapTab = ''; }
+    return true;
+  },
   // U1.1: cửa sổ Cài đặt (menu trái). Chỉ mở cửa sổ; mục nhận id tuỳ chọn. Không đụng nhạc/hàng đợi/Bàn LED (R11), không có đường từ điện thoại (R3).
   settingsOpen: sectionId => settingsMgr.open(sectionId),
   // UX.4c: Cài đặt → «Ghi hình & Phát trực tiếp» nhờ cửa sổ chính mở hộp Ghi hình… / Phát lại… / Phát trực tiếp…. Danh sách đóng ('rec'|'replay'|'live', settingswin.normDialog); KARAOKE không có các hộp này nên không làm gì. Cài đặt là cửa sổ modal của cửa sổ chính nên phải đóng Cài đặt trước thì hộp mới bấm được. Chỉ mở hộp, không bắt đầu ghi/phát (R3, không có đường từ điện thoại).
@@ -1318,7 +1404,7 @@ const methods = {
     const { normOutputs } = require('./multiout');
     const busy = tv.tv ? tv.displayId : null;
     const list = screen.getAllDisplays().filter(d => d.id !== tv.hostId() && d.id !== busy);
-    if (!list.length) return { ok: false, open: false, why: 'noscreen' };
+    if (!list.length) { noScreenDialog(); return { ok: false, open: false, why: 'noscreen' }; }   // S2.8: cùng hộp với «Mở LED»
     const all = normOutputs(store.get('outputs', [])), b = all.find(x => x.id === 'B');
     let id = b && list.some(d => d.id === b.displayId) ? b.displayId : null;
     if (id === null) {
@@ -1365,6 +1451,8 @@ const methods = {
   clipUpdate: (tabId, index, patch) => clipRestyle(clipsChanged(clips.clipUpdate(tabId, index, patch), 'clip')),
   clipClear: (tabId, index) => clipsChanged(clips.clipClear(tabId, index), 'ok'),
   clipMove: (tabId, from, toTabId, to) => clipsChanged(clips.clipMove(tabId, from, toTabId, to), 'ok'),
+  // S4.3: đặt camera vào ô (cùng kiểm tra như nguồn camera của Thư viện)
+  clipSetCam: (tabId, index, deviceId, label) => { const name = String(label || '').slice(0, 60) || 'Camera'; const r = clips.clipFillSrcs(tabId, index, [{ type: 'cam', deviceId: String(deviceId), label: name, name }]); if (r.reason === null && r.added.length) clipsPush(); return r; },
   clipFill: (tabId, index, paths) => { const r = clips.clipFill(tabId, index, Array.isArray(paths) ? paths.slice(0, 12).map(String) : []); if (r.added.length) clipsPush(); return r; },   // kéo thả file Explorer vào ô
   clipPick: async (tabId, index) => {   // ô trống bấm "+": chọn một hoặc nhiều video/hình, vào ô này rồi các ô trống kế tiếp
     const r = await dialog.showOpenDialog(win, {
@@ -1499,14 +1587,18 @@ const methods = {
   getSettings: () => ({
     backend: settings.backend, maxHeight: settings.maxHeight, seedAutoplay: settings.seedAutoplay,
     gridCols: settings.gridCols, fullscreenSec: settings.fullscreenSec, qrHidden: settings.qrHidden,
-    tickerMode: settings.tickerMode, tvOutput: settings.tvOutput, tvFullscreen: settings.tvFullscreen, tvActive: !!(tv && tv.active()),
+    tickerMode: settings.tickerMode, tvOutput: settings.tvOutput, tvFullscreen: settings.tvFullscreen, tvActive: !!(tv && tv.active()), sinkLostMode: settings.sinkLostMode, loudNorm: settings.loudNorm, sinkState: speaker.state(),
     duckLevel: settings.duckLevel, fadeInSec: settings.fadeInSec, fadeOutSec: settings.fadeOutSec, sfxDuck: settings.sfxDuck,
     dlDir: dl ? dl.dir() : '', dlMode: settings.dlMode, theme: settings.theme, masterLock: settings.masterLock, audioSink: settings.audioSink, previewSink: settings.previewSink, previewMonitor: settings.previewMonitor
   }),
   // Loa ra (GĐ15.6): deviceId thiết bị âm thanh ('default' = Tự động). Chỉ ghi cài đặt + báo cửa sổ, KHÔNG đụng nhạc đang phát.
   getAudioSink: () => settings.audioSink,
+  getSpeakerState: () => speaker.state(),
+  speakerFallback: () => speaker.fallback(),   // T1.2: «Phát tạm ra loa máy», giữ nguyên loa đã chọn
+  speakerResume: () => speaker.resume(),       // T1.3: sau khi cắm lại loa
   setAudioSink: id => {
     settings.audioSink = id; broadcast('audio-sink', settings.audioSink);
+    if (speaker.state()) speaker.clear();   // T1: người dùng tự chọn loa khác
     if (settings.previewMonitor && sinks.previewBlock(settings.previewSink, settings.audioSink)) { settings.previewMonitor = false; broadcast('preview-monitor', previewState()); broadcast('preview-sink-blocked'); }   // loa ra đổi sang đúng tai nghe: tắt nghe trước, không để lọt ra sân khấu
     pushState(); return settings.audioSink;
   },
@@ -1529,6 +1621,8 @@ const methods = {
     else if (rule.includes(v)) settings[k] = v;
     if (k === 'tvOutput') { if (settings.tvOutput === 'OFF') tv.disarm(); tv.sync(); }   // U2.6: tắt Output thì huỷ phủ màn điều khiển
     if (k === 'duckLevel') ctl.refreshGain();
+    if (k === 'loudNorm') loudApply();   // T6.3
+    if (k === 'theme') settingsSkinPush();
     if (k === 'sfxDuck' && !settings.sfxDuck) ctl.setSfxDuck(false); // tắt tuỳ chọn khi đang hạ: trả nhạc ngay
     pushState();
   },
@@ -1578,7 +1672,7 @@ const methods = {
     return { ok: true };
   },
   // U20.3: kiểm tra cập nhật. Địa chỉ latest.json là cài đặt của máy; khoá công khai nằm trong app.
-  updateGet: () => ({ version: app.getVersion(), url: supportUrl.normalize(store.get('updateUrl')) }),
+  updateGet: () => ({ version: app.getVersion(), url: updateCheck.address(store.get('updateUrl'), require('../package.json')) }),
   updateCheck: async text => {
     const url = supportUrl.normalize(text);
     if (url || String(text || '').trim() === '') store.set('updateUrl', url);
@@ -1610,14 +1704,18 @@ const methods = {
   },
   // U20.5: Thư viện Mẫu. Giao diện chỉ gửi id; địa chỉ tải lấy từ danh sách đã kiểm chữ ký, giữ trong main.
   tplUrl: () => supportUrl.normalize(store.get('tplUrl')),
-  tplList: async text => {
+  tplStoreList: async text => {
     const url = supportUrl.normalize(text);
     if (url) store.set('tplUrl', url);
     const r = await tplStore.list({ url, publicKey: require('./updatekey') });
     tplItems = r.items;
-    return { state: r.state, items: r.items.map(x => ({ id: x.id, name: x.name, category: x.category, seconds: x.seconds, width: x.width, height: x.height, have: tplStore.have(tplDir(), x) })) };
+    return { state: r.state, items: r.items.map(x => ({ id: x.id, ext: x.ext, name: x.name, category: x.category, seconds: x.seconds, width: x.width, height: x.height, thumb: !!x.thumb, have: tplStore.have(tplDir(), x) })) };
   },
-  tplGet: async id => {
+  tplStoreThumb: async id => {
+    const it = tplItems.find(x => x.id === id);
+    return tplStore.thumb({ cacheDir: require('path').join(app.getPath('userData'), 'tplthumbs'), it });
+  },
+  tplStoreGet: async id => {
     const it = tplItems.find(x => x.id === id);
     if (!it) return { ok: false, why: 'BAD_DATA' };
     if (tplBusy.has(id)) return { ok: false, why: 'BUSY' };
@@ -1631,12 +1729,12 @@ const methods = {
   // U21.1: màn hình bản quyền (chưa khoá tính năng nào; việc khoá làm ở U21.3).
   licenseOpen: () => {
     if (licWin && !licWin.isDestroyed()) { licWin.focus(); return { ok: true }; }
-    licWin = new BrowserWindow({ width: 460, height: 580, resizable: false, title: 'Bản quyền phần mềm', autoHideMenuBar: true, webPreferences: { preload: require('path').join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false } });
+    licWin = new BrowserWindow({ width: 500, height: 720, useContentSize: true, backgroundColor: '#070b0e', resizable: false, title: 'Bản quyền phần mềm', autoHideMenuBar: true, webPreferences: { preload: require('path').join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false } });
     licWin.on('closed', () => { licWin = null; });
     licWin.loadFile(require('path').join(__dirname, '..', 'renderer', 'license.html'));
     return { ok: true };
   },
-  licenseInfo: () => ({ reg: require('./trialreg').state(regFile(), require('./trial-endpoint')), code: machine(), contact: LIC_CONTACT, trial: require('./licensekey').trial(path.join(app.getPath('userData'), 'license.json')), transfer: require('./licensekey').read(path.join(app.getPath('userData'), 'license.json')).transfer || '', license: require('./licensekey').status(path.join(app.getPath('userData'), 'license.json'), machine(), require('./license-pub')) }),
+  licenseInfo: () => ({ nopub: !require('./license-pub'), tier: licState().tier || '', reg: require('./trialreg').state(regFile(), require('./trial-endpoint')), code: machine(), contact: LIC_CONTACT, trial: require('./licensekey').trial(path.join(app.getPath('userData'), 'license.json')), transfer: require('./licensekey').read(path.join(app.getPath('userData'), 'license.json')).transfer || '', license: require('./licensekey').status(path.join(app.getPath('userData'), 'license.json'), machine(), require('./license-pub')) }),
   licenseRelease: () => require('./licensekey').release(path.join(app.getPath('userData'), 'license.json'), machine(), require('./license-pub')),
   licenseRegister: async info => {
     const T = require('./trialreg'), cfg = require('./trial-endpoint'), file = path.join(app.getPath('userData'), 'license.json');
@@ -1647,7 +1745,7 @@ const methods = {
   },
   licenseTrial: () => require('./licensekey').startTrial(path.join(app.getPath('userData'), 'license.json')),
   licenseActivate: key => require('./licensekey').activate(path.join(app.getPath('userData'), 'license.json'), key, machine(), require('./license-pub')),
-  licenseBadge: () => licState(),
+  licenseBadge: () => { const s = licState(); return s.locked ? { ...s, queue: ctl.queue.length, queueMax: require('./licensegate').LIMITS.queue, cheerLeft: ctl.cheerLeft(), freeTemplates: require('./licensegate').FREE_TEMPLATES } : s; },
   licenseCopy: () => { clipboard.writeText(machine()); return { ok: true }; },
   aboutCopy: async () => { const r = await aboutGet(); clipboard.writeText(r.text); return { ok: true, chars: r.text.length }; },
   aboutOpenLogDir: async () => { const p = resolver.logPath(); if (!p) return false; return (await shell.openPath(path.dirname(p))) === ''; },
@@ -1957,6 +2055,13 @@ function projectFlow() {
     tracker: projectTracker(),
     io: projectIO(),
     pack: () => settings.projectPack === true,
+    // K19: bản Free không ghi/mở file dự án (kiểm cả đường «Lưu (Yes)» trong hộp hỏi). Dữ liệu trong app giữ nguyên.
+    locked: () => licState().locked === true,
+    askLocked: async ({ name, kind }) => {
+      const parent = win && !win.isDestroyed() ? win : undefined;
+      const c = await dialog.showMessageBox(parent, { type: 'warning', buttons: [kind === 'quit' ? 'Thoát' : 'Tiếp tục', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true, title: 'Bản Free không lưu được dự án', message: 'Dự án «' + name + '» có thay đổi chưa lưu ra file.', detail: 'Bản Free không lưu được file dự án. Thoát bây giờ thì file dự án không có các thay đổi này; dữ liệu trong app vẫn còn khi mở lại.\n\nMuốn lưu ra file: chọn Ở lại rồi nhập Key Pro.' });
+      return c.response === 0;
+    },
     askUnsaved: async ({ name, kind }) => {
       const parent = win && !win.isDestroyed() ? win : undefined;
       const what = kind === 'quit' ? 'thoát' : kind === 'open' ? 'mở dự án khác' : 'tạo dự án mới';
@@ -1983,13 +2088,13 @@ function quitGuard() {
 const { createStager } = require('./tplstage');
 let _tplStager = null;
 function tplStager() {
-  if (!_tplStager) _tplStager = createStager({ resolve: draft => templates.resolveDraft(draft), mixer: { doPreview: c => mixer.doPreview(c), take: (c, t) => mixer.take(c, t) }, getMode: () => settings.uiMode, getScreen: () => screenMode, getFtb: () => mixer.ftbOn, setStandby: standbyTplSet });
+  if (!_tplStager) _tplStager = createStager({ guard: draft => (tplAllowed(draft && draft.id) ? null : tplRefusal()), resolve: draft => templates.resolveDraft(tplDraft(draft)), mixer: { doPreview: c => mixer.doPreview(c), take: (c, t) => mixer.take(c, t) }, getMode: () => settings.uiMode, getScreen: () => screenMode, getFtb: () => mixer.ftbOn, setStandby: standbyTplSet });
   return _tplStager;
 }
 
 let _khoSvc = null;
 function standbyKhoSvc() {
-  if (!_khoSvc) { const K = require('./standbykho'); _khoSvc = K.createService({ kho: K.create(store, { normClip, newId: () => 'sk_' + require('crypto').randomBytes(4).toString('hex') }), resolveClip: draft => tplStager().clipOf(draft), setStandby: standbyTplSet, getScreen: () => screenMode }); }
+  if (!_khoSvc) { const K = require('./standbykho'); _khoSvc = K.createService({ kho: K.create(store, { normClip, newId: () => 'sk_' + require('crypto').randomBytes(4).toString('hex') }), resolveClip: draft => tplStager().clipOf(draft), setStandby: standbyTplSet, getScreen: () => screenMode, refuse: tpl => (tplAllowed(tpl && tpl.id) ? null : tplRefusal()) }); }
   return _khoSvc;
 }
 
@@ -2004,6 +2109,7 @@ function openTplEditor() {
   tplWin.setMenuBarVisibility(false);
   tplWin.loadURL('http://127.0.0.1:' + server.port + '/ui/tpl-editor.html');
   tplWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  tplWin.webContents.on('did-finish-load', settingsSkinPush);   // S8.7
   tplWin.on('closed', () => { tplWin = null; });
   return true;
 }
@@ -2023,6 +2129,7 @@ async function mapExportFile(kind, v, png) {
   try { await projectio.writeAtomic(fs.promises, r.filePath, body); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, reason: 'WRITE' }; }
 }
 
+let mapTab = '';   // S10.8: tab chờ gửi cho cửa sổ Map LED đang tải
 /** GĐ17.6: cửa sổ Map LED. Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước. Đóng khi còn thay đổi chưa lưu thì hỏi lại (trừ lúc app đang thoát). */
 function openMapLed() {
   if (mapWin && !mapWin.isDestroyed()) { if (mapWin.isMinimized()) mapWin.restore(); mapWin.focus(); return true; }
@@ -2041,7 +2148,8 @@ function openMapLed() {
     const r = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Bỏ thay đổi và đóng', 'Ở lại'], defaultId: 1, cancelId: 1, title: 'Map LED', message: 'Cấu hình Map LED có thay đổi chưa lưu.', detail: 'Đóng bây giờ thì các thay đổi chưa lưu sẽ mất.' });
     if (r === 0) e.preventDefault();   // preventDefault ở đây = bỏ qua việc chặn, cho đóng
   });
-  w.on('closed', () => { if (mapWin === w) mapWin = null; });
+  w.webContents.on('did-finish-load', () => { if (mapTab) { w.webContents.send('map-tab', mapTab); mapTab = ''; } });
+  w.on('closed', () => { if (mapWin === w) { mapWin = null; mapTab = ''; } });
   return true;
 }
 
@@ -2078,6 +2186,7 @@ function openMediaLib() {
   });
   const w = mlWin;
   w.setMenuBarVisibility(false);
+  w.webContents.on('did-finish-load', settingsSkinPush);
   w.loadURL('http://127.0.0.1:' + server.port + '/ui/medialib.html');
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.on('closed', () => { if (mlWin === w) mlWin = null; });
@@ -2094,6 +2203,7 @@ function openKmix() {
   });
   const w = kmixWin;
   w.setMenuBarVisibility(false);
+  w.webContents.on('did-finish-load', settingsSkinPush);
   w.loadURL('http://127.0.0.1:' + server.port + '/ui/kmix.html');
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.on('closed', () => { if (kmixWin === w) kmixWin = null; kmixFpsWatchPush(); });
@@ -2102,6 +2212,11 @@ function openKmix() {
 }
 
 /** U1.1: cửa sổ Cài đặt (modal của cửa sổ chính). Chỉ một cửa sổ: mở lần nữa thì đưa cửa sổ cũ lên trước (logic ở settingswin.js). */
+// S8.1: cửa sổ Cài đặt theo chế độ + sáng/tối đang dùng.
+let settingsBw = null;
+function settingsSkinPush() {   // S8.2, S8.3: cả cửa sổ Thư viện Video và SMIX
+  for (const w of [settingsBw, mlWin, kmixWin, tplWin]) if (w && !w.isDestroyed()) w.webContents.executeJavaScript(require('./settingsskin').script(settings.uiMode, settings.theme)).catch(() => {});
+}
 const settingsMgr = settingsWin.createManager({
   createWindow: sectionId => {
     const opts = {
@@ -2112,6 +2227,8 @@ const settingsMgr = settingsWin.createManager({
     if (win && !win.isDestroyed()) { opts.parent = win; opts.modal = true; }
     const w = new BrowserWindow(opts);
     w.setMenuBarVisibility(false);
+    settingsBw = w;
+    w.webContents.on('did-finish-load', settingsSkinPush);
     w.loadURL(settingsWin.pageUrl(server.port, sectionId));
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     return w;
@@ -2122,7 +2239,7 @@ const settingsMgr = settingsWin.createManager({
 function createDashboard() {
   win = new BrowserWindow({
     width: 1440, height: 860, minWidth: 1100, minHeight: 640, backgroundColor: '#08080c',
-    title: 'SLED Control Center', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true,
+    title: 'SLED Control Center', icon: path.join(__dirname, '..', 'build', 'icon.png'), autoHideMenuBar: true, frame: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false }
   });
   win.setMenuBarVisibility(false);
@@ -2133,7 +2250,7 @@ function createDashboard() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.on('close', e => { quitGuard().onClose(e); });   // U2.3: dự án chưa lưu thì chặn đóng và hỏi Yes/No/Cancel
   win.on('session-end', () => { quitGuard().sessionEnd(); });   // U2.3: Windows tắt máy/đăng xuất -> không chặn
-  win.on('closed', () => { win = null; if (multiWin) multiWin.closeAll(); settingsMgr.close(); ctl.attachPlayer(false); if (tplWin && !tplWin.isDestroyed()) tplWin.close(); mapForce = true; if (mapWin && !mapWin.isDestroyed()) mapWin.close(); if (kmixWin && !kmixWin.isDestroyed()) kmixWin.close(); if (lmWin && !lmWin.isDestroyed()) lmWin.close(); });   // đóng dashboard thì đóng luôn cửa sổ soạn mẫu để app thoát được
+  win.on('closed', () => { win = null; kmixDock = false; if (multiWin) multiWin.closeAll(); settingsMgr.close(); ctl.attachPlayer(false); if (tplWin && !tplWin.isDestroyed()) tplWin.close(); mapForce = true; if (mapWin && !mapWin.isDestroyed()) mapWin.close(); if (kmixWin && !kmixWin.isDestroyed()) kmixWin.close(); if (lmWin && !lmWin.isDestroyed()) lmWin.close(); });   // đóng dashboard thì đóng luôn cửa sổ soạn mẫu để app thoát được
 }
 
 app.whenReady().then(async () => {
@@ -2144,12 +2261,17 @@ app.whenReady().then(async () => {
   resolver.setLogDir(app.getPath('userData'));
   resolver.log('START v' + app.getVersion() + ' electron ' + process.versions.electron + ' ' + process.platform);
   settings = new Settings(store);
+  if (store.fresh) settings.uiMode = 'FULL';   // SA.3: máy cài mới mở ở FULL; máy đã dùng giữ nguyên
   if (store.fresh && store.get('onboarding', undefined) === undefined) settings.onboarding = onboard.markFresh(null);   // UX.12b: máy MỚI -> hướng dẫn lần đầu; máy cũ (đã có settings.json) -> chỉ hỏi
-  modeApi = createModeApi(settings, m => broadcast('mode', m));
+  { const sm = require('./licensegate').startMode(licState(), settings.uiMode); if (sm !== settings.uiMode) settings.uiMode = sm; }   // K17: bản Free không mở thẳng vào SMIX
+  modeApi = createModeApi(settings, m => { broadcast('mode', m); settingsSkinPush(); });
   { const setM = modeApi.set; modeApi.set = m => { const r = setM(m); kmixFpsWatchPush(); return r; }; }   // GĐ18.8: đổi chế độ (từ mọi nơi) thì bật/tắt đồng hồ FPS theo
   { const setA = modeApi.set; modeApi.set = m => { const r = setA(m); if (autorunCtl) autorunCtl.onMode(settings.uiMode); return r; }; }   // GĐ21A.2: sang KARAOKE (không có Bàn LED) thì Tự chạy tự dừng
-  { const setO = modeApi.set; modeApi.set = m => { const r = setO(m); if (_fxOv) _fxOv.onMode(settings.uiMode); if (_fxBd) _fxBd.onMode(settings.uiMode); if (_fxSc) _fxSc.onMode(settings.uiMode); return r; }; }   // U11.1: sang KARAOKE thì lớp phủ LED FX tự tắt (R15)
+  { const setO = modeApi.set; modeApi.set = m => { const r = setO(m); if (_fxOv) _fxOv.onMode(fxMode()); if (_fxBd) _fxBd.onMode(fxMode()); if (_fxSc) _fxSc.onMode(fxMode()); return r; }; }   // U11.1: sang KARAOKE thì lớp phủ LED FX tự tắt (R15)
   { const setS = modeApi.set; modeApi.set = m => { const r = setS(m); if (settings.uiMode === 'KARAOKE' && showGuard().state().live) { showGuard().setLive(false); showModePush(); } return r; }; }   // UX.6: sang KARAOKE thì ĐANG DIỄN tự tắt (KARAOKE giữ nguyên như cũ, R15) và thả chống ngủ
+  { const setE = modeApi.set; modeApi.set = m => { const r = setE(m); if (settings.uiMode === 'KARAOKE' && ctl && ctl.stopAtEnd) ctl.setStopAtEnd(false); return r; }; }   // T3.2: sang KARAOKE thì «Hết bài: Dừng» tự tắt
+  { const setL = modeApi.set; modeApi.set = m => { const r = setL(m); if (tv && ctl) loudApply(); return r; }; }   // T6.3: KARAOKE không cân độ to
+  { const setP = modeApi.set; modeApi.set = m => (require('./licensegate').modeAllowed(licState(), m, settings.uiMode) ? setP(m) : settings.uiMode); }   // K17: chặn vào SMIX từ mọi nguồn (bọc ngoài cùng)
   mixer = new Mixer(cmd => broadcast('mixer', cmd));   // Bàn LED (GĐ13): trạng thái ở main, cửa sổ chỉ vẽ theo lệnh 'mixer'. Không đụng controller (R11).
   // GĐ14.7: tải sẵn clip kế tiếp trong lưới (cùng tab). Chỉ là gợi ý gắn vào lệnh `mixer`; clip hỏng/thiếu file thì bỏ qua, không bao giờ làm hỏng lần lên sóng.
   mixer.nextOf = clipId => { const n = clips.nextAfter(clipId); const c = n && ledClip({ id: n.id, name: n.name, path: n.file || '', loop: n.loop, audio: n.audio }); return c ? [c] : []; };
@@ -2165,7 +2287,7 @@ app.whenReady().then(async () => {
     getDeck: id => decks.get(id),
     resolveCard: c => {
       if (c.type === 'clip') { const f = clips.find(c.clipId); if (!f || f.clip.missing) return null; const lc = gridLedClip(f.clip); return lc ? { type: f.clip.type, clip: lc } : null; }
-      if (c.type === 'tpl') { const r = templates.resolved(c.tplId), lc = r && tplClip(r); return lc ? { type: 'tpl', clip: lc } : null; }
+      if (c.type === 'tpl') { const r = templates.resolved(c.tplId), lc = r && tplClip(r); return lc && tplAllowed(c.tplId) ? { type: 'tpl', clip: lc } : null; }
       return null;
     },
     onCard: (deckId, cardId) => { if (decks.markPlayed(deckId, cardId)) livePush(); },   // lá đã lên LED thì đánh dấu \"đã chạy\" như bấm lá (phím Space của MC đi tiếp từ đó)
@@ -2175,10 +2297,17 @@ app.whenReady().then(async () => {
   searchSvc.setMaxMinutes(store.get('searchMaxMin', 0));   // 0 = không giới hạn thời lượng
   searchSvc.setStrictTitles(store.get('searchStrict', false));
   ctl = new Controller(settings, store, path.join(__dirname, 'seed.json'));
+  ctl.queueLimit = () => freeLimit('queue');   // K10
+  ctl.cheerLimit = () => freeLimit('cheerPerDay');   // K11
+  ctl.on('limit', name => broadcast('limit', require('./licensegate').freeMsg(name)));
   banners = new Banners(store, b => broadcast('banner', b));
+  banners.basic = () => freeLimit('bannerColors') !== Infinity;   // K16
+  banners.onBasic = () => broadcast('limit', require('./licensegate').freeMsg('bannerColors'));
   library = new LocalLibrary(store);
   soundboard = new Soundboard(store);
+  soundboard.limit = () => freeLimit('customSfx');   // K13
   decks = new Decks(store, { sfxHas: id => !!soundboard.get(id), clipOk: clipPlayable, tplOk: id => !!templates.get(id) });   // GĐ16.10c: lá Template "Bị mất" khi mẫu bị xoá
+  decks.limit = () => freeLimit('scripts');   // K14
   clips = new Clips(store, { tplHas: id => !!templates.get(id) });   // GĐ16.10: clip tpl "Bị mất" khi mẫu bị xoá
   templates = new Templates(store);   // GĐ16: mẫu Template + Thông tin lễ
   mediaLib = new MediaLibCtl(store, { hasTpl: id => !!templates.get(id) });   // U10.2a: hiệu ứng (fx) chưa có danh sách chung nên chưa đánh dấu mất — nối ở U11.12
@@ -2192,6 +2321,7 @@ app.whenReady().then(async () => {
   dl = new DownloadService({
     settings, musicDir: app.getPath('music'),
     getFavs: () => Favs.load(store), getDecks: () => decks.list(),
+    getLimit: () => freeLimit('downloads'),   // K12
     getQueueItems: () => [ctl.current, ...ctl.queue].filter(Boolean).map(i => ({ videoId: i.videoId, title: i.title, local: i.local }))
   });
   ctl.setDownloads(dl.library);
@@ -2200,6 +2330,7 @@ app.whenReady().then(async () => {
   await Promise.race([scanP, new Promise(r => setTimeout(r, 1200))]);
   scanP.then(() => { try { ctl.noteDownloadsChanged(); pushState(); } catch (e) { /* app đang đóng */ } });
   dl.on('update', j => broadcast('dl-update', j));
+  dl.on('limit', name => broadcast('limit', require('./licensegate').freeMsg(name)));
   dl.on('removed', id => broadcast('dl-removed', id));
   // GĐ14.10: tải bài YouTube làm clip LED — tải xong tự đặt vào ô trống đầu tiên của tab đang mở; chỉ đổi lưới clip + báo toast, không đụng nhạc/Bàn LED (R11)
   clipdl = new ClipDownloads({
@@ -2232,9 +2363,10 @@ app.whenReady().then(async () => {
       eff: () => outputs.effective(settings.ledCanvas, settings.ledMaps, settings.ledMapActive),
       maps: () => settings.ledMaps, active: () => settings.ledMapActive,
       live: () => showGuard().state().live === true,
-      layerSet: (id, patch) => methods.kmixLayerSet(id, patch),
-      mapSave: v => methods.ledMapSave(v),
-      mapActive: id => methods.setLedMapActive(id)
+      free: () => licState().locked === true,   // K21: trang Admin gắn nhãn PRO
+      layerSet: (id, patch) => adminPro('kmixLayerSet', [id, patch], { reason: 'LICENSE' }),
+      mapSave: v => adminPro('ledMapSave', [v], { error: 'LICENSE' }),
+      mapActive: id => adminPro('setLedMapActive', [id], { error: 'LICENSE' })
     }),
     downloadedIds: () => dl.library.ids(),
     extraRoutes: (req, res, url) => proxy.route(req, res, url),
@@ -2244,7 +2376,12 @@ app.whenReady().then(async () => {
   await server.listen({ host: '127.0.0.1' });   // U16.3a: máy chủ chính chỉ cho cửa sổ của app; điện thoại vào qua startRemote
   await remoteApply();
 
+  const recContinue = require('./licensegate').createRecContinue();   // K17
+  // K18: Admin trên điện thoại gọi thẳng methods (không qua IPC) nên phải kiểm ở đây (R3).
+  const adminPro = (method, args, denied) => (require('./licensegate').isPro(method, args) && licState().locked ? denied : methods[method](...args));
   ipcMain.handle('ctl', async (e, method, args) => {
+    const wr = require('./winctl').handle(method, e && e.sender, win); // S2.1
+    if (wr !== undefined) return wr;
     const fn = methods[method];
     if (!fn) throw new Error('Unknown method ' + method);
     const a = Array.isArray(args) ? args : [];
@@ -2253,11 +2390,19 @@ app.whenReady().then(async () => {
     if (from) { const g = require('./maplock').verdict(method, { live: showGuard().state().live === true, from, args: a }); if (g) return from === 'map' ? { ...ledOutputInfo(), error: g.reason } : { reason: g.reason }; }
     // U21.3: chặn lệnh Pro ở main (R3), mở cửa sổ Bản quyền; không xoá dữ liệu.
     const G = require('./licensegate');
-    if (G.isPro(method, a) && licState().locked) {
+    if (G.isPro(method, a, { tv2Open: !!(multiWin && multiWin.isOpen('B')) }) && licState().locked && !(method === 'recStart' && recContinue.take(a[0]))) {
       methods.licenseOpen();
       if (method === 'setMode') return methods.setMode(settings.uiMode);
-      return method === 'kmixOpen' ? false : { ok: false, why: 'license', error: G.WHY };
+      // Trả đúng dạng mà cửa sổ gọi đang đọc
+      if (method === 'kmixOpen' || method === 'ledMapOpen' || method === 'tplEditorOpen') return false;
+      if (method === 'tplImgPick') return { images: [], error: G.WHY };
+      if (method === 'tplKhoSave') return { ok: false, reason: 'LICENSE', message: G.WHY };
+      if (method === 'layerMapGridSet') return lmGrid;
+      if (method === 'ledMapSave' || method === 'setLedMapActive') return { ...ledOutputInfo(), error: 'LICENSE' };
+      if (method === 'tv2Set') return { ...tv2Info(), error: 'LICENSE' };
+      return { ok: false, why: 'license', reason: 'LICENSE', error: G.WHY };
     }
+    if (method === 'recStop') return Promise.resolve(fn(...a)).then(r => { if (r && r.ok) recContinue.stopped(); return r; });
     return fn(...a);
   });
 
@@ -2352,8 +2497,11 @@ app.whenReady().then(async () => {
     exists: p => fs.existsSync(p), size: p => fs.statSync(p).size, unlink: p => fs.promises.unlink(p)
   });
   recSweep = setInterval(() => { recSink.sweep().catch(() => {}); }, 5000); if (recSweep.unref) recSweep.unref();
+  ctl.on('track', () => loudApply(0));   // T7: đổi âm lượng riêng của bài đang phát thì áp ngay
   ctl.on('player', c => {
+    speaker.onPlayer(c);   // T1.3
     let r = proxy.rewrite(c);
+    if (r && r.type === 'load' && r.mode === 'stream') r = { ...r, norm: loudGain() };   // T6.3: nhân vào âm lượng của bộ phát
     if (r && r.type === 'load' && r.src && r.src.audioOnly) r = { ...r, bg: bgPayload() }; // nhạc không hình: kèm nền đã chọn
     tv.onCtlPlayer(r); tv.broadcastPlayer(r);
     if (c && c.type === 'load') { autorunCtl.onNewSong(c.key, settings.ledAutoK); mixer.onNewSong(c.key, settings.ledAutoK); }   // 21A.2: bài mới thì Tự chạy dừng trước (cùng quy tắc 13.8), rồi Bàn LED mới về Karaoke   // GĐ13.8: bài karaoke mới bắt đầu -> (nếu bật) Bàn LED về Karaoke; chỉ đổi cảnh LED
@@ -2371,13 +2519,13 @@ app.whenReady().then(async () => {
   ipcMain.on('kmix-fps', (e, d) => {
     if (!kmixFpsOn || !kmixFps || !d || e.sender.id !== tv.masterId()) return;
     const info = kmixFps.ingest(d);
-    if (info && kmixWin && !kmixWin.isDestroyed()) { try { kmixWin.webContents.send('kmix-fps', info); } catch (x) { /* ignore */ } }
+    if (info) kmixViewSend('kmix-fps', info);
   });
   // U4.4: giờ phát từng lớp SMIX (t/d/state) — chỉ nhận từ cửa sổ chủ và chỉ khi đang xem; lọc lại (lớp có thật, số hợp lệ) rồi chỉ đẩy cho cửa sổ SMIX
   ipcMain.on('kmix-tp', (e, d) => {
     if (!kmixTpOn || !kmix || e.sender.id !== tv.masterId()) return;
     const rows = filterTransportReport(d, kmix.get().layers.map(l => l.id));
-    if (kmixWin && !kmixWin.isDestroyed()) { try { kmixWin.webContents.send('kmix-tp', rows); } catch (x) { /* ignore */ } }
+    kmixViewSend('kmix-tp', rows);
     // U4.5: chế độ "Xoá lớp" — clip một-lần chạy hết thì dừng lớp (chỉ khi cửa sổ SMIX đang mở, vì chỉ lúc đó mới có báo ngược)
     if (kmix.autoEnded(rows).length) kmixPush();   // U4.7: Autopilot «khi clip hết» đi TRƯỚC (chuyển clip kế; lớp đã đổi clip thì «Xoá lớp» bên dưới bỏ qua)
     if (kmix.endedLayers(rows).length) kmixPush();
@@ -2386,11 +2534,9 @@ app.whenReady().then(async () => {
   // GĐ21A.2: clip video (không lặp) đang lên sóng đã chạy hết -> Tự chạy sang mục kế. Chỉ nhận từ cửa sổ chủ (cùng quy tắc với player-event); id lạ/không phải chuỗi thì bỏ.
   ipcMain.on('mixer-ended', (e, d) => { if (!d || typeof d.clipId !== 'string' || e.sender.id !== tv.masterId()) return; autorunCtl.ended(d.clipId); });
   // Thiết bị âm thanh chọn tay đã biến mất (rút tai nghe/HDMI): về Tự động và báo giao diện. Chỉ xử lý khi báo đúng thiết bị đang chọn (nhiều cửa sổ cùng báo cũng chỉ xử lý một lần).
-  ipcMain.on('audio-sink-missing', (e, d) => {
-    const id = d && typeof d.id === 'string' ? d.id : '';
-    if (!id || id === 'default' || settings.audioSink !== id) return;
-    settings.audioSink = 'default'; broadcast('audio-sink', 'default'); broadcast('audio-sink-lost', id); pushState();
-  });
+  // T1: loa chọn tay biến mất (cửa sổ phát đã tự im lặng) / được cắm lại. Logic ở main/speaker.js.
+  ipcMain.on('audio-sink-missing', (e, d) => speaker.missing(d && typeof d.id === 'string' ? d.id : ''));
+  ipcMain.on('audio-sink-back', (e, d) => speaker.back(d && typeof d.id === 'string' ? d.id : ''));
   // Tai nghe nghe trước biến mất (rút tai nghe): tắt nghe trước, về chưa chọn, báo giao diện.
   ipcMain.on('preview-sink-missing', (e, d) => {
     const id = d && typeof d.id === 'string' ? d.id : '';
@@ -2410,7 +2556,7 @@ app.whenReady().then(async () => {
     if (kmixFpsOn) { try { e.sender.send('kmix-fps-watch', true); } catch (x) { /* ignore */ } }   // 18.8: cửa sổ TV vừa mở khi SMIX đang xem thì đo ngay
     if (kmixTpOn) { try { e.sender.send('kmix-tp-watch', true); } catch (x) { /* ignore */ } }   // U4.4: như trên cho giờ phát từng lớp
     { const o = ledOutputInfo(); if (o.effective.canvas.mode !== 'auto') { try { e.sender.send('led-output', o); } catch (x) { /* ignore */ } } }   // cửa sổ vừa mở đúng khung LED đã đặt (Tự động thì giữ mặc định)
-    if (settings.audioSink !== 'default') { try { e.sender.send('audio-sink', settings.audioSink); } catch (x) { /* ignore */ } }   // cửa sổ vừa mở (vd. mới cắm HDMI) ra đúng loa đã chọn
+    if (speaker.effective() !== 'default') { try { e.sender.send('audio-sink', speaker.effective()); } catch (x) { /* ignore */ } }   // cửa sổ vừa mở (vd. mới cắm HDMI) ra đúng loa đã chọn
   });
   // Màn hình thay đổi (cắm/rút HDMI, đổi độ phân giải...) -> đồng bộ cửa sổ TV (đợi 0,8 giây cho Windows ổn định)
   let syncT = null;

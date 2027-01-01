@@ -1,0 +1,11 @@
+/* S8.7: Kho màn chờ (trong trình soạn Template) theo kiểu chuẩn S1. Chỉ FULL/SMIX (main/settingsskin.js gắn lớp); KARAOKE giữ nguyên. */
+body:is(.m-full,.m-kmix) #khoBox{--o:#ff8a1f;--on:#111;background:#162028;border:1px solid #25323c;border-radius:10px;box-shadow:0 6px 18px #0008;color:#fff}
+:root[data-theme=light] body:is(.m-full,.m-kmix) #khoBox{--o:#b45700;--on:#fff;background:#fff;border-color:#c9d5dd;box-shadow:0 6px 18px #0002;color:#101a20}
+body:is(.m-full,.m-kmix) #khoBox .kh{color:inherit}
+body:is(.m-full,.m-kmix) #khoBox :is(.lbtn,#khoName){min-height:32px;border-radius:10px}
+body:is(.m-full,.m-kmix) #khoBox #khoSave{background:var(--o);border-color:var(--o);color:var(--on)}
+body:is(.m-full,.m-kmix) #khoBox :is(.lbtn,#khoName):focus-visible{box-shadow:none;outline:2px solid var(--o);outline-offset:2px}
+body:is(.m-full,.m-kmix) #khoBox .lbtn:hover:not(:disabled):not(.kd){border-color:var(--o);filter:brightness(1.1)}
+/* S8.7: hộp «Chọn mẫu» ở cửa sổ chính */
+body:is(.m-full,.m-kmix) .dlist.tplpick button{border-radius:10px;border-width:1px}
+body:is(.m-full,.m-kmix) .dlist.tplpick button:is(:hover,:focus-visible){border-color:var(--s-orange)}

@@ -1,0 +1,32 @@
+/* S8.1: cửa sổ Cài đặt theo kiểu chuẩn S1. Chỉ FULL/SMIX (lớp trên <body> do main/settingsskin.js gắn). */
+/* S8.1a: màu nền, chữ, khung */
+body:is(.m-full,.m-kmix){--cyan:var(--s-orange);--fg:#fff;--txt2:#d6d6e2;--muted:#9fb0bb;--dim:#7d8f9b;--s-tint:#ff8a1f22;--s-warn:#ffcc80;--s-bad:#ff8a80;background:var(--bg);color:var(--fg);font-size:var(--s-font)}
+:root[data-theme=light] body:is(.m-full,.m-kmix){--fg:#101a20;--txt2:#27363f;--muted:#4a5c67;--dim:#5b6c76;--s-tint:#b4570018;--s-warn:#8a5a00;--s-bad:#b3192d;color-scheme:light}
+body:is(.m-full,.m-kmix) :is(#menu,#foot){background:var(--panel)}
+/* S8.1b: nút — phụ, chính (cam), nguy hiểm (đỏ), mục chọn, chip */
+body:is(.m-full,.m-kmix) button:focus-visible{box-shadow:none;outline:2px solid var(--s-orange);outline-offset:2px}
+body:is(.m-full,.m-kmix) :is(.tbtn,.opt,.hkdel){min-height:34px;border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel2);color:var(--fg)}
+body:is(.m-full,.m-kmix) .tbtn{font-weight:600}
+body:is(.m-full,.m-kmix) :is(.tbtn,.opt,.hkdel):hover:not(:disabled){border-color:var(--s-orange);filter:brightness(1.15)}
+body:is(.m-full,.m-kmix) :is(.tbtn,.opt,.hkdel):disabled{opacity:.4;cursor:default}
+body:is(.m-full,.m-kmix) .opt.on{background:var(--s-tint);border-color:var(--s-orange);color:var(--s-orange)}
+body:is(.m-full,.m-kmix) .tbtn.primary{background:var(--s-orange);border-color:var(--s-orange);color:#111}
+:root[data-theme=light] body:is(.m-full,.m-kmix) .tbtn.primary{color:#fff}
+body:is(.m-full,.m-kmix) :is(.tbtn.warn,#pinPane .opt.danger){background:#d6203a;border-color:#d6203a;color:#fff}
+body:is(.m-full,.m-kmix) .mi{border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .mi[aria-selected=true]{background:var(--s-tint);border-color:var(--s-orange);color:var(--s-orange);font-weight:600}
+body:is(.m-full,.m-kmix) .chip{border-radius:999px}
+body:is(.m-full,.m-kmix) .chip.on{background:var(--s-tint);border-color:var(--s-orange);color:var(--s-orange)}
+/* S8.1c: ô nhập, thanh chọn, thẻ, tiêu đề, màu cảnh báo */
+body:is(.m-full,.m-kmix) :is(select,.secname,#secAddName,input:not([type=range],[type=checkbox],[type=radio],[type=color])){min-height:34px;border:1px solid var(--border);border-radius:var(--s-radius);background:var(--panel);color:var(--fg)}
+body:is(.m-full,.m-kmix) :is(select,input):focus-visible{box-shadow:none;border-color:var(--s-orange);outline:2px solid var(--s-orange);outline-offset:2px}
+body:is(.m-full,.m-kmix) :is(select,input):disabled{opacity:.4}
+body:is(.m-full,.m-kmix) :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--s-orange)}
+body:is(.m-full,.m-kmix) :is(.custom,.note,.gpurow,.hkrow,.pinrow,.toprow,.secrow){border-color:var(--border);border-radius:var(--s-radius);background:var(--panel)}
+body:is(.m-full,.m-kmix) .hkkey{border-color:var(--border);background:var(--panel2);color:var(--s-orange)}
+body:is(.m-full,.m-kmix) #pane h1{font-size:var(--s-font-lg);font-weight:700}
+body:is(.m-full,.m-kmix) .hint{font-size:var(--s-font-sm)}
+body:is(.m-full,.m-kmix) :is(.note.warn,.hkrow.bad){border-color:var(--s-warn)}
+body:is(.m-full,.m-kmix) :is(.note.warn,.hkwhy){color:var(--s-warn)}
+body:is(.m-full,.m-kmix) .smsg.bad{color:var(--s-bad)}
+body:is(.m-full,.m-kmix) .recentlist .opt b{color:inherit}

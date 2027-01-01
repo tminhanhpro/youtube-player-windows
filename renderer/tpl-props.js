@@ -18,9 +18,9 @@
     if (!l || l.type !== 'text' || !ALIGNS.some(x => x[0] === a) || (l.align || 'center') === a) return false;
     l.align = a; return true;
   }
-  /** Bật/tắt đậm hoặc nghiêng (chỉ ghi true/false, như dữ liệu mẫu). */
+  /** Bật/tắt đậm, nghiêng hoặc CHỮ HOA (chỉ ghi true/false, như dữ liệu mẫu). */
   function setFlag(l, key, on) {
-    if (!l || l.type !== 'text' || (key !== 'bold' && key !== 'italic')) return false;
+    if (!l || l.type !== 'text' || (key !== 'bold' && key !== 'italic' && key !== 'upper')) return false;
     if ((l[key] === true) === !!on) return false;
     l[key] = !!on; return true;
   }
@@ -35,8 +35,8 @@
   const r2row = el('div', ''); r2row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
   const aBtns = ALIGNS.map(([v, t]) => { const b = el('button', 'lbtn', t); b.type = 'button'; b.dataset.align = v; b.id = 'propAlign-' + v; b.setAttribute('aria-pressed', 'false'); b.title = 'Căn lề ' + t.toLowerCase() + ' trong khung chữ'; return b; });
   const mk = (id, t) => { const lb = el('label', ''); const cb = el('input', ''); cb.type = 'checkbox'; cb.id = id; lb.append(cb, document.createTextNode(' ' + t)); return [lb, cb]; };
-  const [bL, bold] = mk('propBold', 'Đậm'), [iL, ital] = mk('propItalic', 'Nghiêng');
-  r2row.append(...aBtns, bL, iL);
+  const [bL, bold] = mk('propBold', 'Đậm'), [iL, ital] = mk('propItalic', 'Nghiêng'), [uL, upper] = mk('propUpper', 'CHỮ HOA');
+  r2row.append(...aBtns, bL, iL, uL);
   box.append(el('div', 'empty', 'Thuộc tính chữ'), r1, r2row);
   // Phím trong bảng không lọt xuống trình soạn (mũi tên đang chỉnh thanh cỡ không được dời lớp). RIÊNG Ctrl+Z / Ctrl+Y (khi không gõ ô cỡ): gọi thẳng Hoàn tác/Làm lại của trình soạn,
   // vì bộ phím chung của trình soạn bỏ qua mọi ô nhập — vừa bấm Đậm xong mà không hoàn tác được thì khó chịu.
@@ -53,8 +53,8 @@
     const s = Number(l.size) > 0 ? Number(l.size) : 4;
     rng.value = Math.min(20, s); num.value = sizeText(s);
     for (const b of aBtns) b.setAttribute('aria-pressed', String((l.align || 'center') === b.dataset.align));
-    bold.checked = l.bold === true; ital.checked = l.italic === true;
-    const off = !!S.play; for (const x of [rng, num, bold, ital, ...aBtns]) x.disabled = off;
+    bold.checked = l.bold === true; ital.checked = l.italic === true; upper.checked = l.upper === true;
+    const off = !!S.play; for (const x of [rng, num, bold, ital, upper, ...aBtns]) x.disabled = off;
   }
   /** Chạy thử trên bản sao trước: không đổi gì thì không ghi Hoàn tác, không đánh dấu «đã sửa». Trả true nếu có đổi. */
   const change = (label, fn, key) => { const l = sel(); if (!l || S.play) return false; endEdit(true); if (fn(JSON.parse(JSON.stringify(l))) === false) { paint(); return false; } rec(label, key); fn(l); markDirty(); paint(); redraw(); return true; };
@@ -65,6 +65,7 @@
   for (const b of aBtns) b.onclick = () => change('căn lề chữ', l => setAlign(l, b.dataset.align));
   bold.onchange = () => change('chữ đậm', l => setFlag(l, 'bold', bold.checked));
   ital.onchange = () => change('chữ nghiêng', l => setFlag(l, 'italic', ital.checked));
+  upper.onchange = () => change('chữ hoa', l => setFlag(l, 'upper', upper.checked));
   const base = drawTools;
   drawTools = function () { base(); paint(); };
   root.tplPropsUi = { paint };

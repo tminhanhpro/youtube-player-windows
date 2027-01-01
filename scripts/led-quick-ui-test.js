@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // GĐ13.12 — nút QUICK PLAY trong ngăn Bàn LED + mục "Quick Play" trong ⚙ (Chromium thật; main/mixer.js và main/store.js THẬT làm bộ não giả):
 // khoá khi chưa có clip, lên LED theo kiểu/thời gian đã đặt, cùng clip thì khoá, menu ⚙ (đánh dấu, chọn, nhớ, bàn phím), không tràn 4 cỡ, KARAOKE không thấy.
 const path = require('path'), http = require('http'), fs = require('fs'), os = require('os'), assert = require('assert');
@@ -120,7 +121,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.setViewportSize({ width: w, height: h }); await wait(150);
     const m = await page.evaluate(() => { const p = document.getElementById('ledPanel'), q = document.getElementById('ledQuick').getBoundingClientRect(), g = document.getElementById('ledGear').getBoundingClientRect(), t = document.getElementById('ledTbar').getBoundingClientRect(), kids = [...p.children].map(e => e.getBoundingClientRect()); return { sw: p.scrollWidth, cw: p.clientWidth, qw: q.width, gr: g.right, pr: p.getBoundingClientRect().right, tw: t.width, tops: kids.map(k => Math.round(k.top)), docSw: document.documentElement.scrollWidth, vw: innerWidth }; });
     assert.ok(m.sw <= m.cw + 1, `${w}px: panel tràn ngang`); assert.ok(m.docSw <= m.vw + 1, `${w}px: trang cuộn ngang`); assert.ok(new Set(m.tops.map(t => Math.round(t / 40))).size <= 2, `${w}px: nút xuống dòng (${m.tops})`);
-    assert.ok(m.tw >= 90, `${w}px: T-bar còn đủ rộng (${m.tw}px)`); assert.ok(m.gr <= m.pr + 1 && m.pr - m.gr < 40, `${w}px: ⚙ sát mép phải`);
+    const con = await page.evaluate(() => document.body.classList.contains('console'));   // S11.7x: Console dùng T-bar dọc trong cột chuyển cảnh
+    if (!con) assert.ok(m.tw >= 90, `${w}px: T-bar còn đủ rộng (${m.tw}px)`); if (!con) assert.ok(m.gr <= m.pr + 1 && m.pr - m.gr < 40, `${w}px: ⚙ sát mép phải`);
     await page.click('#ledGear'); await wait(60);
     const mr = await page.evaluate(() => { const r = document.getElementById('ledOpts').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight }; });
     assert.ok(mr.l >= 0 && mr.t >= 0 && mr.r <= mr.vw && mr.b <= mr.vh, `${w}px: menu ⚙ tràn ra ngoài (${JSON.stringify(mr)})`);

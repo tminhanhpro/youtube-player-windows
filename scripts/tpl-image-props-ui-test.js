@@ -7,7 +7,7 @@ const path = require('path'), fs = require('fs'), http = require('http'), zlib =
 const { chromium } = require('playwright');
 const { Templates } = require('../main/templates');
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplImgPick'];
+const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplImgPick', 'tplEventGet'];
 function crc32(buf) { let c, crc = 0xffffffff; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xffffffff) >>> 0; }
 function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]), crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); }
 function png(w, h) { const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, 0x66)]), raw = Buffer.concat(Array.from({ length: h }, () => row)); return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); }
@@ -32,13 +32,13 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   await page.exposeFunction('__main', async (m, a) => {
     calls.push(m);
     switch (m) {
-      case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
+      case 'tplEventGet': return {}; case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
       case 'fontList': return []; case 'tplImgPick': return { images: [{ id: ID1, name: 'a' }] };
       default: throw new Error('lệnh không được phép: ' + m);
     }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-  await page.goto(base + '/'); await page.waitForSelector('#layers .item'); await page.waitForTimeout(300);
+  await page.goto(base + '/'); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(300);
   const wait = ms => page.waitForTimeout(ms);
   const dirty = () => page.evaluate(() => S.dirty), undoN = () => page.evaluate(() => S.hist.sizes().undo);
   const visible = sel => page.locator(sel).isVisible();
@@ -53,9 +53,9 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   await page.click('#lImg'); await wait(600);
   const id = await page.evaluate(() => S.sel); const lay = await layer(id); assert.equal(lay.type, 'image');
   assert.equal(await visible('#imgBox'), true, 'chọn lớp ảnh: có bảng'); assert.equal(await visible('#propBox'), false, 'không lẫn với bảng chữ');
-  await page.locator('#layers .item[data-id="' + info.t + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), false, 'chọn chữ: ẩn');
-  if (info.s) { await page.locator('#layers .item[data-id="' + info.s + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), false, 'chọn hình: ẩn'); }
-  await page.locator('#layers .item[data-id="' + id + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), true, 'chọn lại ảnh: hiện');
+  await page.locator('#lbox .item[data-id="' + info.t + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), false, 'chọn chữ: ẩn');
+  if (info.s) { await page.locator('#lbox .item[data-id="' + info.s + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), false, 'chọn hình: ẩn'); }
+  await page.locator('#lbox .item[data-id="' + id + '"]').click(); await wait(80); assert.equal(await visible('#imgBox'), true, 'chọn lại ảnh: hiện');
   console.log('1) hiện/ẩn bảng theo lớp đang chọn: đạt');
 
   // 2) giá trị khớp lớp mới thêm

@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // GĐ13.15 — test NỐI CẢ CHUỖI Stinger bằng Chromium thật: bấm ở ngăn "Bàn LED" (dashboard, FULL) → main/mixer.js + main/store.js THẬT (Quick Play → resolveQuick → take kiểu stinger)
 // → cửa sổ TV thật (tv.html + ledout.js) phát video stinger giả ngắn (≈1,2 giây, phục vụ qua HTTP có Range như proxy cục bộ).
 // 13.14 đã kiểm từng đoạn riêng (tv.html nhận lệnh; giao diện ⚙). Bài này kiểm ĐOẠN NỐI và các tình huống thật khi vận hành:
@@ -7,6 +8,7 @@
 //  - cutMs dài hơn video: đổi hình khi video hết, không chờ tới cutMs; ô trống/file mất -> Fade, không có stinger; cùng clip -> nút khoá;
 //  - bài karaoke mới giữa lúc stinger -> về Karaoke, stinger tắt, không đổi hình thừa; cửa sổ TV mở giữa lúc stinger -> đúng clip, không stinger dở;
 //  - lệnh phát đi không chứa đường dẫn máy; kiểu chuyển cảnh mặc định không bị đổi; karaoke (cùng <video>) và trình phát không bị đụng (R11).
+require('./_them-menu');
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Mixer, normClip } = require('../main/mixer'); const { Store, Settings } = require('../main/store');

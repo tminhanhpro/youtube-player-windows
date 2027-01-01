@@ -1,0 +1,308 @@
+{
+ "A": {
+  "diem": 20,
+  "vung": [
+   [
+    "Thanh tiêu đề",
+    "#titleBar",
+    0,
+    0,
+    1920,
+    40
+   ],
+   [
+    "Thanh nút trên",
+    "header.top",
+    0,
+    40,
+    1920,
+    70
+   ],
+   [
+    "Card Tìm bài",
+    "#cardSearch>.sbar, #cardSearch .cbody>.results",
+    10,
+    120,
+    392,
+    505
+   ],
+   [
+    "Card Preview",
+    "#ledPrev",
+    413,
+    120,
+    695,
+    505
+   ],
+   [
+    "Cột chuyển cảnh",
+    "#transCol",
+    1120,
+    120,
+    118,
+    505
+   ],
+   [
+    "Card Program",
+    "aside.right",
+    1250,
+    120,
+    658,
+    505
+   ],
+   [
+    "Card Playlist",
+    "#cardSearch .cbody>.queue",
+    10,
+    637,
+    392,
+    373
+   ],
+   [
+    "Khu pad",
+    "#clipBox",
+    413,
+    637,
+    1347,
+    373
+   ],
+   [
+    "Master",
+    "#masterPop.docked",
+    1770,
+    630,
+    140,
+    380
+   ]
+  ]
+ },
+ "B": {
+  "diem": 10,
+  "muc": [
+   {
+    "ten": "Hot",
+    "sel": "header.top button",
+    "chu": "Hot"
+   },
+   {
+    "ten": "LED FX",
+    "sel": "header.top button",
+    "chu": "LED FX"
+   },
+   {
+    "ten": "Map LED",
+    "sel": "header.top button",
+    "chu": "Map LED"
+   },
+   {
+    "ten": "Template",
+    "sel": "header.top button",
+    "chu": "Template"
+   },
+   {
+    "ten": "Tự chạy",
+    "sel": "header.top button",
+    "chu": "Tự chạy"
+   },
+   {
+    "ten": "Phát trực tiếp",
+    "sel": "header.top button",
+    "chu": "Phát trực tiếp"
+   },
+   {
+    "ten": "Ghi",
+    "sel": "header.top button",
+    "chu": "Ghi"
+   },
+   {
+    "ten": "Replay",
+    "sel": "header.top button",
+    "chu": "Replay"
+   },
+   {
+    "ten": "Mở LED",
+    "sel": "header.top button",
+    "chu": "Mở LED"
+   },
+   {
+    "ten": "TV 2",
+    "sel": "header.top button",
+    "chu": "TV 2"
+   },
+   {
+    "ten": "Màn chờ",
+    "sel": "header.top button",
+    "chu": "Màn chờ"
+   },
+   {
+    "ten": "Long View",
+    "sel": "header.top button",
+    "chu": "Long View"
+   },
+   {
+    "ten": "Tắt LED",
+    "sel": "header.top button",
+    "chu": "Tắt LED"
+   },
+   {
+    "ten": "Chat",
+    "sel": "header.top button",
+    "chu": "Chat"
+   },
+   {
+    "ten": "Thêm",
+    "sel": "header.top button",
+    "chu": "Thêm"
+   }
+  ]
+ },
+ "C": {
+  "diem": 17,
+  "muc": [
+   {
+    "ten": "Preview",
+    "sel": "#ledPrev"
+   },
+   {
+    "ten": "Program",
+    "sel": "#vbox"
+   },
+   {
+    "ten": "Fullscreen",
+    "sel": "#transCol .tcFull"
+   },
+   {
+    "ten": "Quick Play",
+    "sel": "#ledQuick"
+   },
+   {
+    "ten": "Cut",
+    "sel": "#ledCut"
+   },
+   {
+    "ten": "Fade",
+    "sel": "#transCol .tcFx[data-fx=fade], #ledFade"
+   },
+   {
+    "ten": "Merge",
+    "sel": "#transCol .tcFx",
+    "chu": "Merge"
+   },
+   {
+    "ten": "Wipe",
+    "sel": "#transCol .tcFx",
+    "chu": "Wipe"
+   },
+   {
+    "ten": "CubeZoom",
+    "sel": "#transCol .tcFx",
+    "chu": "CubeZoom"
+   },
+   {
+    "ten": "FTB",
+    "sel": "#ledFtb"
+   },
+   {
+    "ten": "Cần T-bar",
+    "sel": "#transCol #ledTbar, #transCol input[type=range]"
+   },
+   {
+    "ten": "Master",
+    "sel": "#masterPop.docked input[type=range]"
+   }
+  ]
+ },
+ "D": {
+  "diem": 12,
+  "muc": [
+   {
+    "ten": "16 ô pad",
+    "sel": "#clipBox [data-slot=\"15\"]"
+   },
+   {
+    "ten": "Tab pad",
+    "sel": "#clipBox [role=tab]"
+   },
+   {
+    "ten": "Ô trống/ô có clip",
+    "tay": true
+   },
+   {
+    "ten": "Nút nhỏ 1–4, GO, Cut",
+    "tay": true
+   },
+   {
+    "ten": "Viền trạng thái",
+    "tay": true
+   }
+  ]
+ },
+ "E": {
+  "diem": 8,
+  "muc": [
+   {
+    "ten": "Tab Chung",
+    "sel": ".clipsrc [data-tab=chung]"
+   },
+   {
+    "ten": "Tab Màu sắc",
+    "sel": ".clipsrc [data-tab=mau]"
+   },
+   {
+    "ten": "Tab Vị trí & cắt",
+    "sel": ".clipsrc [data-tab=vt]"
+   },
+   {
+    "ten": "Tab Tách phông",
+    "sel": ".clipsrc [data-tab=key]"
+   }
+  ]
+ },
+ "F": {
+  "diem": 5,
+  "muc": [
+   {
+    "ten": "Popover Thể loại",
+    "tay": true
+   },
+   {
+    "ten": "Popover LED FX",
+    "tay": true
+   },
+   {
+    "ten": "Popover Map LED",
+    "tay": true
+   }
+  ]
+ },
+ "G": {
+  "diem": 5,
+  "muc": [
+   {
+    "ten": "Trình soạn Template 3 cột",
+    "tay": true
+   }
+  ]
+ },
+ "H": {
+  "diem": 5,
+  "muc": [
+   {
+    "ten": "Màu",
+    "tay": true
+   },
+   {
+    "ten": "Bo góc",
+    "tay": true
+   },
+   {
+    "ten": "Cỡ chữ",
+    "tay": true
+   },
+   {
+    "ten": "Khoảng cách",
+    "tay": true
+   }
+  ]
+ }
+}

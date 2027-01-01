@@ -26,7 +26,7 @@ const GROUPS = [
 const KEYS = GROUPS.reduce((a, g) => a.concat(g.keys), []);
 /** Dữ liệu và thiết lập KHÔNG BAO GIỜ bị Về mặc định đụng tới (test kiểm: không khoá nào ở đây nằm trong KEYS). */
 const KEPT = ['decks', 'clips', 'tplUser', 'tplEvent', 'kmix', 'ledMaps', 'outputs', 'queue', 'sung', 'favs', 'cats2', 'localFiles', 'localFolders', 'mediaLib', 'welcomeTemplates', 'standbyTpl', 'standbyKho', 'bgFile',
-  'token', 'pins', 'remote', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput', 'outputDisplay', 'tvFullscreen', 'statusBar', 'sectionsConf', 'uiUsage', 'uiLayout', 'uiTopbar', 'onboarding', 'hotkeys', 'hotkeysGlobal', 'gpuPref'];
+  'token', 'pins', 'remote', 'uiMode', 'longViewWarn', 'autoRun', 'rec', 'live', 'replayBufSec', 'replayRate', 'ledDrawerOpen', 'projectRecent', 'theme', 'dlDir', 'dlMode', 'searchMaxMin', 'searchStrict', 'backend', 'maxHeight', 'tvOutput', 'outputDisplay', 'tvFullscreen', 'statusBar', 'sectionsConf', 'uiUsage', 'uiLayout', 'uiTopbar', 'karLayout', 'onboarding', 'hotkeys', 'hotkeysGlobal', 'gpuPref'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
 /** Các khoá trong KEYS đang được đặt tay (khác undefined) với giá trị thô hiện có. */

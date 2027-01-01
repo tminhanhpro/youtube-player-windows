@@ -88,19 +88,32 @@
     cover.append(bgLayer, bgScrim, coverNote, coverTitle);
     box.appendChild(cover); box.appendChild(video); box.appendChild(frame); box.appendChild(audio); box.appendChild(scr);
 
-    let mode = 'none', key = '', vol = 100, muted = false, hasAudio = false, started = false, wantPaused = false;
+    let mode = 'none', key = '', vol = 100, muted = false, held = false, hasAudio = false, started = false, wantPaused = false;
     let startMs = 0, posTimer = null, frameReady = false, pending = null;
     let outWatch = null;   // U13.1b: bộ canh điểm ra của bài trong máy có cắt đoạn (renderer/trimout.js)
     // Âm lượng "mềm" nhân thêm vào âm lượng chính: MC nói (hạ nhạc), fade vào/ra. 0..1, chuyển mượt bằng rampGain.
+    let norm = 1, normT = null;   // T6.3: «Cân độ to» — hệ số riêng của bài (0–1), độc lập với MC nói / fade
     let gain = 1, gainWant = 1, rampT = null, pendingFadeIn = 0, lastFrameVol = -1;
 
     const fire = (kind, a, b) => { if (key) onEvent(kind, key, a, b); };
     const master = () => (hasAudio ? audio : video);
-    const effVol = () => (muted ? 0 : Math.min(1, Math.max(0, vol / 100 * gain)));
+    const effVol = () => (muted || held ? 0 : Math.min(1, Math.max(0, vol / 100 * gain * (mode === 'iframe' ? 1 : norm))));
+    const normOf = v => (typeof v === 'number' && v >= 0 && v <= 1 ? v : 1);
+    /** Đổi hệ số cân độ to êm trong `ms` (đo xong giữa bài, hoặc bật/tắt công tắc). */
+    function rampNorm(to, ms) {
+      clearInterval(normT); normT = null;
+      if (!(ms > 0) || Math.abs(to - norm) < 0.001) { norm = to; applyVol(); return; }
+      const from = norm, t0 = performance.now();
+      normT = setInterval(() => {
+        const p = Math.min(1, (performance.now() - t0) / ms);
+        norm = from + (to - from) * p; applyVol();
+        if (p >= 1) { clearInterval(normT); normT = null; }
+      }, 40);
+    }
     function applyVol() {
       const v = effVol();
       if (hasAudio) { audio.volume = v; video.muted = true; }
-      else { video.volume = v; video.muted = muted; }
+      else { video.volume = v; video.muted = muted || held; }
       if (mode === 'iframe') {
         const fv = Math.round(v * 100);
         if (fv !== lastFrameVol) { lastFrameVol = fv; toFrame({ fn: 'volume', v: fv }); }
@@ -241,6 +254,7 @@
           case 'load': {
             stopAll();
             key = c.key; vol = c.volume == null ? vol : c.volume; wantPaused = !!c.paused; startMs = c.startMs || 0;
+            clearInterval(normT); normT = null; norm = normOf(c.norm);
             // gain: hệ số đích (đang MC nói thì < 1); fadeInMs > 0 thì bắt đầu từ im lặng và nhích dần lên khi bài thực sự phát
             gainWant = c.gain == null ? 1 : c.gain;
             pendingFadeIn = c.fadeInMs > 0 ? c.fadeInMs : 0;
@@ -292,6 +306,9 @@
           case 'volume':
             vol = c.v; lastFrameVol = -1; applyVol();
             break;
+          case 'norm':   // T6.3
+            if (c.key === key) rampNorm(normOf(c.v), c.ms || 0);
+            break;
           case 'gain':
             // Bài mới nạp đang chờ fade in: chỉ đổi mức đích, khi bài phát sẽ nhích lên đúng mức đó
             if (pendingFadeIn > 0 && c.from == null) { gainWant = c.target; break; }
@@ -318,6 +335,8 @@
           default: break;
         }
       },
+      /** T1: giữ im lặng khi mất loa (độc lập với setMuted). */
+      setHold(on) { held = !!on; applyVol(); },
       setMuted(on) {
         muted = !!on; applyVol();
         toFrame({ fn: 'mute', on: muted });

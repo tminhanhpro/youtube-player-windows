@@ -205,6 +205,9 @@ function prepClip(c, deps) {
   return normClip({ ...n, kind, url: deps.urlFor(f, kind) });
 }
 
+/** S4.4b: clip lên sóng lại thì chạy, không mang theo cờ «Tạm dừng» (bản sao, không đụng clip đang soi trước). */
+const unheld = c => { if (!c || !c.held) return c; const o = { ...c }; delete o.held; return o; };
+
 class Mixer {
   /** emit(cmd): gọi mỗi khi có lệnh cần gửi tới cửa sổ. now(): đồng hồ (tiêm vào để test). */
   constructor(emit, now) {
@@ -253,6 +256,18 @@ class Mixer {
     return c;
   }
 
+  /** S4.4b: tạm dừng / chạy tiếp một clip đang ở Program hoặc Preview. Clip không ở đâu cả -> null, không phát lệnh. Không đụng nhạc (R11). */
+  holdClip(id, on) {
+    const hit = x => !!x && x.id === id;
+    const live = this.onAir === 'CLIP' && hit(this.programClip);
+    if (!live && !hit(this.previewClip)) return null;
+    const set = x => { const o = { ...x }; if (on) o.held = true; else delete o.held; return o; };
+    if (live) this.programClip = set(this.programClip);
+    else this.previewClip = set(this.previewClip);   // đang lên sóng thì chỉ dừng Program, Preview giữ nguyên
+    this.emit({ type: 'hold', id, on: !!on, target: live ? 'program' : 'preview' });
+    return { id, on: !!on };
+  }
+
   _go(c, trans) {
     this.tb = null;   // mọi lần lên sóng/về Karaoke đều kết thúc T-bar đang dở (cửa sổ cũng tự huỷ khi nhận lệnh này)
     this.onAir = 'CLIP';
@@ -262,7 +277,7 @@ class Mixer {
 
   /** Đưa clip lên LED bằng chuyển cảnh. Không truyền clip thì lấy clip đang soi trước. Không có clip nào -> null. */
   take(clip, trans, opts) {
-    const c = clip == null ? this.previewClip : normClip(clip);
+    const c = unheld(clip == null ? this.previewClip : normClip(clip));
     if (!c) return null;
     const t = (opts && opts.stinger ? normTransS : normTrans)(trans == null ? this.trans : trans);   // stinger chỉ qua đường Quick Play do main dựng; từ giao diện gửi lên thì thành fade
     this._go(c, t);
@@ -272,7 +287,7 @@ class Mixer {
 
   /** Cắt thẳng (không hiệu ứng). */
   cut(clip) {
-    const c = clip == null ? this.previewClip : normClip(clip);
+    const c = unheld(clip == null ? this.previewClip : normClip(clip));
     if (!c) return null;
     this._go(c, null);
     this.emit(this._withWarm({ type: 'cut', clip: c }, c, false));
@@ -284,7 +299,7 @@ class Mixer {
    * Clip đã đang lên sóng, chưa có clip -> null, không phát lệnh. Kiểu cut đi đường `cut` (lệnh 'cut'), còn lại đi đường `take`. Không đụng nhạc (R11).
    */
   quickPlay(clip, fx, sec, stFn, slot) {
-    const c = clip == null ? this.previewClip : normClip(clip);
+    const c = unheld(clip == null ? this.previewClip : normClip(clip));
     if (!c) return null;
     if (this.onAir === 'CLIP' && this.programClip && this.programClip.id === c.id) return null;
     const t = resolveQuick(fx, sec, this.trans, stFn, slot);
@@ -320,7 +335,7 @@ class Mixer {
     if (this.tb) c = this.tb.clip;
     else {
       if (p <= 0) return null;
-      c = clip == null ? this.previewClip : normClip(clip);
+      c = unheld(clip == null ? this.previewClip : normClip(clip));
       if (!c) return null;
       if (this.onAir === 'CLIP' && this.programClip && this.programClip.id === c.id) return null;
       const t0 = slotTrans(slot) || normTrans(this.trans);   // 13.16: ô T-Bar đang chọn (nếu main truyền) thay cho kiểu của nút FADE; chốt ở lần kéo đầu
@@ -382,4 +397,7 @@ class Mixer {
   }
 }
 
-module.exports = { Mixer, MAX_WARM, normTrans, normStingerTrans, slotTrans, resolveQuick, normClip, prepClip, tplClip, fxClip, camClip, colorClip, TPL_MAX_JSON, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };
+/** Clip mixer `mc` có phải clip `c` của lưới không (cùng luật với clipIsClip ở renderer/dashboard.js). */
+const sameGridClip = (c, mc) => !!c && !!mc && typeof mc.id === 'string' && (c.type === 'tpl' ? mc.id.startsWith('tpl:' + c.tplId + ':') : c.type === 'fx' ? mc.id.startsWith('fx:' + c.id + ':') : c.type === 'color' ? mc.id.startsWith('col:' + c.id + ':') : mc.id === c.id);
+
+module.exports = { sameGridClip, Mixer, MAX_WARM, normTrans, normStingerTrans, slotTrans, resolveQuick, normClip, prepClip, tplClip, fxClip, camClip, colorClip, TPL_MAX_JSON, TRANS_TYPES, WIPE_DIRS, DEFAULT_TRANS, DEFAULT_FTB_MS };

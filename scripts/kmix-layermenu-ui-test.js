@@ -165,7 +165,7 @@ const { createKmixClock } = require('../main/kmixclock');
   assert.equal(await hdr(0).locator('.sm.gear').evaluate(e => e === document.activeElement), true, 'Escape trả con trỏ về nút ⚙');
   // U6.7: «Mapping layer này…» mở thẳng hộp Mapping của đúng lớp (không còn mở ⚙); ⚙ vẫn mở được riêng
   await rclick(0); await pick('lmMap'); await idle(page);
-  assert.equal(mapOpened.length, 1, 'Mapping layer này… gọi layerMapOpen một lần'); assert.equal(mapOpened[0], km.get().layers[0].id, 'đúng lớp được bấm'); assert.equal(await page.$eval('#lpWrap', e => e.hidden), true, 'không mở ⚙ của lớp nữa');
+  assert.equal(mapOpened.length, 1, 'Mapping layer này… gọi layerMapOpen một lần'); assert.equal(mapOpened[0], km.get().layers.at(-1).id, 'đúng lớp được bấm'); assert.equal(await page.$eval('#lpWrap', e => e.hidden), true, 'không mở ⚙ của lớp nữa');
   await page.click('#bMapOpen'); await idle(page); assert.equal(mapOpened.length, 2, 'nút ▭ Mapping trên thanh SMIX gọi layerMapOpen'); assert.ok(km.get().layers.some(l => l.id === mapOpened[1]), 'mở đúng một lớp có thật');
   await hdr(0).locator('.sm.gear').click(); assert.equal(await page.$eval('#lpWrap', e => e.hidden), false, '⚙ của lớp vẫn mở được'); await page.keyboard.press('Escape');
 

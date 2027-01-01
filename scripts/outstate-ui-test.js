@@ -1,8 +1,10 @@
 'use strict';
 // UX.3 (Chromium thật) — chip trạng thái đầu ra (CHƯA XUẤT / ĐANG XUẤT / MÀN CHỜ / BLACKOUT / KARAOKE), dải «Đang lên LED / Tiếp theo»,
 // ô clip: LIVE (đỏ) · PREVIEW (xanh) · TIẾP (vàng); KARAOKE không đổi (R1); không tràn ngang; chữ ≥ 14 px.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 const CLIP = (id, name, extra) => Object.assign({ id, name, type: 'local', file: 'C:\\v\\' + id + '.mp4', missing: false, loop: true, audio: false }, extra || {});
 const CLIPS = { tabs: [{ id: 'tab1', name: 'Cưới', color: '#e53935', count: 4, missingCount: 0, slots: [CLIP('kclip1', 'Hoa hồng rơi'), CLIP('kclip2', 'Nền sao'), CLIP('kclip3', 'Pháo hoa'), CLIP('kclip4', 'Trái tim'), null, null, null, null, null, null, null, null] }], max: { tabs: 8, slots: 12 } };
 const OUT = on => ({ displays: [{ id: 1, n: 1, label: 'Màn 1', pw: 1920, ph: 1080, host: true, primary: true }, { id: 2, n: 2, label: 'Màn 2 · HDMI', pw: 1920, ph: 1080, host: false, primary: false }], mode: 'AUTO', fullscreen: false, pickId: null, lost: false, target: { n: 2, label: 'Màn 2 · HDMI', pw: 1920, ph: 1080 },

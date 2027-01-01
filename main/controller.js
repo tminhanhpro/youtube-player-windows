@@ -8,7 +8,9 @@ const { ApiError, thumb, ID_RE } = require('./util');
 const resolver = require('./resolver');
 const searchSvc = require('./search');
 const localfiles = require('./localfiles');
+const { freeMsg } = require('./licensegate');
 const { SungList } = require('./sung');   // U13.2: danh sách «Đã hát»
+const trackmeta = require('./trackmeta');
 const cliptrim = require('./cliptrim');   // U13.1: điểm vào/ra (giây) dùng chung với clip; ở đây áp cho bài nhạc/video trong máy của hàng đợi
 
 const S = { IDLE: 'IDLE', RESOLVING: 'RESOLVING', PLAYING: 'PLAYING', PAUSED: 'PAUSED', ERROR: 'ERROR' };
@@ -19,6 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DUCK_DOWN_MS = 300, DUCK_UP_MS = 800;
 const SFX_DUCK_WATCHDOG_MS = 180000; // phòng cửa sổ phát bị đóng đột ngột lúc hiệu ứng đang chạy: tự trả nhạc sau 3 phút
 // Nút giữ (phím M / nhấn giữ trên điện thoại) mà quên nhả thì tự trả nhạc sau chừng này; bên giữ gửi lại tín hiệu mỗi ~12 giây
+const UNDO_MS = 10000;   // T4: thời gian còn hoàn tác được sau khi xoá khỏi hàng đợi
 const DUCK_WATCHDOG_MS = 45000;
 const lockedError = () => new ApiError(423, 'LOCKED', 'Âm lượng đang khoá');
 
@@ -27,7 +30,8 @@ function newItem(o) {
     itemId: crypto.randomUUID(), videoId: o.videoId, title: o.title, channel: o.channel || '',
     durationSec: o.durationSec | 0, addedBy: o.addedBy || null, addedAt: Date.now(),
     status: 'PENDING', source: o.source || 'USER', local: o.local || null, // local = đường dẫn file trong máy
-    trim: o.local ? trimOf(o.trim) : null   // U13.1: { in?, out? } giây, chỉ bài trong máy; null = phát cả bài
+    trim: o.local ? trimOf(o.trim) : null,   // U13.1: { in?, out? } giây, chỉ bài trong máy; null = phát cả bài
+    ...(o.local ? trackmeta.of(o) : {})   // T7: vol, note — chỉ khi khác mặc định
   };
 }
 /** U13.1: chuẩn hoá điểm vào/ra của bài trong máy -> { in?, out? } (chỉ khoá khác 0) hoặc null (phát cả bài). `duration` (giây) nếu đã biết. */
@@ -45,6 +49,7 @@ function itemJson(it) {
     itemId: it.itemId, videoId: it.videoId, title: it.title, channel: it.channel,
     thumbnailUrl: it.local ? '' : thumb(it.videoId), local: !!it.local, durationSec: it.durationSec, addedBy: it.addedBy,
     addedAtEpochMs: it.addedAt, status: it.status, source: it.source,
+    ...(it.local ? trackmeta.of(it) : {}),   // T7
     ...(it.local && it.trim ? { trim: { ...it.trim } } : {})   // U13.1: chỉ khi có cắt đoạn (R2: không đổi dữ liệu cũ)
   };
 }
@@ -68,15 +73,22 @@ class Controller extends EventEmitter {
     this.current = null;
     this.state = S.IDLE;
     this.queueVersion = 0;
+    this.queueLimit = () => Infinity;   // K10: main.js gắn giới hạn bản Free (licensegate)
+    this.cheerLimit = () => Infinity;   // K11: main.js gắn giới hạn bản Free
     this.volume = 100;
     this.seq = 0;
     this.karaoke = false;
     this.searchCtx = null;     // { q, karaoke, filters } của lần tìm đang xem (xem searchBegin)
     this.searchFilters = [];   // chip lọc Karaoke đang bật (id trong search.FILTER_CHIPS, tối đa 3). Không lưu qua lần mở app, giống nút Karaoke.
     this.repeat = false;
+    this.repeatList = false;   // S3.5b: hát hết bài thì đưa bài đó về cuối hàng đợi (không lưu qua lần mở app, như «Lặp bài»)
+    this.stopAtEnd = false;    // T3: «Hết bài: Dừng» (không lưu qua lần mở app)
+    this.holdNext = false;     // T3: vừa dừng ở cuối bài, chờ người bấm
+    this.history = [];         // S3.7b: bài người dùng vừa rời (cho nút ⏮), chỉ trong phiên chạy
     this.favVersion = 0;
     this.dlVer = 0;          // tăng mỗi khi danh sách bài đã tải đổi: giao diện thấy số này đổi thì lấy lại danh sách mã
     // âm lượng "mềm" (nhân thêm vào âm lượng chính): MC nói + fade out
+    this.outputBlocked = false; this.softResume = false;   // T1: mất loa ra
     this.duck = false; this.duckWd = null;
     this.sfxDuck = false; this.sfxDuckWd = null; // hạ nhạc tự động khi hiệu ứng âm thanh riêng đang phát (độc lập với nút MC)
     this.fading = false; this.fadedOut = false; this.fadeTimer = null;
@@ -179,7 +191,22 @@ class Controller extends EventEmitter {
     }
     return this.searchFilters.slice();
   }
-  react(id) { this.emit('reaction', id); }
+  /** K11: số lượt đã gửi hôm nay. Lùi ngày máy không làm đếm lại (chỉ sang ngày MỚI HƠN mới về 0). */
+  cheerToday(now = new Date()) {
+    const d = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const c = this.store.get('cheerCount', null);
+    return c && typeof c.d === 'string' && c.d >= d ? { d: c.d, n: c.n | 0 } : { d, n: 0 };
+  }
+  /** Lượt cổ vũ còn lại hôm nay; null = không giới hạn. */
+  cheerLeft(now) { const max = this.cheerLimit(); return max === Infinity ? null : Math.max(0, max - this.cheerToday(now).n); }
+  /** Gửi một hiệu ứng cổ vũ (cả nút trên máy tính và điện thoại đi qua đây). false = bản Free đã hết lượt hôm nay. */
+  react(id, now) {
+    const left = this.cheerLeft(now);
+    if (left === 0) { this.emit('limit', 'cheerPerDay'); return false; }
+    if (left !== null) { const c = this.cheerToday(now); this.store.set('cheerCount', { d: c.d, n: c.n + 1 }); this.publish(); }
+    this.emit('reaction', id);
+    return true;
+  }
   // hiệu ứng âm thanh riêng: remote/máy tính gọi, main.js lắng nghe rồi phát
   sfx(id) { this.emit('sfx', String(id)); }
   sfxStop() { this.emit('sfx-stop'); }
@@ -204,14 +231,14 @@ class Controller extends EventEmitter {
     const idle = !this.current || this.current.source === 'SEED';
     try {
       if (idle) {
-        this.add(videoId, title, channel, durationSec, 'TV', 'next', true);
+        this.add(videoId, title, channel, durationSec, 'TV', 'next', true, null, true);
         if (this.current && this.current.videoId !== videoId) this.skip();
         return 0;
       }
       this.add(videoId, title, channel, durationSec, 'TV', priority ? 'next' : 'end', false);
       return 1;
     } catch (e) {
-      if (e.code === 'QUEUE_FULL') return 3;
+      if (e.code === 'QUEUE_FULL' || e.code === 'FREE_QUEUE_LIMIT') return 3;
       return 2;
     }
   }
@@ -222,14 +249,14 @@ class Controller extends EventEmitter {
     const idle = !this.current || this.current.source === 'SEED';
     try {
       if (idle) {
-        this.add(id, title, '', 0, 'TV', 'next', true, filePath);
+        this.add(id, title, '', 0, 'TV', 'next', true, filePath, true);
         if (this.current && this.current.videoId !== id) this.skip();
         return 0;
       }
       this.add(id, title, 'Trong máy', 0, 'TV', priority ? 'next' : 'end', false, filePath);
       return 1;
     } catch (e) {
-      if (e.code === 'QUEUE_FULL') return 3;
+      if (e.code === 'QUEUE_FULL' || e.code === 'FREE_QUEUE_LIMIT') return 3;
       return 2;
     }
   }
@@ -239,7 +266,7 @@ class Controller extends EventEmitter {
     if (this.current && this.current.videoId === id) { this.replayCurrent(); return 0; }
     const dup = this.queue.find(i => i.videoId === id);
     if (dup) { this.playNow(dup.itemId); return 0; }
-    try { this.add(id, localfiles.titleOf(filePath), 'Trong máy', 0, 'TV', 'next', true, filePath); } catch (e) { return 3; }
+    try { this.add(id, localfiles.titleOf(filePath), 'Trong máy', 0, 'TV', 'next', true, filePath, true); } catch (e) { return 3; }
     if (this.current && this.current.videoId !== id) this.skip();
     return 0;
   }
@@ -250,14 +277,19 @@ class Controller extends EventEmitter {
     if (this.current && this.current.videoId === videoId) { this.replayCurrent(); return 0; }
     const dup = this.queue.find(i => i.videoId === videoId);
     if (dup) { this.playNow(dup.itemId); return 0; }
-    try { this.add(videoId, title, channel, durationSec | 0, 'TV', 'next', true); } catch (e) { return 3; }
+    try { this.add(videoId, title, channel, durationSec | 0, 'TV', 'next', true, null, true); } catch (e) { return 3; }
     if (this.current && this.current.videoId !== videoId) this.skip();
     return 0;
   }
 
-  add(videoId, title, channel, durationSec, addedBy, position, force, local) {
+  /** K10: đã đủ số bài chờ của bản Free chưa (bài được phát ngay thì không tính là chờ). */
+  freeQueueFull() { return (!!this.current || this.holdNext) && !this.halted && this.queue.length >= this.queueLimit(); }
+
+  /** playsNow = bài này được chuyển sang phát ngay (không phải chờ). Lặp danh sách và nút ⏮ không đi qua đây nên không bị chặn. */
+  add(videoId, title, channel, durationSec, addedBy, position, force, local, playsNow) {
     if (this.queue.length >= 200) throw new ApiError(409, 'QUEUE_FULL', 'Queue is full');
     if (!force && this.queue.some(i => i.videoId === videoId)) throw new ApiError(409, 'DUPLICATE_PENDING', 'Already in queue');
+    if (!playsNow && this.freeQueueFull()) { this.emit('limit', 'queue'); throw new ApiError(409, 'FREE_QUEUE_LIMIT', freeMsg('queue')); }
     const noTitle = !title || !String(title).trim();
     const item = newItem({
       videoId, title: noTitle ? 'YouTube · ' + videoId : String(title).slice(0, 500),
@@ -267,7 +299,7 @@ class Controller extends EventEmitter {
     const wasHalted = this.halted;
     if (wasHalted) { this.halted = false; this.consecutiveFails = 0; }
     this.bump();
-    if (!this.current || wasHalted) this.startNext();
+    if ((!this.current && (!this.holdNext || playsNow)) || wasHalted) this.startNext();
     if (noTitle) {
       resolver.meta(videoId).then(m => {
         if (m && m.title) { item.title = m.title; item.channel = m.channel; item.durationSec = m.durationSec; this.bump(); }
@@ -283,8 +315,29 @@ class Controller extends EventEmitter {
   }
   remove(itemId) {
     if (this.current && this.current.itemId === itemId) { this.skip(); return; }
-    this.queue.splice(this.findQ(itemId), 1);
+    const index = this.findQ(itemId);
+    const [item] = this.queue.splice(index, 1);
+    this.rememberRemoved(item, index);
     this.bump();
+  }
+  /** T4: giữ các bài vừa xoá khỏi hàng đợi trong 10 giây để «Hoàn tác». */
+  rememberRemoved(item, index) {
+    const now = Date.now();
+    this.removed = (this.removed || []).filter(r => now - r.at <= UNDO_MS);
+    this.removed.push({ item, index, at: now });
+  }
+  /** Trả bài vừa xoá về đúng chỗ, không tự phát. 'ok' | 'expired' | 'dup' (bài đã có lại) | 'full'. */
+  undoRemove(itemId) {
+    const list = this.removed || [], i = list.findIndex(r => r.item.itemId === itemId);
+    if (i < 0) return 'expired';
+    const { item, index, at } = list[i];
+    if (Date.now() - at > UNDO_MS) { list.splice(i, 1); return 'expired'; }
+    if ((this.current && this.current.videoId === item.videoId) || this.queue.some(x => x.videoId === item.videoId)) { list.splice(i, 1); return 'dup'; }
+    if (this.queue.length >= 200 || this.freeQueueFull()) return 'full';
+    list.splice(i, 1);
+    this.queue.splice(Math.min(index, this.queue.length), 0, item);
+    this.bump();
+    return 'ok';
   }
   prioritize(itemId) {
     const it = this.queue.splice(this.findQ(itemId), 1)[0];
@@ -299,17 +352,60 @@ class Controller extends EventEmitter {
   playNow(itemId) {
     const it = this.queue.splice(this.findQ(itemId), 1)[0];
     if (this.current) this.current.status = 'DONE';
+    this.remember(this.current);
     this.halted = false; this.consecutiveFails = 0;
     this.queueVersion++;
     this.persist();
     this.playItem(it, 0);
   }
   skip() { this.halted = false; this.consecutiveFails = 0; this.startNext(); }
+  remember(it) { if (it && it.source === 'USER') { this.history.push(it); if (this.history.length > 30) this.history.shift(); } }
+  /** S3.7b ⏮: đã hát quá 5 giây (hoặc không có bài trước) thì về đầu bài; không thì quay lại bài trước, bài đang hát xuống đầu hàng đợi. */
+  previous() {
+    const cur = this.current;
+    if (!this.history.length || (cur && this.pos > trimInMs(cur) + 5000)) { if (cur) this.restart(); return false; }
+    const copy = x => newItem({ videoId: x.videoId, title: x.title, channel: x.channel, durationSec: x.durationSec, addedBy: x.addedBy, source: x.source, local: x.local, trim: x.trim, vol: x.vol, note: x.note });
+    const it = copy(this.history.pop());
+    if (cur) this.queue.unshift(copy(cur));
+    this.halted = false; this.consecutiveFails = 0;
+    this.queueVersion++;
+    this.persist();
+    this.playItem(it, 0);
+    return true;
+  }
+  /** S3.7b ■: dừng và về đầu bài (không bỏ bài). */
+  halt() { if (!this.current) return; this.pause(); this.restart(); }
   pause() { this.userPaused = true; this.applyPause(); this.fadeCancel(0); }
-  resume() { this.userPaused = false; this.applyResume(); }
+  resume() {
+    if (this.outputBlocked) { this.emit('outputBlocked'); return; }   // T1: đang mất loa thì không phát ra loa khác
+    this.userPaused = false;
+    if (this.holdNext && !this.current) { this.skip(); return; }   // T3: đang dừng ở cuối bài, bấm Phát = sang bài kế
+    this.applyResume();
+  }
+  /** T1: loa ra biến mất -> tạm dừng, giữ nguyên vị trí; lần Phát sau vào dần 2 giây. */
+  blockOutput() {
+    this.outputBlocked = true;
+    if (!this.current) return;
+    this.softResume = true; this.userPaused = true; this.fadeCancel(0); this.applyPause(); this.publish();
+  }
+  unblockOutput() { this.outputBlocked = false; }
   restart() { this.cmd({ type: 'seek', ms: trimInMs(this.current) }); }
   /** Lặp lại: hết bài thì phát lại chính bài đang phát thay vì sang bài kế. */
   setRepeat(on) { this.repeat = !!on; this.publish(); return this.repeat; }
+
+  /** S3.5b: lặp cả danh sách. */
+  setStopAtEnd(on) { this.stopAtEnd = !!on; if (!this.stopAtEnd) this.holdNext = false; this.publish(); return this.stopAtEnd; }
+  /** T3: kết thúc bài đang phát mà không sang bài kế; hàng đợi giữ nguyên. */
+  stopHere() {
+    this.clearTimers(); this.playToken++;
+    if (this.current) this.current.status = 'DONE';
+    this.remember(this.current);
+    this.current = null; this.state = S.IDLE; this.usingIframe = false; this.pos = 0; this.dur = 0; this.holdNext = true;
+    this.cmd({ type: 'stop' }); this.bump();
+  }
+
+  /** S3.5b: lặp cả danh sách. */
+  setRepeatList(on) { this.repeatList = !!on; this.publish(); return this.repeatList; }
 
   setMaxHeight(h) {
     const v = h <= 360 ? 360 : h <= 480 ? 480 : h <= 720 ? 720 : 1080;
@@ -430,6 +526,21 @@ class Controller extends EventEmitter {
     return { ok: true, trim: it.trim ? { ...it.trim } : null };
   }
 
+  /**
+   * T7: đặt âm lượng riêng + ghi chú của một bài TRONG MÁY (đang phát hoặc đang chờ). raw = { vol, note }; vol 100 / note rỗng = bỏ.
+   * -> { ok:true, vol?, note? } | { ok:false, reason:'NOTFOUND'|'NOLOCAL' }
+   */
+  setTrack(itemId, raw) {
+    const it = this.current && this.current.itemId === itemId ? this.current : this.queue.find(i => i.itemId === itemId);
+    if (!it) return { ok: false, reason: 'NOTFOUND' };
+    if (!it.local) return { ok: false, reason: 'NOLOCAL' };
+    const next = trackmeta.of(raw);
+    if (it.vol === next.vol && it.note === next.note) return { ok: true, ...next };
+    delete it.vol; delete it.note; Object.assign(it, next);
+    this.bump(); this.emit('track');
+    return { ok: true, ...next };
+  }
+
   // ---------------------------------------------------------------- U13.2: «Đã hát»
   sungList() { return this.sung.list(); }
   /** Thêm lại một bài «Đã hát» vào hàng đợi. position 'next' | 'end'. -> { ok, item? } | { ok:false, reason: NOTFOUND|MISSING|DUPLICATE|FULL } */
@@ -440,9 +551,11 @@ class Controller extends EventEmitter {
     try {
       const it = this.add(r.videoId, r.title, r.channel, r.durationSec, addedBy || 'Đã hát', position === 'next' ? 'next' : 'end', false, r.local);
       if (r.local && r.trim) { it.trim = { ...r.trim }; this.bump(); }   // giữ đoạn cắt đã đặt
+      if (r.local) this.setTrack(it.itemId, r);   // T7: giữ âm lượng riêng + ghi chú
       return { ok: true, item: itemJson(it) };
     } catch (e) {
       if (e && e.code === 'QUEUE_FULL') return { ok: false, reason: 'FULL' };
+      if (e && e.code === 'FREE_QUEUE_LIMIT') return { ok: false, reason: 'FULL', free: true };
       if (e && e.code === 'DUPLICATE_PENDING') return { ok: false, reason: 'DUPLICATE' };
       throw e;
     }
@@ -464,6 +577,7 @@ class Controller extends EventEmitter {
   }
 
   forceResume() {
+    if (this.outputBlocked) return;
     this.userPaused = false;
     if (this.state === S.PAUSED) this.applyResume();
     else if (this.state === S.PLAYING) this.cmd({ type: 'resume' });
@@ -482,6 +596,7 @@ class Controller extends EventEmitter {
         this.fadedOut = false;
         this.cmd({ type: 'gain', target: this.gainTarget(), from: 0, ms: this.fadeInMs() });
       }
+      if (this.softResume) { this.softResume = false; this.cmd({ type: 'gain', target: this.gainTarget(), from: 0, ms: 2000 }); }
       this.cmd({ type: 'resume' }); this.state = S.PLAYING; this.publish();
     }
   }
@@ -518,6 +633,7 @@ class Controller extends EventEmitter {
     this.clearTimers();
     this.playToken++;
     if (this.current) this.current.status = 'DONE';
+    this.remember(this.current);
     const next = this.queue.length ? this.queue.shift() : this.seedNext();
     if (!next) {
       this.current = null;
@@ -550,10 +666,10 @@ class Controller extends EventEmitter {
     this.seedFilling = false;
     if (got.length) {
       this.seedPool.push(...got);
-      if (!this.current && !this.queue.length) this.startNext();
+      if (!this.current && !this.queue.length && !this.holdNext) this.startNext();
     } else {
       await sleep(10000);
-      if (!this.current && !this.queue.length) this.startNext();
+      if (!this.current && !this.queue.length && !this.holdNext) this.startNext();
     }
   }
 
@@ -580,6 +696,9 @@ class Controller extends EventEmitter {
   async playItem(item, startMs) {
     this.clearTimers();
     this.fadeReset();
+    this.holdNext = false;
+    this.softResume = false;
+    if (this.outputBlocked) this.userPaused = true;
     const token = ++this.playToken;
     this.current = item;
     item.status = 'RESOLVING';
@@ -775,7 +894,10 @@ class Controller extends EventEmitter {
         this.cmd({ type: 'resume' });
         return;
       }
-      this.startNext();
+      // chỉ bài người dùng chọn và hát xong; bài lỗi / bấm bỏ qua / bài tự gợi ý thì không quay vòng
+      if (this.repeatList && item.source === 'USER') this.queue.push(newItem({ videoId: item.videoId, title: item.title, channel: item.channel, durationSec: item.durationSec, addedBy: item.addedBy, local: item.local, trim: item.trim, vol: item.vol, note: item.note }));
+      if (this.stopAtEnd) this.stopHere();   // T3: Lặp bài > Dừng > Lặp danh sách
+      else this.startNext();
     } else if (kind === 'error') {
       if (this.usingIframe) this.failCurrent(item, 'UNAVAILABLE');
       else this.handleStreamError(item);
@@ -890,13 +1012,15 @@ class Controller extends EventEmitter {
   snapshot() {
     const [pos, dur] = this.progress();
     return {
+      cheerLeft: this.cheerLeft(),
+      queueMax: this.queueLimit() === Infinity ? null : this.queueLimit(),
       version: 1, state: this.state, backend: this.usingIframe ? 'iframe' : 'stream',
       nowPlaying: this.current ? itemJson(this.current) : null,
       positionMs: pos, durationMs: dur,
       queue: this.queue.map(itemJson),
       nextUp: this.queue[0] ? itemJson(this.queue[0]) : null,
       volume: this.volume, masterLock: this.isVolumeLocked(), tvSearch: this.searchJson(), karaoke: this.karaoke, searchFilters: this.searchFilters.slice(),
-      duck: this.duck, repeat: !!this.repeat, fading: this.fading, fadedOut: this.fadedOut,
+      duck: this.duck, repeat: !!this.repeat, repeatList: !!this.repeatList, stopAtEnd: !!this.stopAtEnd, fading: this.fading, fadedOut: this.fadedOut,
       favVer: this.favVersion, dlVer: this.dlVer, sungVer: this.sung.ver, sungCount: this.sung.count, queueVersion: this.queueVersion,
       fallbackHint: this.fallbackHint && this.usingIframe, netWait: this.netWait, halted: this.halted,
       error: { seq: this.errorSeq, code: this.errCode, message: this.errMsg, detail: this.errDetail || '' },
@@ -927,7 +1051,7 @@ class Controller extends EventEmitter {
       for (const o of arr) {
         if (!o || !ID_RE.test(o.videoId || '')) continue;
         const lp = typeof o.localPath === 'string' && o.localPath ? o.localPath : null;
-        const it = newItem({ videoId: o.videoId, title: o.title || 'YouTube · ' + o.videoId, channel: o.channel, durationSec: o.durationSec, addedBy: o.addedBy, source: o.source || 'USER', local: lp, trim: o.trim });
+        const it = newItem({ videoId: o.videoId, title: o.title || 'YouTube · ' + o.videoId, channel: o.channel, durationSec: o.durationSec, addedBy: o.addedBy, source: o.source || 'USER', local: lp, trim: o.trim, vol: o.vol, note: o.note });
         this.queue.push(it);
       }
     } catch (e) { this.queue = []; }

@@ -2,6 +2,7 @@
 // GĐ17.10 (giao diện) — cảnh báo canvas lớn hơn màn LED (Chromium thật, main giả dùng main/outputs.js THẬT):
 // (a) Cài đặt → Kích thước xuất ra LED: hiện dòng ⚠ khi canvas > màn, mất khi vừa/Tự động, toast báo "bị cắt";
 // (b) cửa sổ Map LED: cảnh báo theo canvas ĐANG SOẠN (đổi số là đổi ngay), chung một chỗ với cảnh báo Scale (R5); không có màn LED thì im.
+require('./_them-menu');
 const { chromium } = require('playwright');
 const path = require('path'), assert = require('assert');
 const outputs = require('../main/outputs');

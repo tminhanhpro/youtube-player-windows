@@ -69,7 +69,7 @@
       case 'write': return { text: 'Ghi file thất bại (đầy ổ đĩa hoặc mất ổ lưu?). Bản ghi đã dừng.' + (n ? ' ' + saved : ''), kind: 'bad' };
       case 'recorder': return { text: 'Bộ ghi hình gặp lỗi nên bản ghi dừng.' + (n ? ' ' + saved : ''), kind: 'bad' };
       case 'cut': return { text: 'Không mở được file mới khi tự cắt file nên bản ghi dừng.' + (n ? ' ' + saved : ''), kind: 'bad' };
-      case 'mode': return { text: 'Đã dừng ghi hình vì rời chế độ FULL.' + (n ? ' ' + saved : ''), kind: 'ok' };
+      case 'mode': return { text: 'Đã dừng ghi hình vì chuyển sang KARAOKE.' + (n ? ' ' + saved : ''), kind: 'ok' };
       default: return { text: 'Bản ghi đã dừng.' + (n ? ' ' + saved : ''), kind: 'bad' };
     }
   }

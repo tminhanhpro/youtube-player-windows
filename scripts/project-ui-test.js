@@ -2,6 +2,7 @@
 // GĐ20.2 → UX.5d (Chromium thật) — nút Lưu/Mở của thanh «Dự án» (⚙ Bàn LED không còn nhóm Dự án): bấm Lưu/Mở gọi đúng lệnh (projectSave / projectOpen), menu đóng lại,
 // thông báo đúng cho mọi kết quả (đã lưu/mở, huỷ = im lặng, từng lý do lỗi), không phát sinh lệnh trình phát, mở xong thì dòng "Thông tin lễ cưới" đọc lại,
 // KARAOKE không thấy (R1), không lỗi JS.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

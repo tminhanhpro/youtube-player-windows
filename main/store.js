@@ -17,7 +17,7 @@ class Store {
     this.data = {};
     // UX.12b: true = máy MỚI (chưa có settings.json lúc mở app) — dùng để quyết định hướng dẫn lần đầu; file có nhưng hỏng vẫn coi là máy cũ.
     this.fresh = !fs.existsSync(this.file);
-    try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {}; } catch (e) { this.data = {}; }
+    try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {}; } catch (e) { this.data = {}; this.fresh = e.code === 'ENOENT'; }
     this._t = null;
   }
   get(k, d) { return this.data[k] === undefined ? d : this.data[k]; }
@@ -147,6 +147,9 @@ class Settings {
   // chế độ giao diện: KARAOKE (mặc định, y như cũ) | FULL (karaoke + hình LED) | SMIX (nhiều lớp, nhiều vùng LED)
   get uiMode() { return normMode(this.s.get('uiMode', 'KARAOKE')); }
   set uiMode(v) { this.s.set('uiMode', normMode(v)); }
+  // S9.2d: bố cục KARAOKE 'new' | 'classic'; null = chưa chọn (cửa sổ chính dùng cái đã nhớ cũ)
+  get karLayout() { const v = this.s.get('karLayout', null); return v === 'new' || v === 'classic' ? v : null; }
+  set karLayout(v) { this.s.set('karLayout', v === 'new' ? 'new' : 'classic'); }
   // ngăn "Bàn LED" (GĐ13) mở hay đóng: nhớ qua các lần đổi chế độ và mở lại app. Mặc định ĐÓNG (R4). Chỉ nhận đúng true.
   get ledDrawerOpen() { return this.s.get('ledDrawerOpen', false) === true; }
   set ledDrawerOpen(v) { this.s.set('ledDrawerOpen', v === true); }
@@ -206,6 +209,12 @@ class Settings {
   get masterLock() { return this.s.get('masterLock', false) === true; }
   set masterLock(v) { this.s.set('masterLock', v === true); }
   // Loa ra (GĐ15.6): deviceId thiết bị âm thanh cho nhạc + clip LED + hiệu ứng riêng; 'default' = Tự động. Chọn tay thì thắng chọn tự động.
+  /** T1: khi mất loa chọn tay: 'pause' (mặc định) | 'auto' (về Tự động như trước). */
+  get sinkLostMode() { return this.s.get('sinkLostMode', 'pause') === 'auto' ? 'auto' : 'pause'; }
+  set sinkLostMode(v) { this.s.set('sinkLostMode', v === 'auto' ? 'auto' : 'pause'); }
+  /** T6: «Cân độ to» (hạ bài to) cho file trong máy. Mặc định TẮT; chỉ đúng `true` mới bật. */
+  get loudNorm() { return this.s.get('loudNorm', false) === true; }
+  set loudNorm(v) { this.s.set('loudNorm', v === true); }
   get audioSink() { return normSink(this.s.get('audioSink', SINK_DEFAULT)); }
   set audioSink(v) { this.s.set('audioSink', normSink(v)); }
   // Tai nghe nghe trước (GĐ15.7): thiết bị cho clip trong Preview + công tắc. Mặc định TẮT; chỉ đúng `true` mới bật.

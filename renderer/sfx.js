@@ -10,7 +10,7 @@
 
   function createSfx(opts) {
     let playing = [];         // { el, key }
-    let sink = null, lastN = 0;
+    let sink = null, lastN = 0, held = false;
     const notify = () => {
       if (playing.length === lastN) return;
       lastN = playing.length;
@@ -27,7 +27,7 @@
     return {
       /** msg: { key, url, vol (0-100) }. Trả về true nếu bắt đầu phát. */
       play(msg) {
-        if (!msg || typeof msg.url !== 'string' || !msg.url) return false;
+        if (held || !msg || typeof msg.url !== 'string' || !msg.url) return false;
         while (playing.length >= MAX_PLAYING) kill(playing[0]);
         const el = new Audio(msg.url);
         const vol = Number(msg.vol);
@@ -54,6 +54,8 @@
           step();
         }
       },
+      /** T1: mất loa -> dừng ngay mọi hiệu ứng, không nhận hiệu ứng mới. */
+      setHold(on) { held = !!on; if (held) playing.slice().forEach(kill); },
       count() { return playing.length; },
       /** Chọn loa (HDMI) cho các hiệu ứng phát sau này. */
       setSink(id) { sink = id || null; }

@@ -27,7 +27,7 @@ assert.equal(U.menuSub({ running: false }), 'Ghi màn LED kèm tiếng đang ra 
   t = U.stopText({ why: 'user', ms: 9000, bytes: 1048576, total: 1048576, parts: [P[0]] }); assert.equal(t.text, 'Đã lưu 1 file (1,0 MB, 0:09)');
   t = U.stopText({ why: 'user', ms: 100, bytes: 0, total: 0, parts: [] }); assert.equal(t.kind, 'bad'); assert.ok(/quá ngắn/.test(t.text));
   for (const [why, re] of [['lost', /Màn LED đã đóng/], ['write', /đầy ổ đĩa/], ['recorder', /Bộ ghi hình gặp lỗi/], ['cut', /tự cắt file/], ['lạ', /đã dừng/]]) { t = U.stopText(Object.assign({ why }, base)); assert.equal(t.kind, 'bad', why); assert.ok(re.test(t.text), why + ': ' + t.text); assert.ok(/Đã lưu 2 file/.test(t.text), 'báo cả phần đã giữ: ' + why); }
-  t = U.stopText(Object.assign({ why: 'mode' }, base)); assert.equal(t.kind, 'ok'); assert.ok(/rời chế độ FULL/.test(t.text));
+  t = U.stopText(Object.assign({ why: 'mode' }, base)); assert.equal(t.kind, 'ok'); assert.ok(/chuyển sang KARAOKE/.test(t.text));
   assert.ok(U.stopText(null).text.length > 5); assert.equal(U.cutText({ index: 3, bytes: 5242880 }), 'Đã cắt file 2 (5,0 MB), đang ghi file 3'); assert.ok(U.cutText(null).length > 5); }
 // nối dây: menu LED ▾ (không nút mới ở thanh trên), hộp thoại, tự dừng khi rời FULL, không đụng nhạc
 { const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'dashboard.html'), 'utf8'), js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'dashboard.js'), 'utf8');
@@ -39,6 +39,6 @@ assert.equal(U.menuSub({ running: false }), 'Ghi màn LED kèm tiếng đang ra 
   const blk = js.slice(js.indexOf('function openRecDialog'), js.indexOf("$('ledSysRec').onclick"));
   for (const m of ['getRec', 'setRec', 'recPickDir', 'recResetDir', 'recOpenFolder']) assert.ok(blk.includes("'" + m + "'"), 'hộp gọi ' + m);
   for (const bad of ['mixerCut', 'mixerTake', 'pause', 'resume', 'skip', 'changeVolume', 'enqueue']) assert.ok(!blk.includes("'" + bad + "'"), 'hộp Ghi hình không đụng nhạc/hàng đợi: ' + bad);
-  assert.ok(/recOnMode\(m\) \{ if \(m !== 'FULL'/.test(js), 'rời FULL thì tự dừng');
+  assert.ok(/recOnMode\(m\) \{ if \(m === 'KARAOKE'/.test(js), 'sang KARAOKE thì tự dừng');
   const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'dashboard.css'), 'utf8'); assert.ok(css.includes('.rcdlg') && css.includes('.rcnum'), 'dashboard.css có kiểu hộp Ghi hình (đã chạy px2rem)'); }
 console.log('recui-test: ĐẠT');

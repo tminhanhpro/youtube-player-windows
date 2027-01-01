@@ -12,7 +12,7 @@ on:
       check_blocking:
         description: "Kiem tra loi thi DUNG build"
         type: boolean
-        default: false
+        default: true
       run_check:
         description: "Chay bo kiem tra tu dong (npm run check) truoc khi build. Xem them o check_blocking"
         type: boolean
@@ -92,7 +92,7 @@ jobs:
 
       - name: Build EXE
         shell: bash
-        run: npx electron-builder --win portable --x64 --publish never "-c.extraMetadata.version=1.${{ github.run_number }}.0"
+        run: npx electron-builder --win portable --x64 --publish never "-c.extraMetadata.version=1.${{ github.run_number }}.0" "-c.extraMetadata.sledUpdateUrl=https://github.com/${{ github.repository }}/releases/latest/download/latest.json"
 
       - name: Kiem tra file EXE da duoc tao
         shell: pwsh

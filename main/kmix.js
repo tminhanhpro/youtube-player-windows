@@ -360,6 +360,7 @@ class Kmix {
     this.running = {};   // layerId -> { clipId, col }   (chỉ trong bộ nhớ)
     this.tp = {};        // U4.4: layerId -> { paused:bool, loop:null|bool }  (chỉ trong bộ nhớ; chạy clip mới/dừng lớp thì xoá)
     this.curCol = -1;    // cột vừa chạy gần nhất (-1 = chưa có)
+    this.bypass = false;   // S9.5b: tắt hình ra của cả composition (chỉ trong bộ nhớ: mở lại app là hiện bình thường)
   }
 
   _has(id) { try { return this.clipHas ? !!this.clipHas(id) : true; } catch (e) { return false; } }
@@ -377,14 +378,24 @@ class Kmix {
   view() {
     const s = this._load();
     const running = this.runningList();   // (gọi trước: dọn ô chạy dở thì trạng thái phát cũng dọn)
-    const out = { ...JSON.parse(JSON.stringify(s)), eff: effective(s), running, curCol: this.curCol, transport: JSON.parse(JSON.stringify(this.tp)) };
+    const out = { ...JSON.parse(JSON.stringify(s)), eff: effective(s), running, curCol: this.curCol, transport: JSON.parse(JSON.stringify(this.tp)), bypass: this.bypass };
     // U5.3: tóm tắt nhóm cánh gà cho giao diện (CHỈ khi có lớp cánh gà — dự án cũ không đổi, R2). grouped = nhiều cánh dùng chung MỘT thanh phát (nhân đôi/chia, ≥ 2 cánh).
     if (s.layers.some(l => l.role === 'wing')) { const p = wingPlan(s, running); out.wing = { mode: p.mode, count: p.count, ids: p.wings.map(w => w.layerId), sourceLayerId: p.sourceLayerId, grouped: p.mode !== 'independent' && p.count >= 2 }; }
     return out;
   }
   effective() { return effective(this._load()); }
   /** GĐ18.4: kế hoạch vẽ cho cửa sổ TV. clipOf(clipId) -> clip Bàn LED hoặc null; active=false khi rời chế độ SMIX. */
-  plan(clipOf, active) { return renderPlan(this._load(), this.runningList(), clipOf, active, this.tp); }
+  plan(clipOf, active) {
+    const plan = renderPlan(this._load(), this.runningList(), clipOf, active, this.tp);
+    if (this.bypass) for (const row of plan.layers) { row.opacity = 0; if (row.clip) row.audio = false; }   // S9.5b: clip vẫn chạy bên dưới, chỉ ẩn hình và câm tiếng
+    return plan;
+  }
+  /** S9.5b: bật / tắt Bypass composition. Không đụng ô, lớp, Master hay phần đang chạy. */
+  setBypass(on) {
+    if (typeof on !== 'boolean') return { reason: 'INVALID' };
+    this.bypass = on;
+    return { reason: null, bypass: on };
+  }
 
   // ------------------------------------------------------------ lớp
   _layer(s, id) { const i = s.layers.findIndex(l => l.id === String(id)); return i < 0 ? null : { i, l: s.layers[i] }; }

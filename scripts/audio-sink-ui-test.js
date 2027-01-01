@@ -1,6 +1,7 @@
 'use strict';
 // GĐ15.6 — Loa ra trong Chromium thật: (A) mixer.js đổi thiết bị cho mọi <video> (kể cả lớp dựng sau, bỏ qua ảnh); (B) dashboard: mục "Loa ra" ẩn ở KARAOKE,
 // hiện ở FULL, liệt kê thiết bị, chọn gọi đúng setAudioSink, báo giới hạn khung YouTube nhúng, 'audio-sink-lost' hiện thông báo.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

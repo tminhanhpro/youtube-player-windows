@@ -10,9 +10,9 @@
     ERR: 'Không thực hiện được. Thử lại sau.'
   };
   /** Câu báo cho kết quả lưu (thuần, test được). */
-  const saveMsg = r => (r && r.ok ? (r.replaced ? 'Đã cập nhật \"' + r.name + '\" trong kho màn chờ.' : 'Đã lưu \"' + r.name + '\" vào kho màn chờ.') : MSG[(r && r.reason) || 'ERR'] || MSG.ERR);
+  const saveMsg = r => (r && r.ok ? (r.replaced ? 'Đã cập nhật \"' + r.name + '\" trong kho màn chờ.' : 'Đã lưu \"' + r.name + '\" vào kho màn chờ.') : r && r.reason === 'LICENSE' ? r.message : MSG[(r && r.reason) || 'ERR'] || MSG.ERR);
   /** Câu báo cho kết quả chọn làm màn chờ. */
-  const useMsg = r => (r && r.ok ? 'Đã đặt \"' + r.name + '\" làm màn chờ' + (r.screen === 'STANDBY' ? ': màn hình đang ở chế độ màn chờ nên đã đổi ngay.' : '. Bấm nút Màn chờ ở điều khiển màn hình để hiện.') : MSG[(r && r.reason) || 'ERR'] || MSG.ERR);
+  const useMsg = r => (r && r.ok ? 'Đã đặt \"' + r.name + '\" làm màn chờ' + (r.screen === 'STANDBY' ? ': màn hình đang ở chế độ màn chờ nên đã đổi ngay.' : '. Bấm nút Màn chờ ở điều khiển màn hình để hiện.') : r && r.reason === 'FREE' ? r.message : MSG[(r && r.reason) || 'ERR'] || MSG.ERR);
   if (typeof module !== 'undefined' && module.exports) { module.exports = { MSG, saveMsg, useMsg }; return; }
 
   const btn = el('button', 'lbtn', 'Kho màn chờ ▾'); btn.id = 'sKho'; btn.type = 'button'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');

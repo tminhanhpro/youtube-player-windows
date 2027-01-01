@@ -1,0 +1,9 @@
+/* S2.2: cụm trái FULL/SMIX = logo → huy hiệu dùng thử → nút chế độ (+ LED FX, Template). Chỉ đổi thứ tự hiển thị; KARAOKE giữ nguyên. */
+body:not(.m-karaoke) .top>#homeBtn{order:-3}
+body:not(.m-karaoke) .top>#licChip{order:-2;flex:none;white-space:nowrap;margin:0 8px}
+body:not(.m-karaoke) .top>:is(.modewrap,.topfx){order:-1;flex:none}
+body:not(.m-karaoke) .top>:is(.brand,.tag,#remoteDot,#remote){display:none}
+body:not(.m-karaoke) #modeBtn .mlbl{display:none}
+body.m-karaoke #sbRemote{display:none}
+#sbRemote{margin-left:auto;white-space:nowrap}
+#sbRemote.on{color:#22c55e}

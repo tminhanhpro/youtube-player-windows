@@ -1,0 +1,34 @@
+/* S6.3: hộp cũ (.modal .dlg, .chatbox) dùng kiểu chuẩn S1. Chỉ FULL/SMIX; KARAOKE giữ nguyên (R15). Hộp «Cài đặt nguồn» có kiểu riêng (S5). */
+body:is(.m-full,.m-kmix) :is(.modal .dlg:not(.clipsrc),.chatbox){background:var(--pop);border:1px solid var(--border);border-radius:var(--s-radius);box-shadow:var(--s-shadow)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc){padding:var(--s-4)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) h2{font-size:var(--s-font-lg);margin:0 0 var(--s-3)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) :is(p,input:not([type=range],[type=color],[type=checkbox],[type=radio]),select,textarea){font-size:var(--s-font)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) :is(input:not([type=range],[type=checkbox],[type=radio]),select,textarea){border-width:1px;border-radius:var(--s-radius);padding-block:var(--s-2)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) .dbtns{gap:var(--s-2);margin-top:var(--s-3)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) .dbtn{font-size:var(--s-font);padding:var(--s-2) var(--s-4);border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .modal .dlg:not(.clipsrc) .dbtn.primary{background:var(--s-orange);border-color:var(--s-orange);color:#111}
+/* S8.5a: hộp Tự chạy / Ghi / Replay / Phát trực tiếp — nhãn trạng thái, khung */
+body:is(.m-full,.m-kmix) .dlg.ardlg .arstate{flex:0 1 auto;margin-right:auto;font-size:var(--s-font-sm);padding:2px var(--s-3);border:1px solid currentColor;border-radius:999px}
+body:is(.m-full,.m-kmix) .dlg.ardlg :is(.arlist,.rcwarn,.rcdir,.rpmeter){border-width:1px;border-color:var(--border);border-radius:var(--s-radius);background:var(--panel)}
+body:is(.m-full,.m-kmix) .dlg.ardlg .arrow{border-width:1px;border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .dlg.ardlg .arrow.now{border-color:var(--s-green)}
+/* S8.5b: nút — ▲▼✕ thành nút icon vuông, nút đang chạy «Dừng» màu đỏ */
+body:is(.m-full,.m-kmix) .modal .dlg.ardlg .arrow .sbtn{min-width:0;border-radius:var(--s-radius);flex:none;width:34px;height:34px;padding:0}
+body:is(.m-full,.m-kmix) .modal .dlg.ardlg :is(.dbtn[aria-pressed=true],.rpbtns .rpstop:not(:disabled)){background:var(--s-red);border-color:var(--s-red);color:#fff}
+/* S8.5c: ô tick (ô «Đổi sang MP4» bị kéo rộng 100% nên lạc dòng) */
+body:is(.m-full,.m-kmix) .modal .dlg.ardlg input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 var(--s-2) 0 0;vertical-align:middle;accent-color:var(--s-orange)}
+/* S8.6: hộp Chat (nút, ô nhập) và Long View theo token. Cỡ số đếm ngược giữ nguyên. */
+body:is(.m-full,.m-kmix) .chatbox .chathead{border-bottom-color:var(--border)}
+body:is(.m-full,.m-kmix) .chatbox .chatx{border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .chatbox .chatmsg{border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .chatbox :is(.chatmsg.me,.chatsend){background:var(--s-orange);color:#111}
+:root[data-theme=light] body:is(.m-full,.m-kmix) .chatbox :is(.chatmsg.me,.chatsend){color:#fff}
+body:is(.m-full,.m-kmix) .chatbox .chatin{border-width:1px;border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .chatbox :is(.chatx,.chatin,.chatsend):focus-visible{outline:2px solid var(--s-orange);outline-offset:2px;box-shadow:none}
+body:is(.m-full,.m-kmix) .lvpop{background:var(--pop);border:1px solid var(--border);border-radius:var(--s-radius);box-shadow:var(--s-shadow)}
+body:is(.m-full,.m-kmix) .lvpop .fxx{border-width:1px;border-radius:var(--s-radius)}
+body:is(.m-full,.m-kmix) .lvpop .lvhead>b{color:var(--s-red)}
+body:is(.m-full,.m-kmix) .lvpop .lvbar{border-radius:999px}
+body:is(.m-full,.m-kmix) .lvpop .lvbar i{background:var(--s-orange)}
+body:is(.m-full,.m-kmix) .lvpop[data-level=warn] .lvbar i{background:#ff9800}
+body:is(.m-full,.m-kmix) .lvpop[data-level=crit] .lvbar i{background:var(--s-red)}

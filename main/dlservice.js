@@ -9,6 +9,8 @@ const { EventEmitter } = require('events');
 const { DownloadLibrary, defaultDir, uniqueIds, ID_OK } = require('./downloads');
 const { DownloadQueue } = require('./downloader');
 
+const { freeMsg } = require('./licensegate');
+
 const MAX_BATCH = 2000;
 
 class DownloadService extends EventEmitter {
@@ -23,6 +25,7 @@ class DownloadService extends EventEmitter {
     this.getFavs = o.getFavs || (() => []);
     this.getDecks = o.getDecks || (() => []);
     this.getQueueItems = o.getQueueItems || (() => []);
+    this.getLimit = o.getLimit || (() => Infinity);   // K12: số bài tối đa trong kho tải (bản Free)
     this.library = new DownloadLibrary(() => this.dir());
     this.queue = new DownloadQueue({
       library: this.library, getDir: () => this.dir(), getMode: () => this.settings.dlMode,
@@ -62,8 +65,9 @@ class DownloadService extends EventEmitter {
   start(scope) {
     const items = this._items(scope);
     if (!items) return { error: 'Không tìm thấy phạm vi cần tải' };
-    const r = this.queue.enqueue(items.slice(0, MAX_BATCH));
-    return { total: items.length, added: r.added.length, have: r.have.length, queued: r.queued.length, bad: r.bad };
+    const g = this._gate(items.slice(0, MAX_BATCH));
+    const r = this.queue.enqueue(g.ok);
+    return { total: items.length, added: r.added.length, have: r.have.length, queued: r.queued.length, bad: r.bad, ...g.info };
   }
   /**
    * Tải MỘT bài làm clip LED (GĐ14.10): luôn lấy bản có hình. item: { videoId, title }.
@@ -71,7 +75,8 @@ class DownloadService extends EventEmitter {
    */
   startVideo(item) {
     const id = item && item.videoId;
-    return this.queue.enqueue([{ videoId: id, title: item && item.title ? String(item.title).slice(0, 200) : '', video: true }]);
+    const g = this._gate([{ videoId: id, title: item && item.title ? String(item.title).slice(0, 200) : '', video: true }]);
+    return { ...this.queue.enqueue(g.ok), ...g.info };
   }
   cancel(id) { return this.queue.cancel(id); }
   cancelAll() { return this.queue.cancelAll(); }
@@ -97,6 +102,24 @@ class DownloadService extends EventEmitter {
   }
 
   // ---------- bên trong ----------
+  /** K12: số chỗ đã dùng = bài đã có trong kho + bài mới đang chờ/đang tải. */
+  _pending(id) { const j = this.queue.jobs.get(id); return !!j && (j.status === 'queued' || j.status === 'downloading'); }
+  _used() { let n = this.library.ids().filter(id => this.library.has(id)).length;   /* file đã xoá thì không tính */ for (const id of this.queue.jobs.keys()) if (this._pending(id) && !this.library.has(id)) n++; return n; }
+  /** Chỉ nhận đủ số còn lại. Bài đã có hoặc đang tải không tốn thêm chỗ. -> { ok: items được nhận, info: {} | { blocked, message } } */
+  _gate(items) {
+    const max = this.getLimit();
+    if (max === Infinity) return { ok: items, info: {} };
+    let room = max - this._used(), blocked = 0;
+    const ok = [], seen = new Set();
+    for (const it of items) {
+      const id = String((it && it.videoId) || '');
+      if (!ID_OK.test(id) || seen.has(id) || this.library.has(id) || this._pending(id)) { ok.push(it); continue; }
+      if (room > 0) { ok.push(it); seen.add(id); room--; } else blocked++;
+    }
+    if (!blocked) return { ok, info: {} };
+    this.emit('limit', 'downloads');
+    return { ok, info: { blocked, message: freeMsg('downloads') } };
+  }
   _queueEntries() {
     return (this.getQueueItems() || []).filter(i => i && !i.local && ID_OK.test(String(i.videoId || '')));
   }

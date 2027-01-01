@@ -15,7 +15,7 @@
 const outputs = require('./outputs');
 const LayerMap = require('./layermap');
 
-const WHY_STATUS = Object.freeze({ NOTFOUND: 404, INVALID: 400, BAD_MAP: 400, NOCANVAS: 409, LOCKED: 409, SHOW_LOCK: 409, NOMAP: 409, FULL: 409 });
+const WHY_STATUS = Object.freeze({ NOTFOUND: 404, INVALID: 400, BAD_MAP: 400, NOCANVAS: 409, LOCKED: 409, SHOW_LOCK: 409, LICENSE: 409, NOMAP: 409, FULL: 409 });
 /** Mã HTTP cho một lý do (lạ -> 400). */
 const statusOf = why => WHY_STATUS[why] || 400;
 
@@ -40,6 +40,7 @@ function createAdmin(deps) {
   const d = deps || {};
   const layers = () => { try { const l = d.layers(); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const live = () => { try { return d.live() === true; } catch (e) { return false; } };   // R4: chỉ `true` đúng nghĩa mới khoá
+  const free = () => { try { return d.free() === true; } catch (e) { return false; } };
   const eff = () => { try { return d.eff() || {}; } catch (e) { return {}; } };
 
   /** Trạng thái cho trang Admin (chỉ số liệu cần hiện/sửa; không có đường dẫn file hay bí mật). */
@@ -47,7 +48,7 @@ function createAdmin(deps) {
     const e = eff(), size = sizeOf(e.canvas), maps = outputs.normMaps(d.maps ? d.maps() : []);
     const mapId = typeof e.mapId === 'string' && e.mapId ? e.mapId : null;
     return {
-      ok: true, live: live(), canvas: size,
+      ok: true, live: live(), canvas: size, ...(free() ? { free: true } : {}),
       layers: layers().map(l => ({ id: l.id, name: l.name, hidden: l.hidden === true, locked: l.locked === true, zoneId: l.zoneId || '', map: pubBox(l.map) })),
       zones: (Array.isArray(e.zones) ? e.zones : []).map(z => ({ id: z.id, name: z.name, x: z.x, y: z.y, w: z.w, h: z.h })),
       zonesEditable: !!mapId, mapId,
@@ -57,7 +58,7 @@ function createAdmin(deps) {
 
   function layerById(id) { return layers().find(l => l && l.id === String(id)) || null; }
   const fail = why => ({ ok: false, why });
-  const fromLayerSet = r => (r && r.reason === null ? { ok: true, layer: r.layer ? { id: r.layer.id, name: r.layer.name, hidden: r.layer.hidden === true, locked: r.layer.locked === true, map: pubBox(r.layer.map) } : null } : fail(r && r.reason === 'LOCKED' ? 'LOCKED' : r && r.reason === 'NOTFOUND' ? 'NOTFOUND' : 'INVALID'));
+  const fromLayerSet = r => (r && r.reason === null ? { ok: true, layer: r.layer ? { id: r.layer.id, name: r.layer.name, hidden: r.layer.hidden === true, locked: r.layer.locked === true, map: pubBox(r.layer.map) } : null } : fail(r && r.reason === 'LICENSE' ? 'LICENSE' : r && r.reason === 'LOCKED' ? 'LOCKED' : r && r.reason === 'NOTFOUND' ? 'NOTFOUND' : 'INVALID'));
 
   /** Ẩn/hiện một layer. hidden phải là boolean. */
   function layerHidden(id, hidden) {
@@ -95,7 +96,7 @@ function createAdmin(deps) {
     const nz = outputs.normZone({ ...z, ...box }, map.canvas);
     if (!nz) return fail('INVALID');
     const r = d.mapSave({ ...map, zones: map.zones.map(q => (q.id === z.id ? nz : q)) });
-    if (!r || r.error) return fail(r && r.error === 'SHOW_LOCK' ? 'SHOW_LOCK' : r && r.error === 'FULL' ? 'FULL' : 'BAD_MAP');
+    if (!r || r.error) return fail(r && r.error === 'LICENSE' ? 'LICENSE' : r && r.error === 'SHOW_LOCK' ? 'SHOW_LOCK' : r && r.error === 'FULL' ? 'FULL' : 'BAD_MAP');
     return { ok: true, zone: { id: nz.id, name: nz.name, x: nz.x, y: nz.y, w: nz.w, h: nz.h } };
   }
 
@@ -105,7 +106,7 @@ function createAdmin(deps) {
     if (typeof id !== 'string') return fail('INVALID');
     if (id !== '' && !outputs.activeMap(outputs.normMaps(d.maps ? d.maps() : []), id)) return fail('NOTFOUND');
     const r = d.mapActive(id);
-    if (!r || r.error) return fail(r && r.error === 'SHOW_LOCK' ? 'SHOW_LOCK' : r && r.error === 'NOTFOUND' ? 'NOTFOUND' : 'INVALID');
+    if (!r || r.error) return fail(r && r.error === 'LICENSE' ? 'LICENSE' : r && r.error === 'SHOW_LOCK' ? 'SHOW_LOCK' : r && r.error === 'NOTFOUND' ? 'NOTFOUND' : 'INVALID');
     return { ok: true, active: id };
   }
 

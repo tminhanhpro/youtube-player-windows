@@ -5,6 +5,7 @@
 //     sau khi lệnh Lưu trả kết quả hộp tự đóng (kể cả khi lỗi) và trả focus; sự kiện tiến độ đến muộn không mở lại hộp;
 //  3) thông báo đúng cho mọi kết quả: đã lưu kèm N file (chép bao nhiêu / đã có sẵn / file không còn), huỷ lúc gói, hết chỗ, lỗi chép; huỷ ở hộp chọn file vẫn im lặng;
 //  4) Mở dự án không hiện hộp tiến độ; KARAOKE không thấy menu; không lỗi JS; không lệnh trình phát nào.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

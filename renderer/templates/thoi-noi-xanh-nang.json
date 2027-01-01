@@ -1,4 +1,5 @@
 {
+  "ambient": {"fxId": "cw_bui_vang", "params": {"speed": 0.8, "density": 0.7}},
  "id": "thoi-noi-xanh-nang",
  "name": "Thôi nôi · Xanh nắng",
  "group": "Thôi nôi",

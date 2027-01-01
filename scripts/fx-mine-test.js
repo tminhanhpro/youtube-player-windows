@@ -60,13 +60,13 @@ fs.rmSync(root, { recursive: true, force: true });
   ov.on('m0123456789ab'); mode = 'KARAOKE'; assert.strictEqual(ov.on('m0123456789ab').why, 'nomode'); ov.onMode('KARAOKE'); assert.deepStrictEqual(out[out.length - 1], { on: false }, 'KARAOKE: tự tắt');
 
   const main = rd('main/main.js');
-  assert.ok(main.includes("fxDef: id => visualDef(id) || FXGEN.get(id) || mineDef(id), mode: () => settings.uiMode, send: st => broadcast('fxov', st)"), 'lớp LED Effect nhận mẫu «Của tôi»');
-  assert.ok(/fxDef: id => FXGEN\.get\(id\), mode: \(\) => settings\.uiMode, send: st => broadcast\('fxbd', st\)/.test(main) && /fxDef: id => FXGEN\.get\(id\), mode: \(\) => settings\.uiMode, send: st => broadcast\('fxsc', st\)/.test(main), 'viền/màn KHÔNG nhận mẫu «Của tôi»');
+  assert.ok(main.includes("fxDef: id => visualDef(id) || FXGEN.get(id) || mineDef(id), mode: fxMode, send: st => broadcast('fxov', st)"), 'lớp LED Effect nhận mẫu «Của tôi»');
+  assert.ok(/fxDef: id => FXGEN\.get\(id\), mode: fxMode, send: st => broadcast\('fxbd', st\)/.test(main) && /fxDef: id => FXGEN\.get\(id\), mode: fxMode, send: st => broadcast\('fxsc', st\)/.test(main), 'viền/màn KHÔNG nhận mẫu «Của tôi»');
   assert.ok(main.includes("require('./fxmine').create(path.join(app.getPath('userData'), 'fxmine'))"), 'kho ở userData/fxmine');
   assert.ok(/mine: \{ url: proxy\.localFile\(it\.path, bgMimeOf\(it\.path\)\), type: it\.type, blend: it\.blend \}/.test(main) && /if \(!it \|\| it\.missing\) return null;/.test(main), 'URL do proxy cục bộ cấp, file mất không phủ');
   for (const m of ['fxminePick: async () =>', 'fxmineAdd: paths =>', 'fxmineUpdate: (id, patch) =>', 'fxmineRemove: id =>']) assert.ok(main.includes(m), 'lệnh ' + m);
   assert.strictEqual((main.match(/const b = mineBlock\(\); if \(b\) return b;/g) || []).length, 4, 'cả 4 lệnh «Của tôi» từ chối ở KARAOKE');
-  assert.ok(/uiMode === 'KARAOKE' \? \{ ok: false, why: 'nomode' \} : null/.test(main));
+  assert.ok(/fxMode\(\) === 'KARAOKE' \? \{ ok: false, why: 'nomode' \} : null/.test(main));
   assert.ok(main.includes('slice(0, 20)'), 'tối đa 20 file mỗi lần nạp');
   assert.ok(/if \(removed\) _fxOv\.off\(\); else _fxOv\.on\(id, \{ density: st\.density, speed: st\.speed, color: st\.color \}\)/.test(main), 'xoá mẫu đang phủ -> tắt; đổi bỏ nền -> bật lại cùng tuỳ chọn');
   for (const f of ['main/server.js', 'web/app.js', 'main/preload.js', 'main/mixer.js', 'main/kmix.js', 'main/controller.js']) assert.ok(!/fxmine/i.test(rd(f)), f + ': không có đường «Của tôi» (R3/R11)');

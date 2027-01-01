@@ -54,7 +54,7 @@ const draftOf = id => { const t = T.get(id); return { id: t.id, name: t.name, gr
     await page.exposeFunction('__main', async (m, a) => { calls.push(m); switch (m) { case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
       case 'tplToStandby': if (delay) await new Promise(r => setTimeout(r, delay)); return st.setStandby(a[0]); default: throw new Error('lệnh không được phép: ' + m); } });
     await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-    await page.goto('file://' + R('tpl-editor.html')); await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+    await page.goto('file://' + R('tpl-editor.html')); await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
     await page.locator('#list .item[data-id="vuquy-do-hy"]').click(); await page.waitForTimeout(300);
     const status = () => page.locator('#status').textContent(), bad = () => page.locator('#status.bad').count(), n = () => calls.filter(c => c === 'tplToStandby').length, wait = ms => page.waitForTimeout(ms);
     // 1) một lần bấm là đặt (không cần xác nhận: không đổi màn đang chiếu)
@@ -63,7 +63,7 @@ const draftOf = id => { const t = T.get(id); return { id: t.id, name: t.name, gr
     // 2) đang ở màn chờ: báo đổi ngay
     screen = 'STANDBY'; await page.locator('#sStandby').click(); await wait(300); assert.ok(/đang ở chế độ màn chờ nên đã đổi ngay/.test(await status()));
     // 3) gửi bản sửa dở
-    await page.locator('#layers .item[data-id="t3"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Sửa dở {gio}'); await page.keyboard.press('Control+Enter'); await wait(300);
+    await page.locator('#lbox .item[data-id="t3"]').click(); await page.focus('#hit'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+A'); await page.keyboard.type('Sửa dở {gio}'); await page.keyboard.press('Control+Enter'); await wait(300);
     await page.locator('#sStandby').click(); await wait(300); assert.ok(JSON.stringify(saved.tpl.scenes).includes('Sửa dở 10:30'), 'bản chưa lưu cũng đặt được');
     // 4) khoá khi đang gửi; bấm dồn một lần
     delay = 500; const b = n(); await page.locator('#sStandby').click(); await wait(80); assert.equal(await page.locator('#sStandby').isDisabled(), true); await page.locator('#sStandby').click({ force: true }).catch(() => {}); await wait(700); assert.equal(n(), b + 1); delay = 0;

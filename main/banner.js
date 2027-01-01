@@ -4,6 +4,7 @@
  * Không phụ thuộc Electron nên kiểm thử được bằng node.
  */
 const { clean } = require('./util');
+const { LIMITS } = require('./licensegate');
 
 const COLORS = ['#ffffff', '#ffd54f', '#ff80ab', '#ff5252', '#69f0ae', '#40c4ff', '#b388ff', '#ffab40'];
 const POS = ['center', 'bottom', 'top'];
@@ -32,6 +33,12 @@ function sanitize(b) {
   return { text, color, size, pos, hideSec };
 }
 
+// K16 — chữ chào mừng cơ bản của bản Free: cỡ mặc định, chỉ mấy màu đầu (vị trí và tự ẩn giữ nguyên).
+const BASIC_SIZE = 4;
+const basicColors = () => COLORS.slice(0, LIMITS.bannerColors);
+const toBasic = s => ({ ...s, size: BASIC_SIZE, color: basicColors().includes(s.color) ? s.color : COLORS[0] });
+const sameStyle = (a, b) => a.text === b.text && a.color === b.color && a.size === b.size && a.pos === b.pos && a.hideSec === b.hideSec;
+
 class Banners {
   /** onChange(bannerOrNull): gọi mỗi khi chữ đang hiện thay đổi (để đẩy tới các cửa sổ). */
   constructor(store, onChange) {
@@ -40,7 +47,11 @@ class Banners {
     this.cur = null;
     this.seq = 0;
     this._t = null;
+    this.basic = () => false;       // K16: main.js gắn «đang là bản Free»
+    this.onBasic = () => {};        // gọi khi kiểu chữ bị đưa về cơ bản
   }
+
+  _fit(s) { const b = toBasic(s); if (b.color !== s.color || b.size !== s.size) this.onBasic(); return b; }
 
   list() {
     const raw = this.store.get('welcomeTemplates', null);
@@ -49,7 +60,8 @@ class Banners {
   }
 
   saveList(list) {
-    const out = (Array.isArray(list) ? list : []).map(sanitize).filter(t => t.text).slice(0, MAX_TEMPLATES);
+    let out = (Array.isArray(list) ? list : []).map(sanitize).filter(t => t.text).slice(0, MAX_TEMPLATES);
+    if (this.basic()) { const had = this.list(); out = out.map(t => (had.some(h => sameStyle(h, t)) ? t : this._fit(t))); }   // mẫu đã lưu giữ nguyên, không mất dữ liệu
     this.store.set('welcomeTemplates', out);
     return out;
   }
@@ -57,8 +69,9 @@ class Banners {
   current() { return this.cur; }
 
   show(b) {
-    const s = sanitize(b);
+    let s = sanitize(b);
     if (!s.text) return null;
+    if (this.basic()) s = this._fit(s);
     clearTimeout(this._t); this._t = null;
     this.cur = { ...s, seq: ++this.seq };
     if (s.hideSec > 0) { const my = this.seq; this._t = setTimeout(() => { if (this.cur && this.cur.seq === my) this.hide(); }, s.hideSec * 1000); if (this._t.unref) this._t.unref(); }
@@ -75,4 +88,4 @@ class Banners {
   }
 }
 
-module.exports = { Banners, sanitize, COLORS, POS, HIDE_SECS, DEFAULTS };
+module.exports = { BASIC_SIZE, basicColors, Banners, sanitize, COLORS, POS, HIDE_SECS, DEFAULTS };

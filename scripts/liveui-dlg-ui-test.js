@@ -79,8 +79,12 @@ async function run(browser, mode) {
   const state = () => $('.pldlg [data-r=state]').textContent(), stat = () => $('.pldlg .arstat').textContent();
   const openFromMenu = async () => { await page.click('#ledSys'); await wait(80); await page.click('#ledSysLive'); await wait(150); };
 
-  // 0) chỉ FULL có mục menu LED ▾
-  if (mode !== 'FULL') {
+  // 0) chỉ FULL có mục menu LED ▾; SMIX khoá cả cột chuyển cảnh chứa nút LED ▾ (S9.3)
+  if (mode === 'SMIX') {
+    const clickable = await page.evaluate(() => { const b = document.getElementById('ledSys'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === b || b.contains(e); });
+    assert.equal(clickable, false, 'SMIX: LED ▾ nằm trong cột đã khoá'); assert.deepEqual(errors, [], mode + ': không lỗi JS'); await page.close(); return;
+  }
+  if (mode === 'KARAOKE') {
     assert.equal(await $('#ledSysLive').isVisible(), false, mode + ': không có mục Phát trực tiếp…'); assert.equal(await $('#ledSys').isVisible(), false);
     assert.deepEqual(errors, [], mode + ': không lỗi JS'); await page.close(); fs.rmSync(tmp, { recursive: true, force: true }); return;
   }

@@ -8,7 +8,7 @@ const { Templates } = require('../main/templates');
 
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
 const EVENT = { chuRe: 'Thành Đạt', coDau: 'Ngọc Quyên', gio: '10:30', ngay: '2026-12-20' };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font đọc danh sách font nạp từ máy (chỉ đọc)
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];   // U12.2c: ô chọn font đọc danh sách font nạp từ máy (chỉ đọc)
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (được ' + a + ', mong ' + b + ')');
 
 (async () => {
@@ -23,13 +23,13 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html'));
-  await page.waitForSelector('#layers .item'); await page.waitForTimeout(300);
+  await page.waitForSelector('#lbox .item'); await page.waitForTimeout(300);
   const wait = ms => page.waitForTimeout(ms);
 
   const rectOf = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2, r: r.right, b: r.bottom }; }, sel);
   const nodeSel = id => '#stage .tp-scene:nth-child(1) [data-id="' + id + '"]';
   const layer = (id, sc) => page.evaluate(([i, s]) => { const l = S.draft.scenes[s || 0].layers.find(x => x.id === i); return l ? JSON.parse(JSON.stringify(l)) : null; }, [id, sc]);
-  const pick = async id => { await page.locator('#layers .item[data-id="' + id + '"]').click(); await wait(60); };
+  const pick = async id => { await page.locator('#lbox .item[data-id="' + id + '"]').click(); await wait(60); };
   const stageBox = () => rectOf('#stage');
   const dirty = () => page.evaluate(() => S.dirty);
   const tname = () => page.locator('#tname').textContent();
@@ -46,12 +46,12 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   assert.equal(await dirty(), true, 'đã sửa'); assert.ok(/đã sửa, chưa lưu/.test(await tname()), 'tên mẫu có nhãn "đã sửa, chưa lưu"');
   const t2c = await rectOf(nodeSel('t2')), sel = await rectOf('#sel');
   near(t2c.cx - t2n.cx, dx, 3, 'chữ trên khung xem dời đúng quãng kéo'); near(sel.cx, t2c.cx, 2.5, 'khung chọn đi theo lớp'); near(sel.cy, t2c.cy, 2.5, '(tâm y)');
-  assert.equal(await page.locator('#layers .item[data-id="t2"]').getAttribute('aria-pressed'), 'true', 'lớp vẫn đang chọn sau khi kéo');
+  assert.equal(await page.locator('#lbox .item[data-id="t2"]').getAttribute('aria-pressed'), 'true', 'lớp vẫn đang chọn sau khi kéo');
   assert.equal(await layer('t3').then(l => l.x), t3.x, 'lớp khác không bị đụng');
   console.log('16.7b kéo dời bằng chuột (đúng quãng, khung chọn theo, báo đã sửa): đạt');
 
   // 2) bấm không kéo (hoặc kéo dưới 3px) thì không đổi gì
-  await page.reload(); await page.waitForSelector('#layers .item'); await wait(300);
+  await page.reload(); await page.waitForSelector('#lbox .item'); await wait(300);
   const q = await rectOf(nodeSel('t2')); await page.mouse.click(q.cx, q.cy); await wait(60);
   assert.equal(await dirty(), false, 'bấm thường: không đổi'); await dragBy(q.cx, q.cy, 2, 1, 2);
   assert.equal(await dirty(), false, 'kéo 2px: coi như bấm'); const t2d = await layer('t2'); assert.equal(t2d.x, 50); assert.equal(t2d.y, 31);
@@ -78,7 +78,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   console.log('16.7b kẹp trong khung: đạt');
 
   // 5) Esc giữa chừng: huỷ, trả về chỗ cũ, không đổi dữ liệu (mẫu mới nạp lại)
-  await page.reload(); await page.waitForSelector('#layers .item'); await wait(300);
+  await page.reload(); await page.waitForSelector('#lbox .item'); await wait(300);
   const e0 = await rectOf(nodeSel('t2')), eb = await layer('t2');
   await page.mouse.move(e0.cx, e0.cy); await page.mouse.down(); await page.mouse.move(e0.cx + 120, e0.cy + 60, { steps: 5 }); await wait(40);
   const mid = await rectOf(nodeSel('t2')); assert.ok(mid.cx - e0.cx > 100, 'đang kéo: chữ đã dời theo chuột');
@@ -135,14 +135,14 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   console.log('16.7b đường kẻ: chỉ đổi chiều dài: đạt');
 
   // 11) sửa chữ: nhấp đúp mở ô sửa chứa chữ gốc (kể cả {chỗ trống}); Ctrl+Enter ghi; danh sách lớp + khung xem đổi; Esc huỷ
-  await page.reload(); await page.waitForSelector('#layers .item'); await wait(300);
+  await page.reload(); await page.waitForSelector('#lbox .item'); await wait(300);
   const tr = await rectOf(nodeSel('t3'));
   await page.mouse.dblclick(tr.cx, tr.cy); await wait(120);
   assert.equal(await page.locator('#tedit').isVisible(), true, 'nhấp đúp: mở ô sửa chữ'); assert.equal(await page.locator('#tedit').inputValue(), '{chuRe} & {coDau}', 'ô sửa hiện chữ gốc có {chỗ trống}');
   assert.ok(await page.evaluate(() => document.activeElement.id === 'tedit'), 'ô sửa đang có tiêu điểm');
   await page.keyboard.press('Control+A'); await page.keyboard.type('Thành Luân & Mai Trinh'); await page.keyboard.press('Control+Enter'); await wait(300);
   assert.equal(await page.locator('#tedit').isVisible(), false, 'xong: ô sửa đóng'); assert.equal((await layer('t3')).text, 'Thành Luân & Mai Trinh', 'chữ ghi vào bản nháp');
-  assert.ok((await page.locator('#stage').textContent()).includes('Thành Luân & Mai Trinh'), 'khung xem vẽ chữ mới'); assert.ok(/Thành Luân & Mai Trinh/.test(await page.locator('#layers .item[data-id="t3"]').textContent()), 'danh sách lớp đổi nhãn');
+  assert.ok((await page.locator('#stage').textContent()).includes('Thành Luân & Mai Trinh'), 'khung xem vẽ chữ mới'); assert.ok(/Thành Luân & Mai Trinh/.test(await page.locator('#lbox .item[data-id="t3"]').textContent()), 'danh sách lớp đổi nhãn');
   assert.equal(await dirty(), true); assert.ok(await page.evaluate(() => document.activeElement.id === 'hit'), 'tiêu điểm trả về khung soạn');
   // Esc huỷ
   const tr2 = await rectOf(nodeSel('t3')); await page.mouse.dblclick(tr2.cx, tr2.cy); await wait(100);
@@ -172,12 +172,12 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
   console.log('16.7b chữ rỗng giữ chữ cũ; hình không mở ô sửa: đạt');
 
   // 14) đang "Xem chữ đã điền": kéo dời vẫn được, nhưng sửa chữ bị chặn + báo
-  await page.reload(); await page.waitForSelector('#layers .item'); await wait(300);
+  await page.reload(); await page.waitForSelector('#lbox .item'); await wait(300);
   await page.click('#viewFilled'); await page.waitForFunction(() => /Thành Đạt/.test(document.querySelector('#stage .tp-stage').textContent)); await wait(100);
   const fl2 = await rectOf(nodeSel('t3')); await page.mouse.dblclick(fl2.cx, fl2.cy); await wait(100);
   assert.equal(await page.locator('#tedit').isVisible(), false, 'xem đã điền: không mở ô sửa'); assert.ok(/Tắt/.test(await statusText()) && /đã điền/.test(await statusText()), 'báo tắt Xem chữ đã điền rồi sửa');
   const mv = await layer('t2'), mr = await rectOf(nodeSel('t2')); await dragBy(mr.cx, mr.cy, 0, st.h * 0.04); near((await layer('t2')).y - mv.y, 4, 0.4, 'xem đã điền: vẫn kéo dời được');
-  assert.ok((await page.locator('#layers').textContent()).includes('{chuRe}'), 'danh sách lớp vẫn chữ gốc'); assert.equal((await layer('t3')).text, '{chuRe} & {coDau}', 'bản nháp vẫn là chữ gốc chưa điền');
+  assert.ok((await page.locator('#lbox').textContent()).includes('{chuRe}'), 'danh sách lớp vẫn chữ gốc'); assert.equal((await layer('t3')).text, '{chuRe} & {coDau}', 'bản nháp vẫn là chữ gốc chưa điền');
   await page.click('#viewFilled'); await wait(150);
   console.log('16.7b xem chữ đã điền: dời được, sửa chữ bị chặn: đạt');
 
@@ -206,7 +206,7 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (đư
     const p = await browser.newPage({ viewport: { width: w, height: h } });
     p.on('pageerror', e => errors.push(String(e))); await p.exposeFunction('__main', async (m, a) => { calls.push(m); return m === 'tplList' ? T.list() : m === 'tplGet' ? T.get(a[0]) : m === 'tplResolve' ? T.resolveDraft(a[0]) : null; });
     await p.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
-    await p.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await p.waitForSelector('#layers .item'); await p.waitForTimeout(300);
+    await p.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html')); await p.waitForSelector('#lbox .item'); await p.waitForTimeout(300);
     const s0 = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { w: r.width, h: r.height }; });
     const n = await p.evaluate(() => { const r = document.querySelector('#stage .tp-scene:nth-child(1) [data-id="t2"]').getBoundingClientRect(); return { cx: r.x + r.width / 2, cy: r.y + r.height / 2 }; });
     await p.mouse.move(n.cx, n.cy); await p.mouse.down(); await p.mouse.move(n.cx + s0.w * 0.1, n.cy + s0.h * 0.05, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);

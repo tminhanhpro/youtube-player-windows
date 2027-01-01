@@ -2,6 +2,7 @@
 // GĐ20.4 → UX.5d (Chromium thật) — Hoàn tác mở dự án: nút đã rời ⚙ Bàn LED sang Cài đặt → Dự án (UX.5c/5d). Ở cửa sổ chính chỉ còn đường chạy: sự kiện «project-run»
 // {kind:'undo'} từ Cài đặt gọi đúng projectUndo (hộp xác nhận ở main), báo đúng mọi kết quả (đã hoàn tác, huỷ = im lặng, từng lý do lỗi); Mở dự án báo «hoàn tác được trong Cài đặt → Dự án»;
 // ⚙ không còn nút Hoàn tác; cửa sổ chính không tự hỏi projectUndoInfo nữa (Cài đặt tự hỏi); KARAOKE bỏ qua (R15); không lệnh trình phát nào; không lỗi JS.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

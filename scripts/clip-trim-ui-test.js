@@ -167,7 +167,7 @@ assert.equal(Core.fieldsFor({ type: 'local' }).trim, true); for (const t of ['im
   calls.length = 0; await openTrim(0); await drag('in', [2.5]); await wait(450);
   assert.deepEqual(previewTakes(), [clipNow(0).id], 'clip đang soi trước: nạp lại Preview một lần'); await page.keyboard.press('Escape'); await wait(150);
   calls.length = 0; await openTrim(1); await drag('in', [1]); await wait(450);
-  assert.deepEqual(previewTakes(), [], 'clip không ở Preview: không đụng Preview'); assert.deepEqual(clipNow(1).trim, { in: 1 }); assert.deepEqual(clipNow(0).trim, { in: 2.5, out: 5 }, 'hai clip độc lập');
+  assert.deepEqual(previewTakes(), [clipNow(1).id], 'clip không ở Preview: chỉ lên Preview một lần do mở hộp (S5.1)'); assert.deepEqual(clipNow(1).trim, { in: 1 }); assert.deepEqual(clipNow(0).trim, { in: 2.5, out: 5 }, 'hai clip độc lập');
   await page.click('#csDone'); await wait(100);
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join(' | '));
   await browser.close();

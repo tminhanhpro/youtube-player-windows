@@ -264,6 +264,7 @@
     t.style.textAlign = ['left', 'center', 'right'].includes(l.align) ? l.align : 'center';
     t.style.letterSpacing = num(l.spacing, 0, -0.1, 1) + 'em'; t.style.lineHeight = String(num(l.lineHeight, 1.2, 0.8, 2.5));
     t.style.fontWeight = l.bold === true ? '700' : '400'; t.style.fontStyle = l.italic === true ? 'italic' : 'normal';
+    if (l.upper === true) t.style.textTransform = 'uppercase';
     applyPaint(t, l);
     el.appendChild(t);
     placeStyle(el, l, num(l.w, 80, 1, 100) / 100 * W, null);
@@ -447,6 +448,7 @@
           if (!l || typeof l !== 'object') continue;
           const el = l.type === 'text' ? textLayer(l) : l.type === 'shape' ? shapeLayer(l) : l.type === 'image' ? imageLayer(l) : null;
           if (!el) continue;
+          if (l.hidden === true) el.style.display = 'none';
           s.appendChild(el);
           const ar = setupAnim(el, l, l.type === 'text' ? 'text' : 'shape'); if (ar) sa.push(ar);
           if (l.type === 'text') { userFont(l.font); const f = FONT_STACK[l.font] ? l.font : DEFAULT_FONT; fonts.add(f); samples[f] = (samples[f] || '') + String(l.text || ''); }

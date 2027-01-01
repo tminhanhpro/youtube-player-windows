@@ -1,5 +1,5 @@
 'use strict';
-// GĐ14.6 — phím Alt+1…9,0,Q,W = GO ô 1…12 (Chromium thật + main/clips.js THẬT làm bộ não giả):
+// GĐ14.6 + S4.6 — phím Alt+1…8,Q…I làm theo lựa chọn của ô (mặc định Preview) (Chromium thật + main/clips.js THẬT làm bộ não giả):
 // GO gửi clipTake 'take', mặt ô gửi 'preview', menu ⋯ (Cut · Lặp · Tiếng · Đổi tên · Xoá), ô đang chiếu tô đỏ / đang soi trước tô xanh,
 // file mất / clip fx báo rõ, không nút lồng nút, bàn phím (Escape, ↑/↓), bấm ra ngoài đóng, không tràn, vẽ lại không mất focus.
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
@@ -56,11 +56,11 @@ const { Clips } = require('../main/clips');
   const toast = () => page.locator('#toast').textContent();
   await wait(200);
   // 1) đúng ánh xạ: Alt+1 = ô 1 (chỉ số 0), Alt+0 = ô 10 (9), Alt+Q = ô 11 (10), Alt+W = ô 12 (11, file mất)
-  await page.keyboard.press('Alt+Digit1'); await wait(80); assert.deepEqual(takes().pop(), [idA, 'take'], 'Alt+1 → ô 1');
-  await page.keyboard.press('Alt+Digit0'); await wait(80); assert.deepEqual(takes().pop(), [idB, 'take'], 'Alt+0 → ô 10');
-  await page.keyboard.press('Alt+KeyQ'); await wait(80); assert.deepEqual(takes().pop(), [idQ, 'take'], 'Alt+Q → ô 11');
+  await page.keyboard.press('Alt+Digit1'); await wait(80); assert.deepEqual(takes().pop(), [idA, 'preview'], 'Alt+1 → ô 1');
+  await page.keyboard.press('Alt+KeyW'); await wait(80); assert.deepEqual(takes().pop(), [idB, 'preview'], 'Alt+W → ô 10');
+  await page.keyboard.press('Alt+KeyE'); await wait(80); assert.deepEqual(takes().pop(), [idQ, 'preview'], 'Alt+E → ô 11');
   const n = takes().length;
-  await page.keyboard.press('Alt+KeyW'); await wait(80); assert.equal(takes().length, n, 'Alt+W → ô 12 file mất: không gửi'); assert.ok(/bị mất/.test(await toast()), await toast());
+  await page.keyboard.press('Alt+KeyR'); await wait(80); assert.equal(takes().length, n, 'Alt+R → ô 12 file mất: không gửi'); assert.ok(/bị mất/.test(await toast()), await toast());
   // 2) ô trống: báo, không gửi
   await page.keyboard.press('Alt+Digit5'); await wait(80); assert.equal(takes().length, n); assert.ok(/còn trống/.test(await toast()), await toast());
   // 3) chỉ khi bấm đúng tổ hợp: không Alt / có Ctrl / có Shift thì không chạy; phím 1–9 thường vẫn là hiệu ứng riêng
@@ -81,17 +81,19 @@ const { Clips } = require('../main/clips');
   await page.locator('#clipGrid [data-slot="0"] .cmore').click(); await wait(60); const n4 = takes().length;
   await page.keyboard.press('Alt+Digit1'); await wait(80); assert.equal(takes().length, n4 + 1); assert.equal(await page.locator('#clipMenu').isVisible(), false, 'phím đóng menu ⋯');
   // 8) nhãn phím trên ô và GO
-  assert.equal(await page.locator('#clipGrid [data-slot="0"] .ck').textContent(), '1'); assert.equal(await page.locator('#clipGrid [data-slot="9"] .ck').textContent(), '0'); assert.equal(await page.locator('#clipGrid [data-slot="10"] .ck').textContent(), 'Q');
-  assert.equal(await page.locator('#clipGrid [data-slot="0"] .cgo').getAttribute('aria-keyshortcuts'), 'Alt+1'); assert.ok((await page.locator('#clipGrid [data-slot="11"] .cgo').getAttribute('title')).includes('Alt+W'));
+  assert.equal(await page.locator('#clipGrid [data-slot="0"] .ck').textContent(), '1'); assert.equal(await page.locator('#clipGrid [data-slot="9"] .ck').textContent(), 'W'); assert.equal(await page.locator('#clipGrid [data-slot="10"] .ck').textContent(), 'E');
+  assert.equal(await page.locator('#clipGrid [data-slot="0"] .cface').getAttribute('aria-keyshortcuts'), 'Alt+1'); assert.ok((await page.locator('#clipGrid [data-slot="11"] .cface').getAttribute('title')).includes('Alt+R'));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, 'không tràn');
   // 9) ngăn đóng → không chạy
-  await page.click('#ledToggle'); await wait(80); const n5 = takes().length; await page.keyboard.press('Alt+Digit1'); await wait(80); assert.equal(takes().length, n5, 'ngăn Bàn LED đóng: không chạy');
-  await page.click('#ledToggle'); await wait(80);
+  if (!(await page.evaluate(() => document.body.classList.contains('console')))) {   // S11.7u: khung Console không đóng được Bàn LED
+  await page.evaluate(() => document.getElementById('ledToggle').click()); await wait(80); const n5 = takes().length; await page.keyboard.press('Alt+Digit1'); await wait(80); assert.equal(takes().length, n5, 'ngăn Bàn LED đóng: không chạy');
+  await page.evaluate(() => document.getElementById('ledToggle').click()); await wait(80);
+  }
   // 10) không ở FULL → không chạy
   await page.evaluate(() => window.__emit('mode', 'KARAOKE')); await wait(100); const n6 = takes().length; await page.keyboard.press('Alt+Digit1'); await wait(80);
   assert.equal(takes().length, n6, 'KARAOKE: không chạy'); await page.evaluate(() => window.__emit('mode', 'FULL')); await wait(100);
   await page.keyboard.press('Alt+Digit1'); await wait(80); assert.equal(takes().length, n6 + 1, 'về FULL: chạy lại');
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join(' | '));
   await browser.close();
-  console.log('14.6 phím Alt+1…9,0,Q,W (đúng ô, chỉ FULL + ngăn mở + không hộp thoại, ô trống/file mất báo, không bắn lặp, đúng tab, nhãn phím): đạt');
+  console.log('14.6 phím Alt+1…8,Q…I (đúng ô, chỉ FULL + ngăn mở + không hộp thoại, ô trống/file mất báo, không bắn lặp, đúng tab, nhãn phím): đạt');
 })().catch(e => { console.error(e); process.exit(1); });

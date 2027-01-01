@@ -2,21 +2,41 @@
 <html lang="vi"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>Bản quyền phần mềm</title>
-<style>:root{color-scheme:dark}body{font:14px system-ui,sans-serif;background:#14161b;color:#eee;margin:20px}code{font-size:20px}input{width:100%;box-sizing:border-box;padding:8px;margin:6px 0}button{padding:7px 14px;margin-right:8px}#licState{padding:8px;background:#4a3510;border-radius:6px}</style>
-</head><body>
-<h2>Bản quyền phần mềm</h2>
-<div id="licState">Chưa kích hoạt</div>
-<p>Mã máy<br><code id="licCode">…</code> <button type="button" id="licCopy">Sao chép</button></p>
-<label for="licKey">Key bản quyền</label><input id="licKey" maxlength="300" autocomplete="off">
-<button type="button" id="licActivate">Kích hoạt</button><button type="button" id="licExit">Thoát</button>
+<style>
+:root{color-scheme:dark}
+body{font:14px system-ui,sans-serif;background:#070b0e;color:#fff;margin:0;padding:16px;display:flex;justify-content:center}
+main{width:100%;max-width:440px;box-sizing:border-box;background:#11181d;border:1px solid #25323c;border-radius:10px;padding:18px}
+header{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:12px}header img{width:56px;height:56px}header h1{font-size:18px;margin:0}header span{color:#9fb0bb;font-size:12px}
+#licDetail{margin:8px 0 0;color:#ffcc80}#licKey{resize:none;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+#licState{padding:8px;background:#18222a;border-radius:10px;text-align:center;font-weight:600}
+label{display:block;margin-top:10px;color:#d6d6e2}
+.row{display:flex;gap:8px;align-items:center;margin-top:6px}.row>:first-child{flex:1;min-width:0}
+code{font-size:18px;overflow-wrap:anywhere}
+input,textarea{width:100%;box-sizing:border-box;padding:8px;background:#18222a;color:#fff;border:1px solid #25323c;border-radius:10px;font:inherit}
+button{min-height:34px;padding:0 14px;background:#18222a;color:#fff;border:1px solid #25323c;border-radius:10px;font:inherit;font-weight:600}
+button:hover{border-color:#ff8a1f}button:disabled{opacity:.4}
+:is(button,input,textarea):focus-visible{outline:2px solid #ff8a1f;outline-offset:2px}
+#licActivate,#licReg,#licTrial{background:#ff8a1f;border-color:#ff8a1f;color:#111}
+.box{border:1px dashed #3a4a56;border-radius:10px;padding:10px 12px;margin-top:12px}.box h2{font-size:14px;margin:0 0 4px}
+#licRegBox input{margin-bottom:4px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#licContact{margin:0;color:#9fb0bb}#licExit{margin-left:auto}
+#licMsg{min-height:1.4em;margin:10px 0 0;color:#ffcc80}
+[hidden]{display:none!important}
+</style>
+</head><body><main>
+<header><img src="logo_mark.png" alt=""><h1>SLED Control Center</h1><span>Bản quyền phần mềm</span></header>
+<div id="licState" role="status">…</div>
+<p id="licDetail" hidden></p>
+<label>Mã máy</label><div class="row"><code id="licCode">…</code><button type="button" id="licCopy">Sao chép</button></div>
+<label for="licKey">Khoá mới</label><div class="row"><textarea id="licKey" rows="4" maxlength="300" autocomplete="off" spellcheck="false" placeholder="SLED-…"></textarea><button type="button" id="licActivate">Kích hoạt</button></div>
 <p><button type="button" id="licRelease" hidden>Chuyển sang máy khác…</button></p>
-<textarea id="licTransfer" rows="4" style="width:100%" readonly hidden aria-label="Mã xác nhận chuyển"></textarea>
-<p><button type="button" id="licTrial" hidden>Dùng thử miễn phí 7 ngày</button></p>
-<fieldset id="licRegBox" hidden style="border:1px solid #444;border-radius:6px;margin:0 0 10px"><legend>Dùng thử miễn phí 7 ngày</legend>
+<textarea id="licTransfer" rows="4" readonly hidden aria-label="Mã xác nhận chuyển"></textarea>
+<div class="box" id="licTrialBox" hidden><h2>Chưa có key?</h2><button type="button" id="licTrial" hidden>Dùng thử miễn phí 7 ngày</button></div>
+<fieldset id="licRegBox" class="box" hidden><legend>Chưa có key? Dùng thử miễn phí 7 ngày</legend>
 <p id="licRegNotice" style="margin:4px 0"></p>
 <label for="licName">Họ tên</label><input id="licName" maxlength="80" autocomplete="name">
 <label for="licPhone">Số điện thoại</label><input id="licPhone" maxlength="20" autocomplete="tel" inputmode="tel">
 <button type="button" id="licReg">Dùng thử</button></fieldset>
-<p id="licMsg" role="status"></p><p id="licContact" hidden></p>
-<script src="license.js"></script>
-</body></html>
+<p id="licMsg" role="status"></p>
+<footer><p id="licContact" hidden></p><button type="button" id="licExit">Thoát</button></footer>
+</main><script src="license.js"></script></body></html>

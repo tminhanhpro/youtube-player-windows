@@ -8,11 +8,11 @@ function newer(a, b) {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 }
-async function read(fetchFn, url, signal) {
+async function read(fetchFn, url, signal, max = MAX) {
   const r = await fetchFn(url, { signal, redirect: 'follow', cache: 'no-store' });
   if (!r.ok || (r.url && !/^https:/i.test(r.url))) throw new Error('NET');
   const parts = []; let n = 0;
-  for await (const c of r.body) { n += c.length; if (n > MAX) throw new Error('BIG'); parts.push(Buffer.from(c)); }
+  for await (const c of r.body) { n += c.length; if (n > max) throw new Error('BIG'); parts.push(Buffer.from(c)); }
   return Buffer.concat(parts);
 }
 /** -> { state: 'NO_URL'|'NO_KEY'|'NET'|'BIG'|'BAD_SIG'|'BAD_DATA'|'LATEST'|'NEW', version?, notes? } */
@@ -31,4 +31,6 @@ async function check({ url, current, publicKey, fetchFn = fetch, timeout = TIMEO
   } catch (e) { return { state: e && e.message === 'BIG' ? 'BIG' : 'NET' }; }
   finally { clearTimeout(t); }
 }
-module.exports = { MAX, TIMEOUT, newer, check, read };
+// Địa chỉ điền sẵn: cái người dùng đã nhập, chưa có thì cái workflow ghi vào package.json lúc build.
+const address = (saved, pkg) => normalize(saved) || normalize((pkg || {}).sledUpdateUrl);
+module.exports = { MAX, TIMEOUT, newer, check, read, address };

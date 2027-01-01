@@ -2,7 +2,7 @@
 // GĐ21G.4 (Chromium thật) — hộp thoại "Ghi hình…" trong menu LED ▾. Giao diện THẬT + MediaRecorder THẬT (canvas + WebAudio thay cho cửa sổ TV), cài đặt thật (main/recconf.js + Settings)
 // và bộ ghi file thật (main/recorder.js) ghi ra đĩa; chỉ cầu main là giả. Kiểm: mục menu chỉ ở FULL · mở hộp (nhãn, 2 cảnh báo, giá trị mặc định, ước tính dung lượng) · ép khoảng 1–50 / 0–240 và lưu
 // · đổi / về mặc định thư mục (khoá khi đang ghi) · bắt đầu → nhãn thời gian/dung lượng chạy, nhãn phụ ở menu · đóng hộp không dừng ghi · dừng → thông báo + file hợp lệ trên đĩa
-// · rời FULL thì tự dừng · không có LED / không có tiếng báo đúng · không đụng nhạc/hàng đợi · không lỗi JS.
+// · sang KARAOKE thì tự dừng · không có LED / không có tiếng báo đúng · không đụng nhạc/hàng đợi · không lỗi JS.
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Store, Settings } = require('../main/store');
@@ -55,8 +55,12 @@ async function run(browser, mode) {
   const state = () => $('.rcdlg [data-r=state]').textContent(), stat = () => $('.rcdlg .arstat').textContent();
   const openFromMenu = async () => { await page.click('#ledSys'); await wait(80); await page.click('#ledSysRec'); await wait(150); };
 
-  // 0) chỉ FULL có mục menu LED ▾
-  if (mode !== 'FULL') {
+  // 0) KARAOKE không có mục ghi hình; SMIX khoá cột chuyển cảnh (S9.3), ghi hình bằng nút «● GHI HÌNH» ở hàng nhịp (smix-dock-ui-test)
+  if (mode === 'SMIX') {
+    const clickable = await page.evaluate(() => { const b = document.getElementById('ledSys'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === b || b.contains(e); });
+    assert.equal(clickable, false, 'SMIX: LED ▾ nằm trong cột đã khoá'); assert.deepEqual(errors, [], mode + ': không lỗi JS'); await page.close(); fs.rmSync(tmp, { recursive: true, force: true }); return;
+  }
+  if (mode === 'KARAOKE') {
     assert.equal(await $('#ledSysRec').isVisible(), false, mode + ': không có mục Ghi hình…'); assert.equal(await $('#ledSys').isVisible(), false);
     assert.deepEqual(errors, [], mode + ': không lỗi JS'); await page.close(); fs.rmSync(tmp, { recursive: true, force: true }); return;
   }
@@ -109,11 +113,11 @@ async function run(browser, mode) {
   await wait(1200); await $('.rcdlg [data-r=go]').click(); await until(async () => (await state()) === 'Đang dừng', 5000, 'dừng 2'); assert.equal((await page.$$eval('.rcdlg .rcwarn li', l => l.length)), 2, 'ghi xong thì hết cảnh báo riêng'); noAudio = false;
   assert.equal(fs.readdirSync(altDir).length, 2);
 
-  // 8) rời FULL thì tự dừng, phần đã ghi được giữ
+  // 8) sang KARAOKE thì tự dừng, phần đã ghi được giữ
   await $('.rcdlg [data-r=go]').click(); await until(async () => /^● Đang ghi/.test(await state()), 4000, 'đang ghi lần 3'); await wait(1500);
   await $('.rcdlg [data-r=close]').click(); await wait(80);
-  await emit('mode', 'KARAOKE'); await until(() => recording === false, 5000, 'tự dừng khi rời FULL'); await wait(200);
-  assert.ok(/Đã dừng ghi hình vì rời chế độ FULL\. Đã lưu 1 file/.test(await $('#toast').textContent()), await $('#toast').textContent()); assert.equal(fs.readdirSync(altDir).length, 3);
+  await emit('mode', 'KARAOKE'); await until(() => recording === false, 5000, 'tự dừng khi sang KARAOKE'); await wait(200);
+  assert.ok(/Đã dừng ghi hình vì chuyển sang KARAOKE\. Đã lưu 1 file/.test(await $('#toast').textContent()), await $('#toast').textContent()); assert.equal(fs.readdirSync(altDir).length, 3);
   for (const f2 of fs.readdirSync(altDir)) assert.ok(fs.statSync(path.join(altDir, f2)).size > 2000, f2);
   await emit('mode', 'FULL'); await wait(100);
 

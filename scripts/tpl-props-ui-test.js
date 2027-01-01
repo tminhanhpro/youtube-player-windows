@@ -6,7 +6,7 @@ const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const { Templates } = require('../main/templates');
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
+const ALLOWED = ['tplEventGet', 'tplList', 'tplGet', 'tplResolve', 'fontList'];
 
 (async () => {
   const browser = await chromium.launch(), errors = [], calls = [];
@@ -23,7 +23,7 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html'));
-  await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+  await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
   const wait = ms => page.waitForTimeout(ms);
   const layer = id => page.evaluate(i => JSON.parse(JSON.stringify(curLayers().find(l => l.id === i) || null)), id);
   const dirty = () => page.evaluate(() => S.dirty);
@@ -34,14 +34,22 @@ const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList'];
   assert.equal(await visible('#propBox'), false, 'chưa chọn lớp: ẩn');
   const info = await page.evaluate(() => { const L = curLayers(); const t = L.find(l => l.type === 'text'), s = L.find(l => l.type === 'shape'); return { t: t && t.id, s: s && s.id }; });
   assert.ok(info.t, 'mẫu đầu có lớp chữ');
-  await page.locator('#layers .item[data-id="' + info.t + '"]').click(); await wait(80);
+  await page.locator('#lbox .item[data-id="' + info.t + '"]').click(); await wait(80);
   assert.equal(await visible('#propBox'), true, 'chọn lớp chữ: có bảng');
   const l0 = await layer(info.t);
   assert.equal(await page.inputValue('#propSize'), String(l0.size).replace('.', ','), 'ô cỡ khớp lớp');
   assert.equal(await page.getAttribute('#propAlign-' + (l0.align || 'center'), 'aria-pressed'), 'true', 'nút căn lề khớp lớp');
   assert.equal(await page.isChecked('#propBold'), l0.bold === true); assert.equal(await page.isChecked('#propItalic'), l0.italic === true);
-  if (info.s) { await page.locator('#layers .item[data-id="' + info.s + '"]').click(); await wait(60); assert.equal(await visible('#propBox'), false, 'chọn hình: ẩn bảng'); await page.locator('#layers .item[data-id="' + info.t + '"]').click(); await wait(60); }
+  if (info.s) { await page.locator('#lbox .item[data-id="' + info.s + '"]').click(); await wait(60); assert.equal(await visible('#propBox'), false, 'chọn hình: ẩn bảng'); await page.locator('#lbox .item[data-id="' + info.t + '"]').click(); await wait(60); }
   assert.equal(await dirty(), false, 'chỉ chọn thì chưa «đã sửa»');
+  // S7.2b: nút trên từng dòng lớp
+  const count = () => page.evaluate(() => curLayers().length), n0 = await count();
+  const row = id => page.locator('#lbox .lrow:has(.item[data-id="' + id + '"])');
+  await row(info.t).locator('[data-act="dup"]').click(); await wait(80); assert.equal(await count(), n0 + 1, 'nhân đôi từ dòng lớp');
+  await page.locator('#lbox .lrow:has(.item[aria-pressed="true"]) [data-act="del"]').click(); await wait(80); assert.equal(await count(), n0, 'xoá từ dòng lớp');
+  assert.equal(await page.locator('#lbox .lrow [data-act="up"]').first().isDisabled(), true, 'lớp trên cùng không lên được');
+  await page.evaluate(() => { travel(-1); travel(-1); S.dirty = false; }); await wait(120);
+  await page.locator('#lbox .item[data-id="' + info.t + '"]').click(); await wait(80);
   console.log('1) hiện/ẩn bảng theo lớp đang chọn: đạt');
 
   // 2) gõ cỡ + Enter: lưu 9,5; thành 1 bước Hoàn tác; bản nháp «đã sửa»

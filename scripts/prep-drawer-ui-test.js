@@ -2,7 +2,9 @@
 // UX.5a (Chromium thật) — ngăn CHUẨN BỊ (Tầng 2): nút #prepBtn chỉ có ở FULL/SMIX (KARAOKE không thấy, R15); bảng mở/đóng bằng nút, Esc, bấm ra ngoài;
 // mỗi mục chạy đúng lệnh có sẵn (Soạn mẫu → tplEditorOpen, Tải sẵn → hộp tải, Lưới clip → mở Bàn LED, Test pattern → menu LED ▾ đã bung), "Kiểm tra trước khi diễn" mở được từ UX.7 (kiểm riêng ở preflight-ui-test.js);
 // khối 4 ô T-Bar + Stinger đã dời khỏi ⚙ Bàn LED sang ngăn này; nút «Tải Sẵn Về Máy» trên thanh trên chỉ còn ở KARAOKE; mũi tên chạy vòng; không tràn ngang.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
+require('./lib-old-layout');
 const { chromium } = require('playwright');
 const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
 (async () => {
@@ -38,7 +40,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   // ---- FULL
   {
     const page = await dash('FULL');
-    assert.equal(await vis(page, '#prepBtn'), true, 'FULL: có nút CHUẨN BỊ'); assert.equal(await vis(page, '#prepPop'), false, 'đóng sẵn');
+    await page.evaluate(() => window.ytpCmdBar.open()); assert.equal(await vis(page, '#prepBtn'), true, 'FULL: có nút CHUẨN BỊ'); assert.equal(await vis(page, '#prepPop'), false, 'đóng sẵn');
     assert.equal(await vis(page, '#t-dl'), false, 'FULL: nút «Tải Sẵn Về Máy» trên thanh trên đã ẩn (dời vào ngăn CHUẨN BỊ)');
     assert.equal(await page.getAttribute('#prepBtn', 'aria-expanded'), 'false');
     await page.click('#prepBtn'); await wait(page, 80);
@@ -89,7 +91,7 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   // ---- SMIX: có nút, chỉ mục dùng được ở SMIX
   {
     const page = await dash('SMIX');
-    assert.equal(await vis(page, '#prepBtn'), true, 'SMIX: có nút CHUẨN BỊ'); assert.equal(await vis(page, '#t-dl'), false, 'SMIX: nút Tải sẵn trên thanh trên ẩn');
+    await page.evaluate(() => window.ytpCmdBar.open()); assert.equal(await vis(page, '#prepBtn'), true, 'SMIX: có nút CHUẨN BỊ'); assert.equal(await vis(page, '#t-dl'), false, 'SMIX: nút Tải sẵn trên thanh trên ẩn');
     await page.click('#prepBtn'); await wait(page, 80);
     assert.equal(await vis(page, '#prepDl'), true, 'SMIX: Tải Sẵn Về Máy'); for (const id of ['prepTpl', 'prepClips', 'prepTest']) assert.equal(await vis(page, '#' + id), false, id + ' chỉ FULL');
     assert.equal(await vis(page, '#prepPop .tsrow'), false, 'SMIX: không có khối T-Bar/Stinger (chỉ FULL)');

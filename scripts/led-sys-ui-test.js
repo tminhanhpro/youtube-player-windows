@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // GĐ17.7 (giao diện) — menu "LED ▾" trong Bàn LED (Chromium thật, main giả dùng main/outputs.js THẬT): chỉ ở FULL, 5 mục, Test pattern mở ngay trong menu,
 // Blackout/Màn chờ/Tắt LED, ép cỡ cabinet, Escape/mũi tên/bấm ra ngoài, không mở hai menu cùng lúc, KARAOKE không thấy gì mới, không lệnh nào đụng nhạc (R11).
 const path = require('path'), fs = require('fs'), assert = require('assert');

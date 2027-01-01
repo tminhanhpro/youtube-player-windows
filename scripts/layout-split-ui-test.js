@@ -3,6 +3,8 @@
 // FULL: kéo thanh chia phải đổi bề rộng khối bên phải (ép khoảng 400–760), kéo thanh chia trái đổi bề rộng Hàng đợi (cột tìm bài còn ≥ 520), ←/→ ±16 · Shift ±64,
 // nhấp đúp = mặc định, lưu qua setUiLayout MỘT lần khi thả chuột, khoá / ĐANG DIỄN chặn kéo, kéo không làm tràn ngang · SMIX có riêng bố cục · sự kiện ui-layout từ nơi khác được nhận.
 // Chạy: node scripts/layout-split-ui-test.js
+require('./_them-menu');
+process.env.LAYOUT_OLD = '1';
 const assert = require('assert');
 const { chromium, open, probe } = require('./_layout-ui-helper');
 (async () => {

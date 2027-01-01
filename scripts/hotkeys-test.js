@@ -18,10 +18,10 @@ eq(H.normAccel('Ctrl+F24'), 'Ctrl+F24'); eq(H.normAccel('Ctrl+F1'), 'Ctrl+F1');
 // ---- 2) phím cố định được ưu tiên — mọi phím cố định đã biết đều bị chặn
 const fixed = ['M', 'Shift+M', 'O', 'W', 'L', 'F', 'Shift+F', 'I', '/', 'Ctrl+/', 'Space', 'Alt+Space', 'Plus', '=', '-', 'Ctrl+-', 'NumAdd', 'NumSub',
   '1', '5', '9', 'Num3', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+K', 'Ctrl+S', 'Ctrl+O', 'Ctrl+Shift+P', 'Ctrl+Left', 'Ctrl+Right', 'Up', 'Down', 'Left', 'Right', 'Shift+Up', 'Alt+Left',
-  'Delete', 'Enter', 'Ctrl+Enter', 'Escape', 'Tab', 'Alt+1', 'Alt+0', 'Alt+Q', 'Alt+W', 'Alt+F4', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+Y'];
+  'Delete', 'Enter', 'Ctrl+Enter', 'Escape', 'Tab', 'Alt+1', 'Alt+E', 'Alt+Q', 'Alt+W', 'Alt+F4', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+Y'];
 for (const a of fixed) ok(H.reservedHit(a), 'phải là phím cố định: ' + a);
 // ...và các phím TỰ DO thì không bị chặn nhầm
-const free = ['A', 'B', 'Shift+L', 'Ctrl+L', 'Alt+L', '0', 'Num0', 'Shift+1', 'Ctrl+1', 'Ctrl+Alt+1', 'Alt+Shift+1', 'Ctrl+Shift+F5', 'F5', 'F9', 'Ctrl+Alt+Q', 'Alt+E', 'Ctrl+Shift+S', 'Ctrl+Shift+O',
+const free = ['A', 'B', 'Shift+L', 'Ctrl+L', 'Alt+L', '0', 'Num0', 'Shift+1', 'Ctrl+1', 'Ctrl+Alt+1', 'Alt+Shift+1', 'Ctrl+Shift+F5', 'F5', 'F9', 'Ctrl+Alt+Q', 'Alt+P', 'Ctrl+Shift+S', 'Ctrl+Shift+O',
   'Ctrl+Up', 'Ctrl+Down', 'Ctrl+Alt+P', 'Ctrl+P', 'Shift+P', 'Ctrl+Shift+A', 'Alt+A', 'Home', 'PageUp', 'Backspace', 'Alt+0'.replace('Alt+0', 'Ctrl+0')];
 for (const a of free) eq(H.reservedHit(a), null, 'phím tự do: ' + a);
 ok(H.reservedHit({ ctrl: false, alt: false, shift: false, key: 'M' }), 'nhận cả dạng đã đọc'); eq(H.reservedHit('rác'), null); eq(H.reservedHit(null), null);
@@ -39,11 +39,11 @@ ok(/String\(e\.key\)\.toLowerCase\(\) !== 'p'/.test(dash), 'dashboard.js còn Ct
 
 // ---- 3) số kèm theo
 const A = H.ACTIONS;
-eq(Object.keys(A).length, 16, '16 hành động đúng plan');
+eq(Object.keys(A).length, 18, '18 hành động (thêm «rail» S3.4, «stop-all» T2.3)');
 for (const id of ['clip-play', 'smix-cell', 'smix-col', 'cut', 'fade', 'quick-play', 'ftb', 'blackout', 'standby', 'auto-next', 'auto-stop', 'layer-hide', 'layer-play', 'longview', 'master-up', 'master-down']) ok(A[id], 'có hành động ' + id);
 eq(H.normArg('cut', { x: 1 }), null, 'hành động không cần số -> null'); eq(H.normArg('nope', {}), undefined);
 eq(H.normArg('clip-play', { n: 3 }), { n: 3 }); eq(H.normArg('clip-play', { n: '12' }), { n: 12 }, 'chuỗi số hợp lệ được nhận');
-for (const bad of [{ n: 0 }, { n: 13 }, { n: -1 }, { n: 1.5 }, { n: 'a' }, { n: '' }, { n: '1e1' }, {}, null, [], 'x', { n: NaN }, { n: Infinity }]) eq(H.normArg('clip-play', bad), undefined, 'clip sai: ' + JSON.stringify(bad));
+for (const bad of [{ n: 0 }, { n: 17 }, { n: -1 }, { n: 1.5 }, { n: 'a' }, { n: '' }, { n: '1e1' }, {}, null, [], 'x', { n: NaN }, { n: Infinity }]) eq(H.normArg('clip-play', bad), undefined, 'clip sai: ' + JSON.stringify(bad));
 eq(H.normArg('smix-col', { col: 16 }), { col: 16 }); eq(H.normArg('smix-col', { col: 17 }), undefined); eq(H.normArg('smix-col', { col: 0 }), undefined);
 eq(H.normArg('smix-cell', { layer: 8, col: 16 }), { layer: 8, col: 16 }); eq(H.normArg('smix-cell', { layer: 9, col: 1 }), undefined); eq(H.normArg('smix-cell', { layer: 1 }), undefined); eq(H.normArg('smix-cell', { col: 1 }), undefined);
 eq(H.normArg('layer-hide', { layer: 1 }), { layer: 1 }); eq(H.normArg('layer-play', { layer: 9 }), undefined);
@@ -110,7 +110,7 @@ r = H.add(H.remove(base, 'hk1').list, { action: 'cut', accel: 'Ctrl+Alt+X' }); o
 // ---- 7) mô tả + danh sách hành động + phím toàn cục
 eq(H.describe({ action: 'clip-play', arg: { n: 3 } }), 'Phát clip lưới số 3'); eq(H.describe({ action: 'smix-cell', arg: { layer: 2, col: 4 } }), 'Phát ô SMIX: lớp 2, cột 4');
 eq(H.describe({ action: 'master-up', arg: { step: 5 } }), 'Tăng Master 5%'); eq(H.describe({ action: 'cut', arg: null }), 'Cut'); eq(H.describe({ action: 'x' }), ''); eq(H.describe(null), '');
-const al = H.actionList(); eq(al.length, 16); ok(al.every(a => a.id && a.label && Array.isArray(a.modes) && a.modes.length), 'mỗi hành động có tên + chế độ');
+const al = H.actionList(); eq(al.length, 18); ok(al.every(a => a.id && a.label && Array.isArray(a.modes) && a.modes.length), 'mỗi hành động có tên + chế độ');
 ok(al.find(a => a.id === 'blackout').modes.length === 3 && al.find(a => a.id === 'cut').modes.join() === 'FULL', 'chế độ dùng được');
 ok(H.canBeGlobal('Ctrl+Alt+X') && H.canBeGlobal('F9') && H.canBeGlobal('Alt+F9') && H.canBeGlobal('Ctrl+Shift+F5'), 'phím toàn cục hợp lệ');
 ok(!H.canBeGlobal('A') && !H.canBeGlobal('Shift+A') && !H.canBeGlobal('Ctrl+S') && !H.canBeGlobal('Space') && !H.canBeGlobal('Alt+1') && !H.canBeGlobal('rác') && !H.canBeGlobal('Alt+F4'), 'chữ trơn / phím cố định / hỏng không làm toàn cục');

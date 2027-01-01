@@ -166,6 +166,20 @@
     const msg = mk('div', { id: 'sbMsg', className: 'smsg' }); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
     root.append(group, mk('div', { className: 'hint' }, 'FPS là nhịp vẽ của cửa sổ Output nên hiện «—» khi chưa mở Output hoặc cửa sổ đang ẩn. GPU đọc từ bộ đếm của Windows; máy không đọc được thì hiện «—». Tuỳ chọn này nhớ theo máy, không đi theo file Dự án và không bị «Về mặc định» đụng tới.'), msg);
 
+    // ---- S9.2d: Bố cục KARAOKE Mới / Cổ điển (IPC: getKarLayout / karNewSet; sự kiện 'kar-layout')
+    const kar = mk('div', { id: 'karPane' }), karOpts = mk('div', { className: 'opts' }); karOpts.setAttribute('role', 'radiogroup'); karOpts.setAttribute('aria-label', 'Bố cục KARAOKE');
+    const karMsg = mk('div', { id: 'karMsg', className: 'smsg' }); karMsg.setAttribute('role', 'status');
+    const KAR = [['classic', 'Cổ điển'], ['new', 'Mới (mặc định): Tìm bài · Playlist · Program']];
+    const karShow = v => { for (const [i, el] of [...karOpts.children].entries()) { const sel = KAR[i][0] === (v === 'classic' ? 'classic' : 'new'); el.setAttribute('aria-checked', String(sel)); el.className = 'opt' + (sel ? ' on' : ''); el.textContent = (sel ? '✓ ' : '') + KAR[i][1]; } };
+    for (const [id] of KAR) {
+      const b = mk('button', { type: 'button', className: 'opt', id: 'kar-' + id }); b.setAttribute('role', 'radio'); karOpts.appendChild(b);
+      b.onclick = async () => { if (!bridge) return; try { await bridge.call('karNewSet', [id === 'new']); karShow(id); karMsg.textContent = 'Đã lưu.'; karMsg.className = 'smsg'; } catch (e) { karMsg.textContent = 'Không lưu được.'; karMsg.className = 'smsg bad'; } };
+    }
+    karShow('new');
+    kar.append(mk('h2', null, 'Bố cục KARAOKE'), mk('p', null, 'Áp dụng khi ở chế độ KARAOKE và cửa sổ rộng từ 1280 px.'), karOpts, karMsg);
+    root.appendChild(kar);
+    if (bridge) Promise.resolve(bridge.call('getKarLayout')).then(v => { if (alive) karShow(v); }, () => {});
+
     // ---- UX.2c: Đoạn của buổi tiệc & bảng «đoạn → nút gợi ý» (IPC: getSections / setSections(cfg) / resetSections; logic thuần ở renderer/sections.js)
     const SEC = window.ytpSections; let cfg = SEC.defaults(), sbusy = false, armedDel = null;
     const sec = mk('div', { id: 'secPane' });
@@ -875,7 +889,7 @@
     sel.onchange = () => { arm = false; draw(); say(''); };
     open.onclick = async () => {
       const l = cur(); if (!l || busy) return; arm = false;
-      try { const r = await call('layerMapOpen', [l.id]); if (!alive) return; say(r === false ? 'Hộp Mapping chỉ mở được ở chế độ SMIX — hãy chuyển sang SMIX rồi thử lại.' : 'Đã mở hộp Mapping cho ' + l.name + '.', r === false); } catch (e) { if (alive) say('Chưa mở được hộp Mapping.', true); }
+      try { const r = await call('layerMapOpen', [l.id]); if (!alive) return; say(r && r.reason === 'LICENSE' ? 'Đây là tính năng Pro. Hãy dùng thử hoặc nhập Key.' : r === false ? 'Hộp Mapping chỉ mở được ở chế độ SMIX — hãy chuyển sang SMIX rồi thử lại.' : 'Đã mở hộp Mapping cho ' + l.name + '.', r === false || !!(r && r.reason)); } catch (e) { if (alive) say('Chưa mở được hộp Mapping.', true); }
     };
     clr.onclick = async () => {
       const l = cur(); if (!l || !l.map || busy) return;
@@ -899,7 +913,7 @@
     const bridge = window.ytp, HR = window.ytpHotkeysRun;
     const mk = (tag, props, text) => { const e = document.createElement(tag); if (props) Object.assign(e, props); if (text != null) e.textContent = text; return e; };
     // khoảng số hợp lệ (khớp main/hotkeys.js MAX_CLIP/MAX_LAYER/MAX_COL và 1–25 cho bước Master; main vẫn là nơi kiểm cuối)
-    const RANGE = { n: [1, 12, 'Số clip'], layer: [1, 8, 'Lớp'], col: [1, 16, 'Cột'], step: [1, 25, 'Bước (%)'] };
+    const RANGE = { n: [1, 16, 'Số clip'], layer: [1, 8, 'Lớp'], col: [1, 16, 'Cột'], step: [1, 25, 'Bước (%)'] };
     const ARG_FIELDS = { clip: ['n'], cell: ['layer', 'col'], col: ['col'], layer: ['layer'], step: ['step'] };
     const MODE_TEXT = { KARAOKE: 'KARAOKE', FULL: 'FULL', SMIX: 'SMIX' };
     const root = mk('div', { id: 'hkPane' });

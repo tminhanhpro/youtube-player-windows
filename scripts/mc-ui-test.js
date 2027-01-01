@@ -64,7 +64,7 @@ const resolver = require('../main/resolver');
     // cài đặt có 3 mục mới
     await page.evaluate(() => { const o = window.ytp.call; window.ytp.call = async (m, a) => m === 'getSettings' ? { backend: 'AUTO', maxHeight: 720, seedAutoplay: true, gridCols: 3, fullscreenSec: 5, tvOutput: 'AUTO', duckLevel: 20, fadeInSec: 2, fadeOutSec: 4 } : o(m, a); });
     await page.click('#gear'); await page.waitForTimeout(200);
-    const dlg = await page.locator('.dlg').textContent();
+    const dlg = await page.locator('.dlg:visible').textContent();
     assert.ok(dlg.includes('Nhạc hạ còn khi MC nói: 20%') && dlg.includes('Nhạc vào dần đầu mỗi bài: 2 giây') && dlg.includes('Thời gian fade out khi bấm nút: 4 giây'), 'mục cài đặt mới');
     await page.screenshot({ path: '/tmp/dash-settings.png' });
     await page.close();

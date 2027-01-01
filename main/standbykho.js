@@ -65,6 +65,8 @@ function createService(deps) {
     use(id) {
       const o = typeof id === 'string' ? kho.get(id) : null;
       if (!o) return { ok: false, reason: 'NOTFOUND' };
+      const no = deps.refuse ? deps.refuse(o.tpl) : null;   // K15: bản Free không đặt mẫu Pro làm màn chờ
+      if (no) return no;
       try { setStandby({ name: o.name, tpl: o.tpl }); } catch (e) { return { ok: false, reason: 'ERR' }; }
       return { ok: true, id: o.id, name: o.name, screen: getScreen() };
     },

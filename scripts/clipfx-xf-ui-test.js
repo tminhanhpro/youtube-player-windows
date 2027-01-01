@@ -149,7 +149,7 @@ assert.deepEqual(Core.xfDiff(Core.xfVal({}), Core.xfSet({ cl: 50, cr: 40 }, 'cl'
   calls.length = 0; await openVt(0); await drag('dy', [-20]); await wait(450);
   assert.deepEqual(previewTakes(), [clipNow(0).id], 'clip đang soi trước: nạp lại Preview một lần'); await page.keyboard.press('Escape'); await wait(150);
   calls.length = 0; await openVt(1); await drag('dy', [10]); await wait(450);
-  assert.deepEqual(previewTakes(), [], 'clip không ở Preview: không đụng Preview'); assert.equal(clipNow(1).xf.dy, 10); assert.equal(clipNow(0).xf.dy, -20, 'hai clip độc lập');
+  assert.deepEqual(previewTakes(), [clipNow(1).id], 'clip không ở Preview: chỉ lên Preview một lần do mở hộp (S5.1)'); assert.equal(clipNow(1).xf.dy, 10); assert.equal(clipNow(0).xf.dy, -20, 'hai clip độc lập');
   await page.keyboard.press('Escape'); await wait(150);
 
   // 9) nền động cũng có tab; mở lại hộp luôn ở tab Chung

@@ -256,6 +256,8 @@ function scene2(P, O, Lo) {
 
 // ---------------------------------------------------------------- dựng một mẫu từ công thức
 /** recipe = { occasion, layout, palette, motif } -> mẫu thô (chưa kiểm tra) */
+// SA.5c — ba mẫu đứng yên (hạt hoà màu cộng trên nền sáng) dùng hiệu ứng khác hoạ tiết mặc định
+const FX_FIX = { 'an-hoi-oval-reu-bokeh': 'cw_canhhoa_hong', 'thiep-moi-oval-ngoc-bokeh': 'cw_tim_doi_mau', 'chao-mung-banner-reu-timbay': 'cw_mua_tim_do' };
 function build(r) {
   const O = OCCASIONS[r.occasion], Lo = LAYOUTS[r.layout], P = PALETTES[r.palette], M = MOTIFS[r.motif];
   if (!O || !Lo || !P || !M) throw new Error('công thức lạ: ' + JSON.stringify(r));
@@ -282,7 +284,7 @@ function build(r) {
   return {
     id, name: `${O.label} · ${Lo.name} ${P.name} · ${M.name}`, group: O.group,
     bg: { type: 'gradient', colors: P.bg.slice(), angle: P.angle, pattern: M.pattern, overlay: 'none' },
-    ambient: { fxId: M.fx[P.tone], params: { density: M.density, speed: M.speed } },
+    ambient: { fxId: FX_FIX[id] || M.fx[P.tone], params: { density: M.density, speed: M.speed } },
     scenes: [{ ms: 10000, layers: lay1 }, { ms: 10000, layers: lay2 }]
   };
 }

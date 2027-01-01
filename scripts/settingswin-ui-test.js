@@ -1,4 +1,5 @@
 'use strict';
+require('./lib-console-led');
 // U1.1 (giao diện) — trang Cài đặt (renderer/settings.html) trong Chromium thật + các cửa vào: menu ⚙ và LED ▾ của Bàn LED (chỉ FULL), nút ⚙ Cài đặt của cửa sổ SMIX.
 // Kiểm: 11 mục menu trái, #hash chọn mục, bấm/mũi tên đổi mục, mục chưa làm hiện \"Sắp có\", nút Đóng + Esc đóng cửa sổ, KARAOKE không thấy gì mới, mỗi cửa vào gọi settingsOpen đúng một lần và menu tự đóng.
 const path = require('path'), assert = require('assert');

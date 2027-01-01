@@ -41,14 +41,18 @@ const R = f => 'file://' + path.join(__dirname, '..', 'renderer', f);
   // 1) KARAOKE: không thấy, không hỏi số liệu (R1)
   assert.equal(await vis(page, '#statusBar'), false, 'KARAOKE: thanh ẩn mặc định');
   counts.sysmon = counts.kmixFpsGet = 0; await wait(page, 2600); assert.equal(counts.sysmon + counts.kmixFpsGet, 0, 'KARAOKE: không hỏi sysmon/FPS');
-  const rKar = await rects();
 
   // 2) FULL: thấy, sát đáy, đúng khuôn chữ, KHÔNG đổi bố cục
   await setMode('FULL'); await wait(page, 300);
   assert.equal(await vis(page, '#statusBar'), true, 'FULL: thanh hiện');
   assert.equal(await shown(), 'SLED Control Center 1.7.0·CPU 1%·GPU 1 5%·GPU 2 0%·RAM 36%·FPS 22');
   const b = await bar().boundingBox(); assert.ok(Math.abs(b.y + b.height - 1080) <= 1, 'sát đáy cửa sổ'); assert.ok(Math.abs(b.height - 24) <= 1, 'cao 24 px ở 1920'); assert.ok(b.width >= 1919, 'trải hết chiều ngang');
-  const rFull = await rects(); assert.deepEqual(rFull, rKar, 'hiện thanh không làm lệch bố cục (nằm trong dải đệm 24 px)');
+  // S11.8: thanh trên của FULL nay khác KARAOKE (S2.6), nên so ngay trong FULL: tắt thanh rồi bật lại
+  const rFull = await rects();
+  await page.evaluate(() => window.__emit('statusbar-conf', { KARAOKE: false, FULL: false, SMIX: true })); await wait(page, 200);
+  const rOff = await rects();
+  await page.evaluate(() => window.__emit('statusbar-conf', { KARAOKE: false, FULL: true, SMIX: true })); await wait(page, 300);
+  assert.deepEqual(rFull, rOff, 'hiện thanh không làm lệch bố cục (nằm trong dải đệm 24 px)');
   assert.equal(await page.locator('#statusBar [data-seg=gpu2]').getAttribute('title'), 'NVIDIA Quadro M1200', 'rê chuột vào GPU thấy tên card');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('statusBar')).pointerEvents), 'none', 'không chặn chuột của nút bên dưới');
   // không che nút nào đang THẤY của giao diện (nút bị khối khác phủ sẵn / nằm ngoài cửa sổ không tính): đáy mọi nút thấy được đều nằm trên thanh

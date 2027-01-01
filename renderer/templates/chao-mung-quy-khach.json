@@ -1,4 +1,5 @@
 {
+  "ambient": {"fxId": "cw_canhhoa_hong", "params": {"speed": 0.8, "density": 0.7}},
  "id": "chao-mung-quy-khach",
  "name": "Chào mừng quý khách",
  "group": "Chào mừng",

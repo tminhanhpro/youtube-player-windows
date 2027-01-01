@@ -7,7 +7,7 @@
  *   typeLabel(c)          'Video' | 'Ảnh' | 'Nền động' | 'Template' | 'Camera'
  *   fieldsFor(c)          { fit, vol, loop, audio, key, trim, comp }  ô nào có nghĩa với loại clip này (mẫu Template / nền động không có khung hình, âm lượng, lặp, tiếng)
  *   clickHow(c)           bấm chuột vào mặt ô -> kiểu gửi clipTake: 'preview' (mặc định) | 'live' | 'cut'
- *   keyHow(c)             phím tắt Alt+số -> kiểu gửi clipTake
+ *   keyHow(c)             phím tắt Alt+số -> giống clickHow (S4.6)
  *   volText(v)            "100%"
  *   tagColor(n)           màu hex của nhóm n, hoặc '' (n = 0/lạ)
  * U8.3 — tab «Màu sắc»:
@@ -75,9 +75,8 @@
     if (t === 'image') return { fit: true, vol: false, loop: false, audio: false, key: true, trim: false, comp: true };
     return { fit: true, vol: true, loop: true, audio: true, key: true, trim: true, comp: true };
   }
-  const how = (c, key) => { const o = c && c.onClick; return o === 'cut' ? 'cut' : o === 'live' ? 'live' : (key ? 'take' : 'preview'); };
-  const clickHow = c => how(c, false);
-  const keyHow = c => how(c, true);
+  const clickHow = c => { const o = c && c.onClick; return o === 'cut' ? 'cut' : o === 'live' ? 'live' : 'preview'; };
+  const keyHow = clickHow;   // S4.6: phím tắt theo đúng lựa chọn của ô như bấm chuột
   const volText = v => { const n = Number(v); return (Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 100) + '%'; };
   const tagColor = n => { const t = TAGS.find(x => x.n === Number(n)); return t ? t.color : ''; };
 

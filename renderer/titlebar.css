@@ -1,0 +1,7 @@
+/* S2.1: z-index 99 để lớp phủ toàn màn hình (video full, hộp thoại) vẫn nằm trên, không bị che mất nút của chúng. */
+body.has-titlebar{box-sizing:border-box;padding-top:40px}
+#titleBar{position:fixed;left:0;right:0;top:0;height:40px;z-index:99;display:flex;justify-content:flex-end;background:var(--panel);color:var(--fg);border-bottom:1px solid var(--border);user-select:none;-webkit-app-region:drag}
+#titleBar .tb-name{position:absolute;left:0;right:0;line-height:39px;text-align:center;font-size:13px;font-weight:600;letter-spacing:1px;pointer-events:none}
+#titleBar button{-webkit-app-region:no-drag;position:relative;width:46px;border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+#titleBar button:hover{background:#8884}
+#titleBar #tbClose:hover{background:#e81123;color:#fff}

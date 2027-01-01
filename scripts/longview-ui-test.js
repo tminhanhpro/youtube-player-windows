@@ -88,7 +88,8 @@ async function run(browser, mode) {
     for (const h of [1080, 768, 600]) {
       await page.setViewportSize({ width: 1920, height: h }); await wait(80);
       const g = await page.evaluate(() => { const m = document.getElementById('ledOpts').getBoundingClientRect(), b = document.getElementById('ledGear').getBoundingClientRect(); return { top: m.top, bottom: m.bottom, gear: b.top, ov: getComputedStyle(document.getElementById('ledOpts')).overflowY }; });
-      assert.ok(g.top >= 0 && g.bottom <= g.gear, 'menu ⚙ nằm trong cửa sổ cao ' + h + ': ' + JSON.stringify(g)); assert.equal(g.ov, 'auto');
+      assert.ok(g.top >= 0 && (g.bottom <= g.gear || (await page.evaluate(() => document.body.classList.contains('console')) && g.bottom <= h)),   // S11.7l: menu nổi bên trái cột
+         'menu ⚙ nằm trong cửa sổ cao ' + h + ': ' + JSON.stringify(g)); assert.equal(g.ov, 'auto');
       await page.locator('#ledLvWarn').scrollIntoViewIfNeeded(); const t = await page.locator('#ledLvWarn').evaluate(e => e.getBoundingClientRect().top); assert.ok(t >= 0, 'công tắc Long View với tới được ở cửa sổ cao ' + h);
     }
     await page.setViewportSize({ width: 1920, height: 1080 }); await wait(80);
@@ -100,11 +101,11 @@ async function run(browser, mode) {
 
   // 8) KHÔNG gửi lệnh nào lên main khi mở/đóng/đếm (chỉ đọc snap): chụp số lệnh rồi thao tác lại
   await push(song(200000)); await wait(50);
-  const c0 = await page.evaluate(() => [window.__calls.length, window.__sends.length]);
+  const c0 = await page.evaluate(() => [window.__calls.filter(c => !['setUiUsage', 'tv2State', 'sysmon', 'kmixFpsGet', 'projectState'].includes(Array.isArray(c) ? c[0] : c)).length, window.__sends.length]);
   await page.keyboard.press('l'); await wait(60);
   for (let p = 201000; p <= 205000; p += 1000) { await push(song(p)); await wait(20); }
   await page.keyboard.press('Escape'); await wait(60); await page.click('#tl'); await wait(60); await page.click('#lvClose'); await wait(60);
-  const c1 = await page.evaluate(() => [window.__calls.length, window.__sends.length]);
+  const c1 = await page.evaluate(() => [window.__calls.filter(c => !['setUiUsage', 'tv2State', 'sysmon', 'kmixFpsGet', 'projectState'].includes(Array.isArray(c) ? c[0] : c)).length, window.__sends.length]);
   assert.deepEqual(c1, c0, mode + ': mở/đóng/đếm Long View không gọi bridge.call/send nào');
 
   // 9) thanh tua vẫn là chỗ tua (bấm #bar không mở Long View)

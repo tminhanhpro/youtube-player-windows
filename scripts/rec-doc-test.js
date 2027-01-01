@@ -36,7 +36,7 @@ for (const w of ['LED ▾ → Ghi hình…', '**Esc**', '**ĐÓNG**', 'không d�
   '**Chất lượng … Mbps**', '**1 đến 50**', '**8**', '**Tự cắt file mỗi … phút**', '**0 đến 240**', '**30**', '**0 = không cắt**', 'hụt vài khung hình',
   '**Thư mục lưu:**', 'Videos\\SLED Control Center', '**Đổi…**', '**Mặc định**', '**Mở thư mục**', 'không âm thầm ghi sang chỗ khác',
   'Ghi-hinh_', '`-2`', 'không bao giờ ghi đè', 'khoá đổi thư mục', 'chỉ áp dụng từ lần ghi sau', '**MP4**', '**WebM**', 'mục lục tua',
-  'phần đen', 'tiếng hệ thống Windows', 'loopback', 'không có tiếng', 'KARAOKE', 'SMIX', 'rời chế độ FULL', 'giữ phần đã ghi', '15 giây', 'xoá file rỗng',
+  'phần đen', 'tiếng hệ thống Windows', 'loopback', 'không có tiếng', 'KARAOKE', 'SMIX', 'chuyển sang KARAOKE', 'giữ phần đã ghi', '15 giây', 'xoá file rỗng',
   'nặng máy', 'không có đường nào từ điện thoại', 'không đụng nhạc và hàng đợi', 'không đi theo file Dự án', 'Về mặc định', '**Ghi hình (21G) đã xong.**'])
   assert.ok(sec.includes(w), 'mục Ghi hình nêu: ' + w);
 for (const w of ['capture-test', 'capture-src-test', 'recorder-test', 'recorder-src-test', 'recconf-test', 'reccut-test', 'recui-test', 'rec-doc-test', 'capture-ui-test', 'recorder-ui-test', 'reccut-ui-test', 'recui-dlg-ui-test'])
@@ -46,8 +46,8 @@ const warns = UI.warnings({ noAudio: true }); assert.equal(warns.length, 3, '3 c
 assert.ok(/phần đen/.test(warns[0]) && /tiếng hệ thống Windows/.test(warns[1]) && /loopback/.test(warns[2]), 'chữ cảnh báo trong hộp khớp các ý trong hướng dẫn');
 // ví dụ ước tính dung lượng trong hướng dẫn đúng với công thức (8 Mbps ≈ 3,6 GB / giờ)
 assert.ok(UI.sizeHint(8, 30).startsWith('≈ 3,41 GB mỗi giờ'), 'ví dụ \"≈ 3,41 GB mỗi giờ\" đúng với 8 Mbps'); assert.ok(sec.includes('≈ 3,41 GB mỗi giờ'));
-assert.equal(UI.stopText({ why: 'mode', parts: [{ file: 'a', bytes: 1 }], total: 1, ms: 1000 }, 'D:\\x').text.slice(0, 40), 'Đã dừng ghi hình vì rời chế độ FULL. Đã lư'.slice(0, 40), 'chữ rời FULL khớp hướng dẫn');
-assert.ok(sec.includes('Đã dừng ghi hình vì rời chế độ FULL') && sec.includes('Đã lưu 3 file'), 'hướng dẫn trích đúng thông báo');
+assert.equal(UI.stopText({ why: 'mode', parts: [{ file: 'a', bytes: 1 }], total: 1, ms: 1000 }, 'D:\\x').text.slice(0, 40), 'Đã dừng ghi hình vì chuyển sang KARAOKE. Đã lư'.slice(0, 40), 'chữ rời FULL khớp hướng dẫn');
+assert.ok(sec.includes('Đã dừng ghi hình vì chuyển sang KARAOKE') && sec.includes('Đã lưu 3 file'), 'hướng dẫn trích đúng thông báo');
 
 // 3) Về mặc định và Dự án không đụng Ghi hình
 assert.ok(SR.KEPT.includes('rec') && !SR.KEYS.includes('rec'), 'Về mặc định không đụng cài đặt Ghi hình');

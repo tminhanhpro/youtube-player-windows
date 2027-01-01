@@ -15,7 +15,7 @@
  *       describe(entry) · checkList(list) · effective(list) · add(list, spec) · remove(list, id) · clear() · canBeGlobal(accel)
  *       view(list) · REPEAT  (U17.2: bản gửi cho giao diện — danh sách, xung đột, phần có hiệu lực kèm chế độ/lệnh; hành động được giữ phím để lặp)
  */
-const MAX = 60, MAX_CLIP = 12, MAX_LAYER = 8, MAX_COL = 16;
+const MAX = 60, MAX_CLIP = 16, MAX_LAYER = 8, MAX_COL = 16;
 const ALL = ['KARAOKE', 'FULL', 'SMIX'];
 
 /** arg: kiểu số kèm theo. cmd: mã trong sổ lệnh (renderer/commands.js) nếu hành động chính là lệnh có sẵn — U17.2 gọi lại đúng lệnh đó (không viết lại logic). */
@@ -26,6 +26,7 @@ const ACTIONS = Object.freeze({
   'cut': { label: 'Cut', arg: null, modes: ['FULL'], cmd: 'cut' },
   'fade': { label: 'Fade', arg: null, modes: ['FULL'], cmd: 'fade' },
   'quick-play': { label: 'Quick Play', arg: null, modes: ['FULL'], cmd: 'quick-play' },
+  'stop-all': { label: 'Dừng mọi âm thanh', arg: null, modes: ['FULL', 'SMIX'], cmd: 'stop-all' },
   'ftb': { label: 'FTB (Fade To Black)', arg: null, modes: ['FULL'], cmd: 'ftb' },
   'blackout': { label: 'Blackout', arg: null, modes: ALL.slice(), cmd: 'blackout' },
   'standby': { label: 'Màn chờ', arg: null, modes: ALL.slice(), cmd: 'standby' },
@@ -33,6 +34,7 @@ const ACTIONS = Object.freeze({
   'auto-stop': { label: 'Tự chạy: dừng', arg: null, modes: ['FULL'], cmd: null },
   'layer-hide': { label: 'Ẩn/hiện lớp', arg: 'layer', modes: ['SMIX'], cmd: null },
   'layer-play': { label: 'Phát/Dừng lớp', arg: 'layer', modes: ['SMIX'], cmd: null },
+  'rail': { label: 'Thu gọn / mở cột Tìm bài và Playlist', arg: null, modes: ['FULL', 'SMIX'], cmd: null },
   'longview': { label: 'Long View', arg: null, modes: ALL.slice(), cmd: 'longview' },
   'master-up': { label: 'Tăng Master', arg: 'step', modes: ['SMIX'], cmd: null },     // R9: «Master» = độ mờ tổng (Master opacity, U4.6) của cửa sổ SMIX
   'master-down': { label: 'Giảm Master', arg: 'step', modes: ['SMIX'], cmd: null }
@@ -103,7 +105,7 @@ RESERVED.push(R('P', true, false, true, 'Ctrl+Shift+P (tìm lệnh nhanh)'));
 RESERVED.push(R('Left', true, 'any', 'any', 'Ctrl+← (tua lùi 10 giây)'), R('Right', true, 'any', 'any', 'Ctrl+→ (tua tới 10 giây)'));
 for (const k of ['Up', 'Down', 'Left', 'Right']) RESERVED.push(R(k, false, 'any', 'any', 'mũi tên (di chuyển chọn)'));
 for (const k of ['Delete', 'Enter', 'Escape', 'Tab']) RESERVED.push(R(k, 'any', 'any', 'any', 'phím ' + k + ' (GO / chọn / đóng / chuyển ô)'));
-for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Q', 'W']) RESERVED.push(R(k, false, true, false, 'Alt+' + k + ' (phát ô lưới clip)'));
+for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I']) RESERVED.push(R(k, false, true, false, 'Alt+' + k + ' (phát ô lưới clip)'));
 RESERVED.push(R('F4', 'any', true, 'any', 'Alt+F4 (đóng cửa sổ — Windows)'));
 for (const k of ['C', 'X', 'A', 'Y']) RESERVED.push(R(k, true, false, false, 'Ctrl+' + k + ' (sao chép/cắt/chọn hết/làm lại trong ô nhập)'));
 for (const k of ['V', 'Z']) RESERVED.push(R(k, true, false, 'any', 'Ctrl+' + k + ' (dán/hoàn tác trong ô nhập)'));   // Ctrl+Shift+V (dán trơn) · Ctrl+Shift+Z (làm lại)

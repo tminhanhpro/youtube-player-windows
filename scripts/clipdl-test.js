@@ -83,7 +83,7 @@ const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? 
   assert.deepEqual([results.at(-1).ok, results.at(-1).reason, results.at(-1).name], [false, 'FAILED', 'Lỗi']); assert.equal(cd.pending.size, 0);
 
   // 6) tab đầy: không rải sang tab khác; file vẫn còn nên bấm lại là đặt ngay (không tải lại)
-  for (let i = 0; i < 12; i++) if (!clips.getTab(t3).slots[i]) { const p = path.join(dir, 'f' + i + '.mp4'); fs.writeFileSync(p, 'x'.repeat(2000)); clips.clipSet(t3, i, { type: 'local', file: p }); }
+  for (let i = 0; i < 16; i++) if (!clips.getTab(t3).slots[i]) { const p = path.join(dir, 'f' + i + '.mp4'); fs.writeFileSync(p, 'x'.repeat(2000)); clips.clipSet(t3, i, { type: 'local', file: p }); }
   assert.equal(clips.firstEmpty(t3), -1);
   r = cd.request({ videoId: V2, title: 'Bài hai' }, t3);   // V2 đã tải ở bước 1
   assert.deepEqual([r.state, results.at(-1).ok, results.at(-1).reason, results.at(-1).tabName], ['placed', false, 'FULL', clips.getTab(t3).name]);
@@ -94,7 +94,7 @@ const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? 
   const T = clips.tabAdd('Tạm').tab.id; r = cd.request({ videoId: V1, title: 'Hoa đào' }, T); clips.tabRemove(T);
   // (V1 đã tải: đặt ngay vào tab T trước khi bị xoá) -> kiểm riêng bằng tab id lạ
   r = cd.request({ videoId: V1, title: 'Hoa đào' }, 'tGhost12345'); assert.equal(results.at(-1).ok, true); assert.equal(results.at(-1).tabId, t1, 'tab lạ -> tab đầu tiên còn ô trống');
-  for (const tb of [t1, t2]) for (let i = 0; i < 12; i++) if (!clips.getTab(tb).slots[i]) clips.clipSet(tb, i, { type: 'local', file: L.fileFor(V1) });
+  for (const tb of [t1, t2]) for (let i = 0; i < 16; i++) if (!clips.getTab(tb).slots[i]) clips.clipSet(tb, i, { type: 'local', file: L.fileFor(V1) });
   r = cd.request({ videoId: V1, title: 'Hoa đào' }, 'tGhost12345'); assert.equal(results.at(-1).reason, 'NO_TAB');
 
   // 8) dữ liệu xấu / giới hạn

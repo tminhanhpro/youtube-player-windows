@@ -3,6 +3,7 @@
 // Kiểm: KARAOKE không thấy (R1); FULL thấy nút «Toàn màn hình: TẮT» (mặc định tắt); bấm -> gọi tvFullscreen(true) (main hiện hộp OK/Cancel);
 // OK -> nút «BẬT» + thông báo nhắc Esc; Cancel -> vẫn TẮT + «Đã huỷ»; bấm khi đang BẬT -> tvFullscreen(false) (không hỏi); sự kiện tv-output cập nhật nút;
 // chip khi phủ màn điều khiển; lỗi từ main -> thông báo, nút quay về đúng trạng thái; không lỗi JS, không hộp thoại của trình duyệt.
+require('./_them-menu');
 const path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 

@@ -36,7 +36,7 @@ assert.equal(CMD.load(0.95), 'ok'); assert.equal(CMD.load(0.94), 'slow'); assert
 assert.ok(/SLICE_MS = 1000\b/.test(read('renderer/livestream.js')) && /vp8/.test(read('renderer/livestream.js')) && /opus/.test(read('renderer/livestream.js')), 'mảnh WebM vp8 + opus 1 giây');
 assert.ok(/'live'/.test(read('renderer/livestream.js')), 'bộ phát dùng nguồn capture chung với owner live');
 for (const w of ['LED ▾ → Phát trực tiếp…', '**Esc**', '**ĐÓNG**', 'đóng hộp không dừng phát', '**LƯU KHOÁ**', '**Xoá khoá**', '**BẮT ĐẦU PHÁT**', '**DỪNG PHÁT**', '**Chọn…**', '**Tự tìm**', '**Kiểm tra**',
-  'ffmpeg.exe', 'không đóng gói ffmpeg'.replace('không đóng gói ffmpeg', '**không đóng gói ffmpeg**'), 'GPL', '**bí mật**'.replace('**bí mật**', 'BÍ MẬT'), '4–100 ký tự', '`safeStorage`', 'không bao giờ hiện lại', 'không lưu', 'chữ rõ',
+  'ffmpeg.exe', '**mặc định đóng gói sẵn ffmpeg**', 'GPL', '**bí mật**'.replace('**bí mật**', 'BÍ MẬT'), '4–100 ký tự', '`safeStorage`', 'không bao giờ hiện lại', 'không lưu', 'chữ rõ',
   '`rtmp://a.rtmp.youtube.com/live2`', '**0,5 đến 20**', '**4,5**', '**24 / 25 / 30 / 50 / 60**', '**30**', '≈ 1,94 GB dữ liệu tải lên mỗi giờ', 'chỉ áp dụng từ lần phát sau', '1920×1080', '**mỗi 2 giây**', '**128 kbps**',
   'file đã chọn → thư mục `bin` của app → PATH', 'không âm thầm dùng ffmpeg khác', 'H.264 + AAC', 'chặn sớm', 'Đang dừng', '● Đang kết nối tới YouTube…', '● ĐANG PHÁT 1:15', '● Mất kết nối, đang nối lại (lần 2/5)',
   '**4 giây**', 'chưa từng lên sóng', 'dừng ngay và báo lý do', '**nối lại tối đa 5 lần**', '**2 · 4 · 8 · 15 · 30 giây**', '**30 giây**', '**0,95×**', '**0,8×**', '**16 MB**', 'Máy không mã hoá kịp',

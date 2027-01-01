@@ -3,8 +3,10 @@
 // 10 tác vụ (Blackout, Màn chờ, Cut clip, Fade, Replay, Chữ chào mừng, Cổ vũ, Bài tiếp, Mở Template cưới, Bắt đầu Ghi) + GO chạy hết một Kịch Bản mẫu chỉ bằng nút GO (không mở menu).
 // «Số cú bấm» = số cú bấm từ màn chính tới khi bấm ĐƯỢC vào đúng điều khiển của tác vụ (Cut/Fade/Chữ chào mừng: tới điều khiển; Ghi: tới nút Bắt đầu trong hộp Ghi hình). Ghi bảng ra docs/nghiem-thu/ux-clicks.md.
 // KARAOKE: không có hàng ĐANG DIỄN / GO (R15) — kiểm lại ở đây một lần nữa.
+require('./_them-menu');
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
+require('./lib-show-strips');
 const { Decks } = require('../main/decks');
 const { runNext } = require('../main/deckrun');
 const mem = () => { const m = {}; return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };

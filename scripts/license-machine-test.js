@@ -1,9 +1,11 @@
 'use strict';
-const assert = require('assert'), L = require('../main/license');
-const g = '12345678-ABCD-1234-abcd-1234567890ab';
-assert.match(L.machineCode(g, 'cpu'), /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
-assert.strictEqual(L.machineCode(g, 'cpu'), L.machineCode(g.toLowerCase(), 'cpu '));
-assert.notStrictEqual(L.machineCode(g, 'cpu'), L.machineCode(g, 'cpu2'));
-assert.strictEqual(L.parseGuid('    MachineGuid    REG_SZ    ' + g), g);
-assert.ok(L.readMachine(() => { throw new Error('x'); }));
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), L = require('../main/license');
+const a = L.machineCode('id', 'win32', 'x64', 'PC');
+assert.match(a, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/);
+assert.strictEqual(a, L.machineCode('id', 'win32', 'x64', 'pc'));
+assert.notStrictEqual(a, L.machineCode('id', 'win32', 'x64', 'pc2'));
+const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mid-')), 'license.json');
+fs.writeFileSync(f, '{"trial":"2026-12-30"}');
+assert.strictEqual(L.readMachine(f), L.readMachine(f));
+assert.strictEqual(JSON.parse(fs.readFileSync(f)).trial, '2026-12-30', 'giữ dữ liệu cũ');
 console.log('license-machine-test: OK');

@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs'), http = require('http'), zlib =
 const { chromium } = require('playwright');
 const { Templates } = require('../main/templates');
 const mem = init => { const m = Object.assign({}, init); return { get: (k, d) => (m[k] === undefined ? d : m[k]), set: (k, v) => { m[k] = JSON.parse(JSON.stringify(v)); } }; };
-const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplImgPick'];
+const ALLOWED = ['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplImgPick', 'tplEventGet'];
 
 // PNG thật 200×100 (một màu) tự dựng, không cần thư viện
 function crc32(buf) { let c, crc = 0xffffffff; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xffffffff) >>> 0; }
@@ -41,14 +41,14 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   await page.exposeFunction('__main', async (m, a) => {
     calls.push(m);
     switch (m) {
-      case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
+      case 'tplEventGet': return {}; case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]);
       case 'fontList': return []; case 'tplImgPick': return pickAnswer;
       default: throw new Error('lệnh không được phép: ' + m);
     }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
   await page.goto(base + '/');
-  await page.waitForSelector('#layers .item'); await page.waitForTimeout(300);
+  await page.waitForSelector('#lbox .item'); await page.waitForTimeout(300);
   const wait = ms => page.waitForTimeout(ms);
   const dirty = () => page.evaluate(() => S.dirty), undoN = () => page.evaluate(() => S.hist.sizes().undo), redoN = () => page.evaluate(() => S.hist.sizes().redo);
   const imgs = () => page.evaluate(() => curLayers().filter(l => l.type === 'image').map(l => JSON.parse(JSON.stringify(l))));
@@ -71,8 +71,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   const a = L[0]; assert.equal(a.src, ID1); assert.equal(a.type, 'image'); assert.equal(a.x, 50); assert.equal(a.y, 50); assert.equal(a.fit, 'contain');
   near(a.w, 50, 'ảnh ngang 2:1: rộng 50 %'); near((a.w * 16) / (a.h * 9), 2, 'tỉ lệ khung hình theo ảnh thật (đo qua http) = 2:1');
   assert.equal(await page.evaluate(() => S.sel), a.id, 'lớp mới được chọn'); assert.equal(await dirty(), true, 'đã sửa'); assert.equal(await undoN(), u0 + 1, 'đúng 1 bước Hoàn tác');
-  assert.equal(await page.locator('#layers .item[data-id="' + a.id + '"]').count(), 1, 'có trong danh sách lớp');
-  assert.ok((await page.locator('#layers .item[data-id="' + a.id + '"]').innerText()).includes('Hình ảnh'), 'tên «Hình ảnh»');
+  assert.equal(await page.locator('#lbox .item[data-id="' + a.id + '"]').count(), 1, 'có trong danh sách lớp');
+  assert.ok((await page.locator('#lbox .item[data-id="' + a.id + '"]').innerText()).includes('Hình ảnh'), 'tên «Hình ảnh»');
   await page.waitForFunction(id => { const i = document.querySelector('.tp-l[data-id="' + id + '"] img'); return i && i.complete && i.naturalWidth === 200; }, a.id, { timeout: 5000 });
   assert.equal((await status()).bad, false);
   console.log('2) chọn 1 ảnh: 1 lớp đúng tỉ lệ, được chọn, 1 bước Hoàn tác, vẽ ra ảnh thật: đạt');

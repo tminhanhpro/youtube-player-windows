@@ -77,6 +77,7 @@
   function failText(why) {
     switch (why) {
       case 'off': return 'Bộ đệm phát lại đang tắt.';
+      case 'license': return 'Phát lại là tính năng Pro. Hãy dùng thử hoặc nhập Key.';
       case 'empty': return 'Bộ đệm chưa có hình, đợi vài giây.';
       case 'old': return 'Điểm đánh dấu đã quá cũ.';
       case 'wait': return 'Điểm đánh dấu còn quá mới, đợi tối đa 2 giây rồi bấm lại.';

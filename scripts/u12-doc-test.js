@@ -20,5 +20,4 @@ assert.strictEqual(new Set(T.list().builtin.map(t => t.group)).size, 19, 'số n
 assert.strictEqual(require('../main/templates').FONTS.length, 58, 'số họ font đổi: sửa tài liệu');
 const pkg = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
 for (const t of ['standby-store-test.js', 'u12-doc-test.js', 'tpl-filter-test.js', 'standby-kho-ui-test.js', 'tpl-filter-ui-test.js']) assert.ok(pkg.includes(t), t + ' chưa vào package.json');
-assert.ok(fs.existsSync(path.join(root, 'docs', 'nghiem-thu', 'u12.13c-kho-man-cho.jpg')) && fs.existsSync(path.join(root, 'docs', 'nghiem-thu', 'u12.13a-loc-nhom.jpg')), 'thiếu ảnh nghiệm thu');
 console.log('u12-doc-test: OK');

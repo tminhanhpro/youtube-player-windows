@@ -71,7 +71,7 @@ const { Clips } = require('../main/clips');
   assert.equal(await vis('.dlg.clipsrc'), true, 'hộp mở'); assert.equal(await page.locator('.clipsrc .cs-type').textContent(), 'Video');
   assert.equal(await page.locator('.clipsrc .cs-tab').count(), 6, 'U8.5/U10.3c/U10.4c: tab Chung + Màu sắc + Vị trí & cắt + Tách phông + Cắt đầu–cuối + Phát kèm (clip Video)'); assert.equal(await page.locator('.clipsrc .cs-tab').first().textContent(), 'Chung');
   assert.equal(await page.locator('#csName').inputValue(), 'Clip video');
-  for (const sel of ['#csVol', '#csLoop', '#csAudio', '.cs-tags', '[aria-label="Khung hình"]', '[aria-label="Bấm vào ô thì"]']) assert.equal(await page.locator('.clipsrc ' + sel).count(), 1, 'có ' + sel);
+  for (const sel of ['#csVol', '#csLoop', '#csAudio', '.cs-tags', '[aria-label="Khung hình"]', '[aria-label="Bấm chuột / phím tắt vào ô thì"]']) assert.equal(await page.locator('.clipsrc ' + sel).count(), 1, 'có ' + sel);
   assert.equal(await page.locator('.cs-tag').count(), 8, 'không nhóm + 7 màu');
   assert.equal(await overflow(), false, 'hộp mở không tràn 1920×1080');
   assert.equal(await page.evaluate(() => document.getElementById('modal').getBoundingClientRect().width >= innerWidth - 2), true);
@@ -119,20 +119,21 @@ const { Clips } = require('../main/clips');
   assert.equal(clipNow(0).loop, true); assert.equal(clipNow(0).audio, false);
 
   // 8) «bấm chuột / phím tắt vào ô thì»
-  await page.click('[aria-label="Bấm vào ô thì"] [data-v="live"]'); await wait(150); assert.equal(clipNow(0).onClick, 'live');
+  await page.click('[aria-label="Bấm chuột / phím tắt vào ô thì"] [data-v="live"]'); await wait(150); assert.equal(clipNow(0).onClick, 'live');
   await page.click('#csDone'); await wait(150); assert.equal(await vis('.dlg.clipsrc'), false, 'Xong đóng hộp');
   calls.length = 0;
   await cell(0).locator('.cface').click(); await wait(100); assert.deepEqual(takes(), ['live'], 'Lên LED: bấm mặt ô = Quick Play');
+  await page.mouse.move(2, 2); await wait(60);
   assert.ok((await cell(0).locator('.cface').getAttribute('title') || '').includes('Quick Play'), 'tooltip nói rõ');
   calls.length = 0; await page.keyboard.press('Alt+Digit1'); await wait(100); assert.deepEqual(takes(), ['live'], 'phím tắt: Lên LED');
   await cell(0).locator('.csrc').click(); await wait(150);
-  await page.click('[aria-label="Bấm vào ô thì"] [data-v="cut"]'); await wait(150); await page.click('#csDone'); await wait(100);
+  await page.click('[aria-label="Bấm chuột / phím tắt vào ô thì"] [data-v="cut"]'); await wait(150); await page.click('#csDone'); await wait(100);
   calls.length = 0; await cell(0).locator('.cface').click(); await page.keyboard.press('Alt+Digit1'); await wait(100); assert.deepEqual(takes(), ['cut', 'cut'], 'Cut: chuột + phím');
   await cell(0).locator('.csrc').click(); await wait(150);
-  await page.click('[aria-label="Bấm vào ô thì"] [data-v="preview"]'); await wait(150); await page.click('#csDone'); await wait(100);
+  await page.click('[aria-label="Bấm chuột / phím tắt vào ô thì"] [data-v="preview"]'); await wait(150); await page.click('#csDone'); await wait(100);
   assert.equal('onClick' in clipNow(0), false, 'về mặc định = gỡ khoá');
   calls.length = 0; await cell(0).locator('.cface').click(); await page.keyboard.press('Alt+Digit1'); await wait(100);
-  assert.deepEqual(takes(), ['preview', 'take'], 'mặc định: chuột = soi trước, phím tắt = GO (như trước U8.2)');
+  assert.deepEqual(takes(), ['preview', 'preview'], 'mặc định: chuột và phím tắt đều đưa lên Preview (S4.6)');
 
   // 9) ảnh: chỉ khung hình; nền động: không có khung hình/âm lượng/lặp/tiếng
   await cell(1).locator('.csrc').click(); await wait(150);
@@ -142,7 +143,7 @@ const { Clips } = require('../main/clips');
   await cell(2).locator('.csrc').click(); await wait(150);
   assert.equal(await page.locator('.clipsrc .cs-type').textContent(), 'Nền động');
   assert.equal(await page.locator('[aria-label="Khung hình"], #csVol, #csLoop, #csAudio').count(), 0, 'nền động không có ô thừa');
-  assert.equal(await page.locator('#csName').count(), 1); assert.equal(await page.locator('.cs-tag').count(), 8); assert.equal(await page.locator('[aria-label="Bấm vào ô thì"]').count(), 1);
+  assert.equal(await page.locator('#csName').count(), 1); assert.equal(await page.locator('.cs-tag').count(), 8); assert.equal(await page.locator('[aria-label="Bấm chuột / phím tắt vào ô thì"]').count(), 1);
   await page.keyboard.press('Escape'); await wait(100);
 
   // 10) đang mở hộp: phím tắt Alt+số bị chặn (không GO nhầm); đóng xong chạy lại bình thường; focus về nút ⚙
@@ -150,7 +151,7 @@ const { Clips } = require('../main/clips');
   await page.keyboard.press('Alt+Digit1'); await wait(100); assert.deepEqual(takes(), [], 'hộp mở: Alt+số không chạy clip');
   await page.keyboard.press('Escape'); await wait(150);
   assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.className), 'csrc nav', 'đóng xong focus về nút ⚙');
-  await page.keyboard.press('Alt+Digit1'); await wait(100); assert.deepEqual(takes(), ['take'], 'đóng hộp: Alt+số chạy lại');
+  await page.keyboard.press('Alt+Digit1'); await wait(100); assert.deepEqual(takes(), ['preview'], 'đóng hộp: Alt+số chạy lại');
 
   // 11) nạp lại dữ liệu cũ (không có khoá mới): hộp hiện mặc định
   const old = clips.list().tabs[0].slots[1]; assert.equal(['fit', 'vol', 'tag', 'onClick'].some(k => k in old), false, 'clip chưa chỉnh không có khoá mới');

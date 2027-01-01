@@ -1,0 +1,34 @@
+'use strict';
+// K17 — cổng Pro đã có (SMIX, LED FX, Ghi hình, Live): mọi đường gọi.
+const assert = require('assert'), fs = require('fs'), path = require('path'), G = require('../main/licensegate');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const free = { locked: true }, pro = { locked: false };
+for (const m of ['kmixOpen', 'kmixRunCell', 'kmixRunCol', 'fxovOn', 'fxbdOn', 'fxscOn', 'recStart', 'liveStart']) assert(G.isPro(m, []), m);
+for (const m of ['kmixStopAll', 'kmixStopLayer', 'fxovOff', 'fxbdOff', 'fxscOff', 'recStop', 'recChunk', 'liveStop', 'liveChunk']) assert(!G.isPro(m, []), 'dừng/nối tiếp không bị chặn: ' + m);
+assert(!G.modeAllowed(free, 'SMIX', 'FULL') && !G.modeAllowed(free, 'KMIX', 'KARAOKE'));
+assert(G.modeAllowed(free, 'SMIX', 'SMIX') && G.modeAllowed(free, 'FULL', 'SMIX') && G.modeAllowed(pro, 'SMIX', 'FULL'));
+assert.strictEqual(G.startMode(free, 'SMIX'), 'FULL'); assert.strictEqual(G.startMode(free, 'KARAOKE'), 'KARAOKE'); assert.strictEqual(G.startMode(pro, 'SMIX'), 'SMIX');
+let t = 1000; const c = G.createRecContinue(() => t);
+assert(!c.take({ cont: true }), 'chưa dừng gì');
+c.stopped(); assert(!c.take({ ext: 'mp4' }), 'bấm ghi mới'); assert(c.take({ cont: true })); assert(!c.take({ cont: true }), 'chỉ một lần');
+c.stopped(); t += 15000; assert(!c.take({ cont: true }), 'quá hạn');
+const main = read('main/main.js');
+assert(/settings\.uiMode = sm/.test(main) && /G?.*modeAllowed\(licState\(\), m, settings\.uiMode\)/.test(main));
+assert(main.includes("recContinue.take(a[0])") && main.includes('recContinue.stopped()'));
+assert(read('main/server.js').includes("'FREE_PRO'"));
+assert(read('renderer/recorder.js').includes('cont: true'));
+for (const f of ['renderer/kmix.js', 'renderer/hotkeys-run.js']) assert(/LICENSE:/.test(read(f)), f);
+assert(require('../renderer/recorder.js').failText('license').includes('Pro'));
+// K18 — Map LED, hộp Mapping, xuất nhiều màn hình
+for (const m of ['ledMapOpen', 'ledMapSave', 'ledMapImportJson', 'layerMapOpen', 'tv2Set', 'tv2Toggle']) assert(G.isPro(m, []), m);
+assert(G.isPro('setLedMapActive', ['m1']) && !G.isPro('setLedMapActive', ['']));
+assert(G.isPro('layerMapGridSet', [true]) && !G.isPro('layerMapGridSet', [false]));
+assert(G.isPro('kmixLayerSet', ['l', { map: { x: 0 } }]) && G.isPro('kmixLayerSet', ['l', { zoneId: 'z' }]));
+for (const p of [{ hidden: true }, { map: null }, { zoneId: '' }]) assert(!G.isPro('kmixLayerSet', ['l', p]), JSON.stringify(p));
+assert(!G.isPro('tv2Toggle', [], { tv2Open: true }));
+for (const m of ['ledMapRemove', 'ledMapExportJson', 'getLedOutput', 'setLedCanvas', 'tv2Get']) assert(!G.isPro(m, []), m);
+for (const k of ["adminPro('kmixLayerSet'", "adminPro('ledMapSave'", "adminPro('setLedMapActive'"]) assert(main.includes(k), k);
+const admin = require('../main/remoteadmin').createAdmin({ layers: () => [{ id: 'l', hidden: false }], live: () => false, maps: () => [], layerSet: () => ({ reason: 'LICENSE' }), mapActive: () => ({ error: 'LICENSE' }) });
+assert.strictEqual(admin.layerBox('l', { x: 0, y: 0, w: 10, h: 10 }).why, 'LICENSE');
+assert.strictEqual(admin.setActive('').why, 'LICENSE');
+console.log('pro-gate-paths-test OK');

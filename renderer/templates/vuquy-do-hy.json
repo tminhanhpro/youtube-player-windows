@@ -1,4 +1,5 @@
 {
+  "ambient": {"fxId": "cw_tim_bay_len", "params": {"speed": 0.8, "density": 0.7}},
  "id": "vuquy-do-hy",
  "name": "Lễ Vu Quy · Đỏ hỷ",
  "group": "Vu Quy",

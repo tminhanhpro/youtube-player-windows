@@ -3,6 +3,8 @@
 // KARAOKE: không có nút, lệnh không chạy, không lưu (R15) · FULL: áp đúng biến CSS/class, lưu MỘT lần, nhớ dấu ✓ (aria-pressed), Cưới/Sân khấu tự mở Bàn LED,
 // chỉnh tay thì mất dấu · khoá / ĐANG DIỄN chặn · SMIX nhớ riêng · không tràn ngang / chồng cột ở 1920×1080 và 1366×768.
 // Chạy: node scripts/layout-preset-ui-test.js
+require('./_them-menu');
+process.env.LAYOUT_OLD = '1';
 const assert = require('assert');
 const { chromium, open, probe } = require('./_layout-ui-helper');
 (async () => {

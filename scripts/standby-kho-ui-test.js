@@ -18,12 +18,13 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
     switch (m) {
       case 'tplList': return T.list(); case 'tplGet': return T.get(a[0]); case 'tplResolve': return T.resolveDraft(a[0]); case 'fontList': return [];
       case 'tplKhoList': return svc.list(); case 'tplKhoSave': return svc.save(a[0], a[1]); case 'tplKhoUse': return svc.use(a[0]); case 'tplKhoRemove': return svc.remove(a[0]);
+      case 'tplEventGet': return {};   // S7.3: khối «Thông tin lễ cưới» đọc lúc mở
       default: throw new Error('lệnh không được phép: ' + m);
     }
   });
   await page.addInitScript(() => { window.ytp = { on: () => () => {}, send: () => {}, call: (m, a) => window.__main(m, a || []) }; });
   await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'tpl-editor.html'));
-  await page.waitForSelector('#layers .item'); await page.waitForTimeout(250);
+  await page.waitForSelector('#lbox .item'); await page.waitForTimeout(250);
   const rows = () => page.$$eval('#khoList .ki .kn', n => n.map(x => x.textContent)), status = () => page.locator('#status').textContent(), bad = () => page.locator('#status.bad').count();
   const wait = ms => page.waitForTimeout(ms);
 
@@ -58,8 +59,8 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   console.log('13c-b xoá 2 lần bấm, màn chờ đang đặt không đổi: đạt');
 
   // 5) phím trong hộp không đụng lớp của mẫu; Esc đóng và trả tiêu điểm về nút; bấm ngoài đóng
-  const layers = await page.locator('#layers .item').count();
-  await page.focus('#khoName'); await page.keyboard.press('Delete'); await page.keyboard.press('ArrowLeft'); assert.equal(await page.locator('#layers .item').count(), layers);
+  const layers = await page.locator('#lbox .item').count();
+  await page.focus('#khoName'); await page.keyboard.press('Delete'); await page.keyboard.press('ArrowLeft'); assert.equal(await page.locator('#lbox .item').count(), layers);
   await page.keyboard.press('Escape'); assert.equal(await page.locator('#khoBox').isHidden(), true); assert.equal(await page.evaluate(() => document.activeElement.id), 'sKho');
   await page.click('#sKho'); await wait(100); await page.mouse.click(640, 700); await wait(80); assert.equal(await page.locator('#khoBox').isHidden(), true);
   console.log('13c-b phím trong hộp không đụng lớp, Esc / bấm ngoài đóng hộp: đạt');
@@ -75,7 +76,7 @@ const mem = init => { const m = Object.assign({}, init); return { get: (k, d) =>
   assert.ok((await bad()) === 1 && /Không thực hiện được/.test(await status()), 'lỗi main -> báo đỏ');
   if (process.env.TPLED_SHOT) { const d = path.join(__dirname, '..', 'docs', 'nghiem-thu'); fs.mkdirSync(d, { recursive: true }); await page.screenshot({ path: path.join(d, 'u12.13c-kho-man-cho.jpg'), type: 'jpeg', quality: 80 }); }
   assert.deepEqual(errors, [], 'không lỗi trang: ' + errors.join(' | '));
-  for (const c of calls) assert.ok(['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplKhoList', 'tplKhoSave', 'tplKhoUse', 'tplKhoRemove'].includes(c), 'lệnh lạ: ' + c);
+  for (const c of calls) assert.ok(['tplList', 'tplGet', 'tplResolve', 'fontList', 'tplKhoList', 'tplKhoSave', 'tplKhoUse', 'tplKhoRemove', 'tplEventGet'].includes(c), 'lệnh lạ: ' + c);
   console.log('13c-b Phát thử khoá nút, lỗi main báo đỏ, không lỗi trang: đạt');
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

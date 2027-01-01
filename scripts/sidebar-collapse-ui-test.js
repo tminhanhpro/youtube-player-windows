@@ -3,6 +3,8 @@
 // KARAOKE: không có nút, Hàng đợi y như cũ (R15) · FULL: ◀ thu còn dải mỏng (có ▶ + số bài, danh sách ẩn, cột tìm bài rộng ra, thanh chia Hàng đợi ẩn), ▶ mở lại,
 // nhớ trạng thái (lưu một lần, mở lại vẫn thu gọn) · khoá / ĐANG DIỄN chặn · hai lệnh ở ngăn CHUẨN BỊ chạy đúng qua sổ lệnh (và tìm được trong danh sách lệnh) · SMIX nhớ riêng.
 // Chạy: node scripts/sidebar-collapse-ui-test.js
+require('./_them-menu');
+process.env.LAYOUT_OLD = '1';
 const assert = require('assert');
 const { chromium, open, probe } = require('./_layout-ui-helper');
 (async () => {
