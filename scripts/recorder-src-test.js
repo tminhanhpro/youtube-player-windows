@@ -69,7 +69,7 @@ function mk(over, dir) {
     assert.deepEqual(Array.from(t.source.owners), ['record']); assert.equal(t.rec.state().running, true);
     parts.forEach((p, i) => mr.emit(p, [20, 1, 9, 0, 14, 2, 6, 0][i]));          // mảnh to/nhỏ tới dồn dập, arrayBuffer() xong lệch nhau
     mr.emit(Buffer.alloc(0));                                                    // mảnh rỗng bỏ qua
-    await sleep(60); const st = t.rec.state(); assert.equal(st.running, true); assert.equal(st.bytes, parts.reduce((a, p) => a + p.length, 0), 'bytes cập nhật khi ghi');
+    const total = parts.reduce((a, p) => a + p.length, 0); for (let i = 0; i < 500 && t.rec.state().bytes < total; i++) await sleep(10); const st = t.rec.state(); assert.equal(st.running, true); assert.equal(st.bytes, parts.reduce((a, p) => a + p.length, 0), 'bytes cập nhật khi ghi');
     mr.tail = blobOf(buf(77, 99)); const d = await t.rec.stop();
     assert.equal(d.ok, true); assert.equal(d.why, 'user'); assert.equal(d.removed, false); assert.equal(d.file, s.file);
     const all = Buffer.concat([...parts, buf(77, 99)]); assert.equal(d.bytes, all.length); assert.ok(fs.readFileSync(s.file).equals(all), 'file khớp từng byte, đúng thứ tự, gồm cả mảnh cuối');
