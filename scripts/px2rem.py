@@ -7,5 +7,5 @@ def cv(m):
     v = float(m.group(1))
     return '0' if v == 0 else ('%.4f' % (v / 16)).rstrip('0').rstrip('.') + 'rem'
 out = re.sub(r'(?<![\w.#-])(-?\d*\.?\d+)px', cv, src)
-(root / 'dashboard.css').write_text(out, encoding='utf8')
+with open(root / 'dashboard.css', 'w', encoding='utf8', newline='\n') as f: f.write(out)   # luôn LF, kể cả khi chạy trên Windows
 print('ok', len(out))
