@@ -1,8 +1,10 @@
-name: Build EXE (Windows)
+name: Build va phat hanh
 
-# CHI build khi bam tay: GitHub -> Actions -> "Build EXE (Windows)" -> Run workflow.
-# Khong tu build khi push code, khong co build Android.
+# Tu build + phat hanh (Windows va macOS) khi push code len main; van bam tay duoc o Actions.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
       bundle_ffmpeg:
@@ -31,6 +33,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
+      # Giu xuong dong LF khi lay ma: Windows runner mac dinh doi sang CRLF lam mot so bai test bao loi
+      - name: Giu xuong dong LF
+        run: git config --global core.autocrlf false
+
       - name: Lay ma nguon
         uses: actions/checkout@v4
 
@@ -44,10 +50,10 @@ jobs:
         run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else echo "::warning::Chua co package-lock.json"; npm install --no-audit --no-fund; fi
 
       - name: Kiem tra phan nen
-        if: ${{ inputs.run_check }}
+        if: ${{ github.event_name == 'push' || inputs.run_check }}
         id: check
-        continue-on-error: ${{ !inputs.check_blocking }}
-        run: npm run check
+        continue-on-error: ${{ github.event_name != 'push' && !inputs.check_blocking }}
+        run: node scripts/run-check.js check
 
       - name: Canh bao kiem tra loi
         if: ${{ steps.check.outcome == 'failure' }}
@@ -73,7 +79,7 @@ jobs:
 
       - name: Tai ffmpeg (chi khi chon dong goi)
         timeout-minutes: 10
-        if: ${{ inputs.bundle_ffmpeg }}
+        if: ${{ github.event_name == 'push' || inputs.bundle_ffmpeg }}
         shell: pwsh
         run: |
           $ProgressPreference = 'SilentlyContinue'
@@ -118,15 +124,74 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sled-control-center-exe
-          path: dist/SLED-Control-Center.exe
+          path: |
+            dist/SLED-Control-Center.exe
+            dist/latest.json*
 
+  # Tam tat. Muon build Mac: Settings > Secrets and variables > Actions > Variables, tao BUILD_MAC = true
+  mac:
+    if: ${{ vars.BUILD_MAC == 'true' }}
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-latest, arch: arm64, deno: aarch64 }
+          - { runner: macos-15-intel, arch: x64, deno: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai thu vien
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Tai yt-dlp va deno cho macOS
+        timeout-minutes: 10
+        run: |
+          mkdir -p bin
+          get() { curl -fL --retry 5 -o "$1" "$2"; }
+          Y=https://github.com/yt-dlp/yt-dlp/releases/latest/download
+          D=https://github.com/denoland/deno/releases/latest/download/deno-${{ matrix.deno }}-apple-darwin.zip
+          get bin/yt-dlp "$Y/yt-dlp_macos"
+          get yt.sums "$Y/SHA2-256SUMS"
+          node scripts/verify-hash.js bin/yt-dlp yt.sums yt-dlp_macos
+          get deno.zip "$D"
+          get deno.sums "$D.sha256sum"
+          node scripts/verify-hash.js deno.zip deno.sums deno-${{ matrix.deno }}-apple-darwin.zip
+          unzip -o deno.zip -d bin
+          chmod +x bin/yt-dlp bin/deno
+      - name: Build DMG
+        run: npx electron-builder --mac --${{ matrix.arch }} --publish never "-c.extraMetadata.version=1.${{ github.run_number }}.0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sled-control-center-mac-${{ matrix.arch }}
+          path: dist/SLED-Control-Center-mac-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  release:
+    needs: [build, mac]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: Tao ban phat hanh (tai truc tiep tu muc Releases)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-v1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: SLED Control Center v1.${{ github.run_number }}
-          body: Tai file SLED-Control-Center.exe ben duoi, bam dup de chay (khong can cai dat).
+          body: |
+            Windows: SLED-Control-Center.exe (bam dup de chay).
+            Ban Mac (neu co trong ban nay) -
+            Mac chip Apple: SLED-Control-Center-mac-arm64.dmg. Mac Intel: SLED-Control-Center-mac-x64.dmg.
+            Mac bao loi khi mo: keo app vao Applications roi chay trong Terminal: xattr -cr "/Applications/SLED Control Center.app"
+          fail_on_unmatched_files: false
           files: |
             dist/SLED-Control-Center.exe
             dist/latest.json
-            dist/latest.json.sig
+            dist/SLED-Control-Center-mac-arm64.dmg
+            dist/SLED-Control-Center-mac-x64.dmg
+            dist/latest.json.si*

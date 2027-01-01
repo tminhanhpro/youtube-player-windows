@@ -2255,7 +2255,7 @@ function createDashboard() {
 
 app.whenReady().then(async () => {
   try { if (require('./trialreg').state(regFile(), require('./trial-endpoint')).pending) { regFlush().then(r => { if (r.pending) regSchedule(); }); } } catch (e) { /* bỏ qua */ }
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);   // Mac cần menu để Cmd+Q/C/V chạy
   require('./perm').install(session.defaultSession);   // GĐ15.8: chỉ trang của app (127.0.0.1) được xin micro để hiện tên thiết bị âm thanh
   store = new Store(app.getPath('userData'));
   resolver.setLogDir(app.getPath('userData'));

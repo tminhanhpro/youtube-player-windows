@@ -51,6 +51,23 @@
     },
     "portable": {
       "artifactName": "SLED-Control-Center.exe"
+    },
+    "afterPack": "scripts/mac-adhoc-sign.js",
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "artifactName": "SLED-Control-Center-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Dùng camera làm nguồn hình chiếu.",
+        "NSMicrophoneUsageDescription": "Dùng micro khi ghi hình và phát trực tiếp."
+      }
+    },
+    "dmg": {
+      "artifactName": "SLED-Control-Center-mac-${arch}.${ext}"
     }
   }
 }

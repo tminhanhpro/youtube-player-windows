@@ -7,5 +7,5 @@ assert.equal(expected(a+'  x.exe\n'+b+'  yt-dlp.exe','yt-dlp.exe'),b);
 assert.equal(expected(a+'  x.exe\n'+b+'  y.exe','z.exe'),'');
 assert.equal(expected('Hash : '+a.toUpperCase(),'d.zip'),a);
 assert.equal(expected(a,'f.zip'),a);
-assert.ok(read('.github/workflows/build-exe.yml').split('verify-hash.js').length===4);
+assert.ok(read('.github/workflows/build-exe.yml').split('verify-hash.js').length===6);
 console.log('tool-hash-test: OK');
